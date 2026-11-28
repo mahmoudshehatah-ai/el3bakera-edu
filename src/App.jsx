@@ -89,9 +89,20 @@ const db = getFirestore(app);
 enableNetwork(db).catch(() => {});
 
 const PROJECT_ID = firebaseConfig.projectId || 'el3bakera-edu';
+const RUNTIME_APP_ID =
+  typeof __app_id !== 'undefined' && __app_id ? String(__app_id).trim() : '';
 const FIRESTORE_REST_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
 
-// دوال تحويل Firestore REST API
+function getCandidateBases() {
+  const raw = [
+    RUNTIME_APP_ID ? `artifacts/${RUNTIME_APP_ID}/public/data` : '',
+    'artifacts/el3bakera-edu/public/data',
+    'artifacts/default-app-id/public/data',
+    ''
+  ];
+  return Array.from(new Set(raw));
+}
+
 function toFirestoreValue(val) {
   if (val === null || val === undefined) return { nullValue: null };
   if (typeof val === 'boolean') return { booleanValue: val };
@@ -203,15 +214,19 @@ async function restListCollection(colPath, token = '') {
   try {
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const res = await fetch(`${FIRESTORE_REST_BASE}/${colPath}?pageSize=300`, { headers });
-    if (!res.ok) return [];
+    if (res.status === 403 || res.status === 401) {
+      return { items: [], denied: true };
+    }
+    if (!res.ok) return { items: [], denied: false };
     const json = await res.json();
-    if (!Array.isArray(json.documents)) return [];
-    return json.documents.map((docItem) => {
+    if (!Array.isArray(json.documents)) return { items: [], denied: false };
+    const items = json.documents.map((docItem) => {
       const id = docItem.name ? docItem.name.split('/').pop() : '';
       return { id, ...fromFirestoreFields(docItem.fields) };
     });
+    return { items, denied: false };
   } catch {
-    return [];
+    return { items: [], denied: false };
   }
 }
 
@@ -939,10 +954,10 @@ function MuzakkiratiPlatformInner() {
       // جلب خفيف من السحابة عبر REST API (إعدادات + مذكرات + باقات + كوبونات)
       try {
         const token = await getAuthTokenSafe();
-        const candidateBases = ['artifacts/el3bakera-edu/public/data', 'artifacts/default-app-id/public/data', ''];
+        const candidateBases = getCandidateBases();
         for (const bPath of candidateBases) {
           const prefix = bPath ? `${bPath}/` : '';
-          const [sMain, cMain, cloudProds, cloudBundles, cloudCoupons, cloudOffers] = await Promise.all([
+          const [sMain, cMain, prodsRes, bndsRes, cpsRes, offsRes] = await Promise.all([
             restGetDoc(`${prefix}settings/main`, token),
             restGetDoc(`${prefix}config/main`, token),
             restListCollection(`${prefix}notebooks`, token),
@@ -950,6 +965,10 @@ function MuzakkiratiPlatformInner() {
             restListCollection(`${prefix}coupons`, token),
             restListCollection(`${prefix}multi_offers`, token)
           ]);
+          const cloudProds = prodsRes.items || [];
+          const cloudBundles = bndsRes.items || [];
+          const cloudCoupons = cpsRes.items || [];
+          const cloudOffers = offsRes.items || [];
 
           if (!mounted) return;
           const mergedCloudSettings =
@@ -1025,10 +1044,10 @@ function MuzakkiratiPlatformInner() {
     let cancelled = false;
     (async () => {
       const token = await getAuthTokenSafe();
-      const candidateBases = ['artifacts/el3bakera-edu/public/data', 'artifacts/default-app-id/public/data', ''];
-      for (const bPath of candidateBases) {
+      for (const bPath of getCandidateBases()) {
         const prefix = bPath ? `${bPath}/` : '';
-        const list = await restListCollection(`${prefix}orders`, token);
+        const listRes = await restListCollection(`${prefix}orders`, token);
+        const list = listRes.items || [];
         if (!cancelled && list.length > 0) {
           const clean = list
             .filter((o) => !String(o.id).includes('_logo_'))
@@ -1051,11 +1070,7 @@ function MuzakkiratiPlatformInner() {
     setIsLoadingSamples(true);
     try {
       const token = await getAuthTokenSafe();
-      const candidateBases = [
-        'artifacts/el3bakera-edu/public/data',
-        'artifacts/default-app-id/public/data',
-        ''
-      ];
+      const candidateBases = getCandidateBases();
 
       for (const bPath of candidateBases) {
         const prefix = bPath ? `${bPath}/` : '';
@@ -1188,11 +1203,7 @@ function MuzakkiratiPlatformInner() {
     setIsSyncingCloud(true);
     try {
       const token = await getAuthTokenSafe();
-      const candidateBases = [
-        'artifacts/el3bakera-edu/public/data',
-        'artifacts/default-app-id/public/data',
-        ''
-      ];
+      const candidateBases = getCandidateBases();
 
       let allConfigDocs = [];
       let pulledProdsRaw = [];
@@ -1201,10 +1212,11 @@ function MuzakkiratiPlatformInner() {
       let pulledOffers = [];
       let activeSettingsCloud = null;
       let pulledOrders = [];
+      let anyDenied = false;
 
       for (const bPath of candidateBases) {
         const prefix = bPath ? `${bPath}/` : '';
-        const [cfgDocs, prods, bnds, cps, offs, sData, cfgMainData, ords] = await Promise.all([
+        const [cfgRes, prodsRes, bndsRes, cpsRes, offsRes, sData, cfgMainData, ordsRes] = await Promise.all([
           restListCollection(`${prefix}config`, token),
           restListCollection(`${prefix}notebooks`, token),
           restListCollection(`${prefix}bundles`, token),
@@ -1214,6 +1226,14 @@ function MuzakkiratiPlatformInner() {
           restGetDoc(`${prefix}config/main`, token),
           restListCollection(`${prefix}orders`, token)
         ]);
+
+        if (cfgRes.denied || prodsRes.denied) anyDenied = true;
+        const cfgDocs = cfgRes.items || [];
+        const prods = prodsRes.items || [];
+        const bnds = bndsRes.items || [];
+        const cps = cpsRes.items || [];
+        const offs = offsRes.items || [];
+        const ords = ordsRes.items || [];
 
         if (cfgDocs.length > 0) allConfigDocs = [...allConfigDocs, ...cfgDocs];
         if (prods.length > pulledProdsRaw.length) pulledProdsRaw = prods;
@@ -1226,60 +1246,69 @@ function MuzakkiratiPlatformInner() {
         if (ords.length > pulledOrders.length) pulledOrders = ords;
       }
 
-      const mediaMap = {};
+      if (anyDenied && pulledProdsRaw.length === 0) {
+        showToast('السحابة تتطلب تسجيل الدخول بحساب Google المعتمد أو تحديث قواعد Firestore', 'error');
+        return;
+      }
+
+      const configMap = {};
       allConfigDocs.forEach((d) => {
-        if (String(d.id).startsWith('media_') && d.dataUrl) {
-          mediaMap[d.id] = d.dataUrl;
-        }
+        if (d && d.id) configMap[d.id] = d;
       });
 
-      if (activeSettingsCloud) {
-        const mergedSettings = {
-          ...settings,
-          ...activeSettingsCloud,
-          logoImage: mediaMap.media_logo || settings.logoImage,
-          heroBgImage: mediaMap.media_hero_bg || settings.heroBgImage,
-          categories: normalizeItems(activeSettingsCloud.categories, settings.categories).map((c) => ({
-            ...c,
-            coverImage: mediaMap[`media_cat_${c.id}`] || c.coverImage || makeCoverSvg(c.name, '', '#1e3a8a', '#2563eb')
-          }))
-        };
-        setSettings(mergedSettings);
-        await idbSet('settings_v7', mergedSettings);
+      let pulledImagesCount = 0;
+      if (activeSettingsCloud || Object.keys(configMap).length > 0) {
+        setSettings((prev) => {
+          const baseSet = activeSettingsCloud ? { ...prev, ...activeSettingsCloud } : prev;
+          const next = {
+            ...baseSet,
+            logoImage: configMap['media_logo']?.dataUrl || baseSet.logoImage || '',
+            heroBgImage: configMap['media_hero_bg']?.dataUrl || baseSet.heroBgImage || '',
+            categories: normalizeItems(baseSet.categories, prev.categories).map((c) => {
+              const catImg = configMap[`media_cat_${c.id}`]?.dataUrl || c.coverImage;
+              if (configMap[`media_cat_${c.id}`]?.dataUrl) pulledImagesCount++;
+              return { ...c, coverImage: catImg || makeCoverSvg(c.name) };
+            })
+          };
+          idbSet('settings_v7', next);
+          return next;
+        });
       }
 
       if (pulledProdsRaw.length > 0) {
-        const pulledProds = pulledProdsRaw.map((p) => {
+        const fullProds = pulledProdsRaw.map((p) => {
+          const cover = configMap[`media_prod_cover_${p.id}`]?.dataUrl || p.coverImage || '';
+          if (configMap[`media_prod_cover_${p.id}`]?.dataUrl) pulledImagesCount++;
           const samples = [];
           for (let i = 0; i < 25; i++) {
-            const key = `media_prod_sample_${p.id}_${i}`;
-            if (mediaMap[key]) samples.push(mediaMap[key]);
+            const sDoc = configMap[`media_prod_sample_${p.id}_${i}`];
+            if (sDoc && sDoc.dataUrl) {
+              samples.push(sDoc.dataUrl);
+              pulledImagesCount++;
+            }
           }
           return {
             ...p,
-            coverImage: mediaMap[`media_prod_cover_${p.id}`] || p.coverImage || '',
-            sampleImages: samples.length > 0 ? samples : p.sampleImages || []
+            coverImage: cover,
+            sampleImages: samples.length > 0 ? samples : Array.isArray(p.sampleImages) ? p.sampleImages : []
           };
         });
-        setProducts(pulledProds);
-        await idbSet('products_v6', pulledProds);
+        setProducts(fullProds);
+        await idbSet('products_v6', fullProds);
       }
 
       if (pulledBundles.length > 0) {
         setBundles(pulledBundles);
         await idbSet('bundles_v6', pulledBundles);
       }
-
       if (pulledCoupons.length > 0) {
         setCoupons(pulledCoupons);
         await idbSet('coupons_v6', pulledCoupons);
       }
-
       if (pulledOffers.length > 0) {
         setMultiOffers(pulledOffers);
         await idbSet('multi_offers_v6', pulledOffers);
       }
-
       if (pulledOrders.length > 0) {
         const cleanOrders = pulledOrders
           .filter((o) => !String(o.id).includes('_logo_'))
@@ -1288,103 +1317,92 @@ function MuzakkiratiPlatformInner() {
         await idbSet('orders_v6', cleanOrders);
       }
 
-      showToast(
-        `تم سحب ${pulledProdsRaw.length} مذكرة و ${Object.keys(mediaMap).length} صورة من السحابة بنجاح!`
-      );
+      showToast(`تم سحب ${pulledProdsRaw.length} مذكرة و ${pulledImagesCount} صورة من السحابة بنجاح!`);
     } catch (err) {
-      showToast(`تعذر السحب من السحابة: ${err?.message || ''}`, 'error');
+      showToast(`تعذر السحب من السحابة: ${err?.message || 'تحقق من الاتصال'}`, 'error');
     } finally {
       setIsSyncingCloud(false);
     }
   };
 
-  // حفظ ونشر جميع التعديلات والصور إلى السحابة
-  const handlePublishAllToCloud = async (
-    customSettings = settings,
-    customProducts = products,
-    customBundles = bundles,
-    customCoupons = coupons,
-    customOffers = multiOffers
-  ) => {
+  // نشر جميع التعديلات والصور إلى السحابة
+  const handlePublishAllToCloud = async () => {
     setIsSyncingCloud(true);
     try {
       const token = await getAuthTokenSafe();
-      const base = 'artifacts/el3bakera-edu/public/data';
+      const base = RUNTIME_APP_ID
+        ? `artifacts/${RUNTIME_APP_ID}/public/data`
+        : 'artifacts/el3bakera-edu/public/data';
 
-      // فصل الصور الكبيرة عن مستند الإعدادات
-      const cleanCategories = (customSettings.categories || []).map((c) => {
-        const { coverImage, ...rest } = c;
-        return rest;
-      });
-      const { logoImage, heroBgImage, ...cleanSettingsPayload } = customSettings;
-      cleanSettingsPayload.categories = cleanCategories;
+      const lightSettings = {
+        ...settings,
+        logoImage: '',
+        heroBgImage: '',
+        categories: (settings.categories || []).map((c) => ({ ...c, coverImage: '' }))
+      };
 
       await Promise.all([
-        restSetDoc(`${base}/settings/main`, cleanSettingsPayload, token),
-        restSetDoc(`${base}/config/main`, cleanSettingsPayload, token)
+        restSetDoc(`${base}/settings/main`, lightSettings, token),
+        restSetDoc(`${base}/config/main`, lightSettings, token)
       ]);
 
-      if (logoImage && logoImage.startsWith('data:')) {
-        await restSetDoc(`${base}/config/media_logo`, { dataUrl: logoImage }, token);
+      if (settings.logoImage && settings.logoImage.startsWith('data:')) {
+        await restSetDoc(`${base}/config/media_logo`, { dataUrl: settings.logoImage }, token);
       }
-      if (heroBgImage && heroBgImage.startsWith('data:')) {
-        await restSetDoc(`${base}/config/media_hero_bg`, { dataUrl: heroBgImage }, token);
+      if (settings.heroBgImage && settings.heroBgImage.startsWith('data:')) {
+        await restSetDoc(`${base}/config/media_hero_bg`, { dataUrl: settings.heroBgImage }, token);
       }
-      for (const cat of customSettings.categories || []) {
-        if (cat.coverImage && cat.coverImage.startsWith('data:image/') && !cat.coverImage.startsWith('data:image/svg')) {
+      for (const cat of settings.categories || []) {
+        if (cat.coverImage && cat.coverImage.startsWith('data:image/jpeg')) {
           await restSetDoc(`${base}/config/media_cat_${cat.id}`, { dataUrl: cat.coverImage }, token);
         }
       }
 
-      // نشر المذكرات وصورها
-      for (const prod of customProducts) {
-        const { coverImage, sampleImages, ...cleanProd } = prod;
-        await restSetDoc(`${base}/notebooks/${prod.id}`, cleanProd, token);
-        if (coverImage && coverImage.startsWith('data:image/') && !coverImage.startsWith('data:image/svg')) {
-          await restSetDoc(`${base}/config/media_prod_cover_${prod.id}`, { dataUrl: coverImage }, token);
+      for (const prod of products) {
+        const lightProd = { ...prod, coverImage: '', sampleImages: [] };
+        await restSetDoc(`${base}/notebooks/${prod.id}`, lightProd, token);
+        if (prod.coverImage && prod.coverImage.startsWith('data:image/jpeg')) {
+          await restSetDoc(`${base}/config/media_prod_cover_${prod.id}`, { dataUrl: prod.coverImage }, token);
         }
-        if (Array.isArray(sampleImages)) {
-          for (let idx = 0; idx < sampleImages.length; idx++) {
-            const sImg = sampleImages[idx];
-            if (sImg && sImg.startsWith('data:')) {
-              await restSetDoc(`${base}/config/media_prod_sample_${prod.id}_${idx}`, { dataUrl: sImg }, token);
-            }
+        const samples = Array.isArray(prod.sampleImages) ? prod.sampleImages : [];
+        for (let i = 0; i < samples.length; i++) {
+          if (samples[i]) {
+            await restSetDoc(
+              `${base}/config/media_prod_sample_${prod.id}_${i}`,
+              { dataUrl: samples[i] },
+              token
+            );
           }
         }
       }
 
-      // نشر الباقات
-      for (const bnd of customBundles) {
+      for (const bnd of bundles) {
         await restSetDoc(`${base}/bundles/${bnd.id}`, bnd, token);
       }
-
-      // نشر الكوبونات
-      for (const cp of customCoupons) {
+      for (const cp of coupons) {
         await restSetDoc(`${base}/coupons/${cp.id}`, cp, token);
       }
-
-      // نشر عروض التجميع
-      for (const off of customOffers) {
+      for (const off of multiOffers) {
         await restSetDoc(`${base}/multi_offers/${off.id}`, off, token);
       }
 
       await Promise.all([
-        idbSet('settings_v7', customSettings),
-        idbSet('products_v6', customProducts),
-        idbSet('bundles_v6', customBundles),
-        idbSet('coupons_v6', customCoupons),
-        idbSet('multi_offers_v6', customOffers)
+        idbSet('settings_v7', settings),
+        idbSet('products_v6', products),
+        idbSet('bundles_v6', bundles),
+        idbSet('coupons_v6', coupons),
+        idbSet('multi_offers_v6', multiOffers)
       ]);
 
       showToast('تم حفظ ونشر جميع التعديلات والصور للعملاء بنجاح!');
     } catch (err) {
-      showToast(`حدث خطأ أثناء النشر السحابي: ${err?.message || ''}`, 'error');
+      showToast(`تعذر النشر للسحابة: ${err?.message || 'تأكد من صلاحيات الحساب'}`, 'error');
     } finally {
       setIsSyncingCloud(false);
     }
   };
 
-  // تحميل نسخة احتياطية JSON شاملة
+  // تحميل ملف نسخة احتياطية JSON
   const handleDownloadBackupFile = async () => {
     setIsDownloadingBackup(true);
     try {
@@ -1398,8 +1416,9 @@ function MuzakkiratiPlatformInner() {
         multiOffers,
         orders
       };
-      const jsonStr = JSON.stringify(backupPayload, null, 2);
-      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], {
+        type: 'application/json;charset=utf-8'
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -1407,326 +1426,82 @@ function MuzakkiratiPlatformInner() {
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 3000);
-      showToast('تم تحميل النسخة الاحتياطية على جهازك بنجاح!');
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('تم تحميل ملف النسخة الاحتياطية على جهازك بنجاح!');
     } catch {
-      showToast('تعذر تحميل ملف النسخة الاحتياطية', 'error');
+      showToast('تعذر إنشاء ملف النسخة الاحتياطية', 'error');
     } finally {
       setIsDownloadingBackup(false);
     }
   };
 
-  const handleImportBackupFile = (e) => {
+  // استيراد نسخة احتياطية JSON
+  const handleImportBackupFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (ev) => {
-      try {
-        const parsed = JSON.parse(ev.target.result);
-        if (parsed.settings) {
-          setSettings((prev) => ({ ...prev, ...parsed.settings }));
-          await idbSet('settings_v7', parsed.settings);
-        }
-        if (Array.isArray(parsed.products)) {
-          setProducts(parsed.products);
-          await idbSet('products_v6', parsed.products);
-        }
-        if (Array.isArray(parsed.bundles)) {
-          setBundles(parsed.bundles);
-          await idbSet('bundles_v6', parsed.bundles);
-        }
-        if (Array.isArray(parsed.coupons)) {
-          setCoupons(parsed.coupons);
-          await idbSet('coupons_v6', parsed.coupons);
-        }
-        if (Array.isArray(parsed.multiOffers)) {
-          setMultiOffers(parsed.multiOffers);
-          await idbSet('multi_offers_v6', parsed.multiOffers);
-        }
-        showToast('تم استيراد النسخة الاحتياطية بنجاح! اضغط "حفظ ونشر" لمزامنتها.');
-      } catch {
-        showToast('ملف النسخة الاحتياطية غير صالح', 'error');
-      }
-    };
-    reader.readAsText(file);
-  };
-
-  // حسابات السلة والخصومات (كوبونات + عروض أكثر من مذكرة + استثناء الباقات)
-  const cartSummary = useMemo(() => {
-    const subtotal = cart.reduce((acc, item) => acc + Number(item.price || 0) * (item.qty || 1), 0);
-    const totalNotebooksCount = cart.reduce((acc, item) => {
-      if (item.type === 'bundle') {
-        return acc + (Array.isArray(item.productIds) ? item.productIds.length : 1);
-      }
-      return acc + (item.qty || 1);
-    }, 0);
-
-    // المبلغ المؤهل للكوبونات (استثناء الباقات غير المسموح لها بالكوبون)
-    const couponEligibleSubtotal = cart.reduce((acc, item) => {
-      if (item.type === 'bundle' && !item.allowCoupon) return acc;
-      return acc + Number(item.price || 0) * (item.qty || 1);
-    }, 0);
-
-    // حساب أفضل عرض تجميعي (أكثر من مذكرة)
-    let bestMultiDiscount = 0;
-    let appliedMultiOffer = null;
-    for (const offer of multiOffers) {
-      if (!offer.active) continue;
-      let matchingSubtotal = 0;
-      let matchingCount = 0;
-      cart.forEach((item) => {
-        if (item.type === 'bundle') return;
-        const isMatch =
-          !Array.isArray(offer.productIds) ||
-          offer.productIds.length === 0 ||
-          offer.productIds.includes(item.id);
-        if (isMatch) {
-          matchingSubtotal += Number(item.price || 0) * (item.qty || 1);
-          matchingCount += item.qty || 1;
-        }
-      });
-
-      if (matchingCount >= Number(offer.minCount || 2)) {
-        let calc = 0;
-        if (offer.discountType === 'fixed') {
-          calc = Math.min(matchingSubtotal, Number(offer.discountValue || 0));
-        } else {
-          calc = Math.round((matchingSubtotal * Number(offer.discountValue || 0)) / 100);
-          if (Number(offer.maxDiscountAmount || 0) > 0) {
-            calc = Math.min(calc, Number(offer.maxDiscountAmount));
-          }
-        }
-        if (calc > bestMultiDiscount) {
-          bestMultiDiscount = calc;
-          appliedMultiOffer = offer;
-        }
-      }
-    }
-
-    // حساب خصم الكوبون
-    let couponDiscount = 0;
-    if (appliedCoupon && appliedCoupon.active !== false) {
-      const pct = Number(
-        appliedCoupon.discountPercent ?? appliedCoupon.discount ?? appliedCoupon.value ?? 0
-      );
-      if (pct > 0 && couponEligibleSubtotal > 0) {
-        couponDiscount = Math.round((couponEligibleSubtotal * pct) / 100);
-      }
-    }
-
-    // تحديد الخصم النهائي (دمج أم اختيار الأعلى)
-    let finalDiscount = 0;
-    let discountReason = '';
-    if (appliedMultiOffer && couponDiscount > 0) {
-      if (appliedMultiOffer.allowCoupon) {
-        finalDiscount = Math.min(subtotal, bestMultiDiscount + couponDiscount);
-        discountReason = `${appliedMultiOffer.title} + كوبون ${appliedCoupon.code}`;
-      } else if (couponDiscount > bestMultiDiscount) {
-        finalDiscount = couponDiscount;
-        discountReason = `كوبون ${appliedCoupon.code}`;
-      } else {
-        finalDiscount = bestMultiDiscount;
-        discountReason = appliedMultiOffer.title;
-      }
-    } else if (couponDiscount > 0) {
-      finalDiscount = couponDiscount;
-      discountReason = `كوبون ${appliedCoupon.code}`;
-    } else if (bestMultiDiscount > 0) {
-      finalDiscount = bestMultiDiscount;
-      discountReason = appliedMultiOffer.title;
-    }
-
-    const total = Math.max(0, subtotal - finalDiscount);
-    return {
-      subtotal,
-      totalNotebooksCount,
-      couponEligibleSubtotal,
-      bestMultiDiscount,
-      appliedMultiOffer,
-      couponDiscount,
-      finalDiscount,
-      discountReason,
-      total
-    };
-  }, [cart, appliedCoupon, multiOffers]);
-
-  const handleApplyCoupon = () => {
-    const code = couponInput.trim().toUpperCase();
-    if (!code) return;
-    const found = coupons.find((c) => String(c.code || '').trim().toUpperCase() === code && c.active !== false);
-    if (!found) {
-      showToast('كود الكوبون غير صحيح أو منتهي الصلاحية', 'error');
-      return;
-    }
-    setAppliedCoupon(found);
-    showToast(`تم تطبيق كوبون الخصم (${found.code}) بنجاح!`);
-  };
-
-  const addToCart = (item, type = 'product') => {
-    setCart((prev) => {
-      const existing = prev.find((x) => x.id === item.id && x.type === type);
-      if (existing) {
-        showToast('تمت إضافة المذكرة إلى سلة الطلبات');
-        return prev;
-      }
-      showToast(`تمت إضافة "${item.title}" إلى السلة`);
-      return [...prev, { ...item, type, qty: 1 }];
-    });
-  };
-
-  const removeFromCart = (id) => {
-    setCart((prev) => prev.filter((x) => x.id !== id));
-  };
-
-  // تأكيد الطلب وحفظه في السحابة أولاً ثم التوجيه إلى واتساب
-  const handleConfirmOrder = async () => {
-    if (cart.length === 0) {
-      showToast('سلة الطلبات فارغة', 'error');
-      return;
-    }
-    if (!orderForm.teacherName.trim() || !orderForm.phone.trim()) {
-      showToast('يرجى إدخال اسم المعلم ورقم الهاتف الأساسي', 'error');
-      return;
-    }
-    if (orderForm.logoMode === 'upload' && !orderForm.logoDataUrl) {
-      showToast('يرجى اختيار صورة الشعار من معرض الصور أولاً أو اختيار وسيلة أخرى', 'error');
-      return;
-    }
-    if (orderForm.logoMode === 'text' && !orderForm.logoText.trim()) {
-      showToast('يرجى كتابة نص الشعار المطلوب وضعه على المذكرة', 'error');
-      return;
-    }
-
-    setIsSubmittingOrder(true);
     try {
-      const token = await getAuthTokenSafe();
-      const base = 'artifacts/el3bakera-edu/public/data';
-      const orderId = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
-
-      let logoStatusLabel = 'سأرسله على واتساب';
-      if (orderForm.logoMode === 'upload') {
-        logoStatusLabel = 'تم رفع صورة الشعار بالجودة الكاملة';
-      } else if (orderForm.logoMode === 'text') {
-        logoStatusLabel = `شعار نصي: ${orderForm.logoText.trim()}`;
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (parsed.settings) {
+        setSettings((prev) => ({ ...prev, ...parsed.settings }));
+        await idbSet('settings_v7', parsed.settings);
       }
-
-      const orderPayload = {
-        id: orderId,
-        teacherName: orderForm.teacherName.trim(),
-        phone: orderForm.phone.trim(),
-        altPhone: orderForm.altPhone.trim(),
-        seriesName: orderForm.seriesName.trim(),
-        logoMode: orderForm.logoMode,
-        logoText: orderForm.logoText.trim(),
-        logoStatusLabel,
-        hasUploadedLogo: orderForm.logoMode === 'upload' && Boolean(orderForm.logoDataUrl),
-        logoFileName: orderForm.logoFileName || `${orderId}_logo.png`,
-        notes: orderForm.notes.trim(),
-        items: cart.map((c) => ({
-          id: c.id,
-          title: c.title,
-          price: Number(c.price || 0),
-          type: c.type || 'product'
-        })),
-        subtotal: cartSummary.subtotal,
-        discount: cartSummary.finalDiscount,
-        discountReason: cartSummary.discountReason,
-        total: cartSummary.total,
-        status: 'قيد المراجعة والتجهيز',
-        createdAt: new Date().toLocaleString('ar-EG'),
-        createdAtMs: Date.now()
-      };
-
-      // حفظ الطلب في السحابة عبر REST API
-      await restSetDoc(`${base}/orders/${orderId}`, orderPayload, token);
-
-      // حفظ الشعار بالجودة الكاملة مقسماً لأجزاء صغيرة لضمان نجاح الرفع 100%
-      if (orderForm.logoMode === 'upload' && orderForm.logoDataUrl) {
-        const chunkSize = 400000;
-        const totalChunks = Math.ceil(orderForm.logoDataUrl.length / chunkSize);
-        for (let i = 0; i < totalChunks; i++) {
-          const chunkData = orderForm.logoDataUrl.slice(i * chunkSize, (i + 1) * chunkSize);
-          await restSetDoc(
-            `${base}/orders/${orderId}_logo_${i}`,
-            {
-              orderId,
-              chunkIndex: i,
-              totalChunks,
-              fileName: orderForm.logoFileName || `${orderId}_logo.png`,
-              dataUrl: chunkData
-            },
-            token
-          );
-        }
+      if (Array.isArray(parsed.products)) {
+        setProducts(parsed.products);
+        await idbSet('products_v6', parsed.products);
       }
-
-      setOrders((prev) => {
-        const next = [orderPayload, ...prev];
-        idbSet('orders_v6', next);
-        return next;
-      });
-
-      const itemsLines = cart.map((c, idx) => `${idx + 1}. ${c.title} (${c.price} ج.م)`).join('\n');
-      const waMsg = [
-        `*طلب جديد من ${settings.platformName}*`,
-        `*رقم الطلب:* #${orderId}`,
-        `*اسم المعلم:* ${orderPayload.teacherName}`,
-        `*رقم الهاتف:* ${orderPayload.phone}`,
-        orderPayload.altPhone ? `*هاتف إضافي:* ${orderPayload.altPhone}` : '',
-        orderPayload.seriesName ? `*اسم السلسلة:* ${orderPayload.seriesName}` : '',
-        `*الشعار:* ${logoStatusLabel}`,
-        `*المذكرات المطلوبة:*\n${itemsLines}`,
-        cartSummary.finalDiscount > 0
-          ? `*الخصم (${cartSummary.discountReason}):* -${cartSummary.finalDiscount} ج.م`
-          : '',
-        `*الإجمالي النهائي:* ${cartSummary.total} ج.م`,
-        orderPayload.notes ? `*ملاحظات:* ${orderPayload.notes}` : ''
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      const waUrl = `https://wa.me/${settings.whatsappNumber}?text=${encodeURIComponent(waMsg)}`;
-      setLastOrderSuccess({ orderId, waUrl });
-      setCart([]);
-      showToast('تم تسجيل طلبك بنجاح! جاري تحويلك إلى واتساب...');
-
-      const win = window.open(waUrl, '_blank');
-      if (!win) {
-        window.location.href = waUrl;
+      if (Array.isArray(parsed.bundles)) {
+        setBundles(parsed.bundles);
+        await idbSet('bundles_v6', parsed.bundles);
       }
-    } catch (err) {
-      showToast(`تعذر إرسال الطلب للسحابة: ${err?.message || 'تأكد من اتصال الإنترنت'}`, 'error');
+      if (Array.isArray(parsed.coupons)) {
+        setCoupons(parsed.coupons);
+        await idbSet('coupons_v6', parsed.coupons);
+      }
+      if (Array.isArray(parsed.multiOffers)) {
+        setMultiOffers(parsed.multiOffers);
+        await idbSet('multi_offers_v6', parsed.multiOffers);
+      }
+      if (Array.isArray(parsed.orders)) {
+        setOrders(parsed.orders);
+        await idbSet('orders_v6', parsed.orders);
+      }
+      showToast('تم استيراد النسخة الاحتياطية بنجاح!');
+    } catch {
+      showToast('ملف النسخة الاحتياطية غير صالح', 'error');
     } finally {
-      setIsSubmittingOrder(false);
+      e.target.value = '';
     }
   };
 
-  // تحميل شعار المعلم بالجودة الكاملة من لوحة الإدارة
-  const handleDownloadOrderLogo = async (order) => {
+  // تحميل شعار المعلم بالجودة الكاملة من الطلب
+  const handleDownloadOrderLogo = async (ord) => {
     try {
-      const token = await getAuthTokenSafe();
-      const candidateBases = ['artifacts/el3bakera-edu/public/data', 'artifacts/default-app-id/public/data', ''];
-      let assembledDataUrl = '';
-      let fileName = order.logoFileName || `${order.id}_logo.png`;
+      let assembledDataUrl = ord.logoDataUrl || '';
+      const fileName = ord.logoFileName || `logo_${ord.id}.png`;
 
-      for (const bPath of candidateBases) {
-        const prefix = bPath ? `${bPath}/` : '';
-        const firstChunk = await restGetDoc(`${prefix}orders/${order.id}_logo_0`, token);
-        if (firstChunk && firstChunk.dataUrl) {
-          const totalChunks = Number(firstChunk.totalChunks || 1);
-          fileName = firstChunk.fileName || fileName;
-          const parts = [firstChunk.dataUrl];
-          for (let i = 1; i < totalChunks; i++) {
-            const cDoc = await restGetDoc(`${prefix}orders/${order.id}_logo_${i}`, token);
-            if (cDoc && cDoc.dataUrl) parts.push(cDoc.dataUrl);
+      if (!assembledDataUrl) {
+        const token = await getAuthTokenSafe();
+        const candidateBases = getCandidateBases();
+        for (const bPath of candidateBases) {
+          const prefix = bPath ? `${bPath}/` : '';
+          const count = Number(ord.logoChunksCount || 0);
+          if (count > 0) {
+            const parts = [];
+            for (let i = 0; i < count; i++) {
+              const chunkDoc = await restGetDoc(`${prefix}orders/${ord.id}_logo_${i}`, token);
+              if (chunkDoc?.chunk) parts.push(chunkDoc.chunk);
+            }
+            if (parts.length > 0) {
+              assembledDataUrl = parts.join('');
+              break;
+            }
           }
-          assembledDataUrl = parts.join('');
-          break;
-        }
-        const legacyLogo = await restGetDoc(`${prefix}config/order_logo_${order.id}`, token);
-        if (legacyLogo && legacyLogo.dataUrl) {
-          assembledDataUrl = legacyLogo.dataUrl;
-          break;
+          const singleLogoDoc = await restGetDoc(`${prefix}orders/${ord.id}_logo_0`, token);
+          if (singleLogoDoc?.chunk || singleLogoDoc?.dataUrl) {
+            assembledDataUrl = singleLogoDoc.chunk || singleLogoDoc.dataUrl;
+            break;
+          }
         }
       }
 
@@ -1751,10 +1526,12 @@ function MuzakkiratiPlatformInner() {
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
     try {
       const token = await getAuthTokenSafe();
-      const base = 'artifacts/el3bakera-edu/public/data';
+      const base = RUNTIME_APP_ID
+        ? `artifacts/${RUNTIME_APP_ID}/public/data`
+        : 'artifacts/el3bakera-edu/public/data';
       const target = orders.find((o) => o.id === orderId);
       if (target) {
-        await restSetDoc(`${base}/orders/${orderId}`, { ...target, status: newStatus }, token);
+        await restSetDoc(`${base}/orders/${orderId}`, { ...target, status: newStatus }, token).catch(() => {});
       }
       setOrders((prev) => {
         const next = prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o));
@@ -1770,7 +1547,9 @@ function MuzakkiratiPlatformInner() {
   const handleDeleteOrder = async (orderId) => {
     try {
       const token = await getAuthTokenSafe();
-      const base = 'artifacts/el3bakera-edu/public/data';
+      const base = RUNTIME_APP_ID
+        ? `artifacts/${RUNTIME_APP_ID}/public/data`
+        : 'artifacts/el3bakera-edu/public/data';
       await restDeleteDoc(`${base}/orders/${orderId}`, token);
       for (let i = 0; i < 10; i++) {
         await restDeleteDoc(`${base}/orders/${orderId}_logo_${i}`, token);
@@ -1796,6 +1575,212 @@ function MuzakkiratiPlatformInner() {
       await handleDeleteOrder(ord.id);
     }
     showToast(`تم حذف ${completed.length} طلب مكتمل`);
+  };
+
+  // إدارة السلة والخصومات وتأكيد الطلب
+  const addToCart = (item, type = 'product') => {
+    setCart((prev) => {
+      const exists = prev.some((c) => c.id === item.id && c.type === type);
+      if (exists) {
+        showToast('هذا العنصر مضاف بالفعل في السلة');
+        setIsCartOpen(true);
+        return prev;
+      }
+      showToast(`تمت إضافة "${item.title}" إلى السلة`);
+      return [...prev, { ...item, type }];
+    });
+  };
+
+  const removeFromCart = (itemId) => {
+    setCart((prev) => prev.filter((c) => c.id !== itemId));
+  };
+
+  const handleApplyCoupon = () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    const found = coupons.find((c) => c.active !== false && String(c.code || '').toUpperCase() === code);
+    if (!found) {
+      showToast('كود الخصم غير صحيح أو منتهي الصلاحية', 'error');
+      return;
+    }
+    setAppliedCoupon(found);
+    showToast(`تم تفعيل كوبون الخصم (${found.code}) بنجاح!`);
+  };
+
+  const cartSummary = useMemo(() => {
+    const subtotal = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
+    if (subtotal <= 0) {
+      return { subtotal: 0, finalDiscount: 0, total: 0, discountReason: '' };
+    }
+
+    const couponEligibleTotal = cart.reduce((sum, item) => {
+      if (item.type === 'bundle' && !item.allowCoupon) return sum;
+      return sum + Number(item.price || 0);
+    }, 0);
+
+    let couponDiscount = 0;
+    if (appliedCoupon && couponEligibleTotal > 0) {
+      const pct = Number(appliedCoupon.discountPercent ?? appliedCoupon.discount ?? appliedCoupon.value ?? 0);
+      couponDiscount = Math.round((couponEligibleTotal * pct) / 100);
+    }
+
+    let bestOfferDiscount = 0;
+    let bestOfferObj = null;
+    const productItemsInCart = cart.filter((c) => c.type === 'product');
+
+    for (const off of multiOffers.filter((o) => o.active)) {
+      const targetIds = Array.isArray(off.productIds) ? off.productIds : [];
+      const matchingProds =
+        targetIds.length > 0
+          ? productItemsInCart.filter((p) => targetIds.includes(p.id))
+          : productItemsInCart;
+
+      if (matchingProds.length >= Number(off.minCount || 2)) {
+        const offerEligibleSum = matchingProds.reduce((s, p) => s + Number(p.price || 0), 0);
+        let d = 0;
+        if (off.discountType === 'fixed') {
+          d = Math.min(offerEligibleSum, Number(off.discountValue || 0));
+        } else {
+          d = Math.round((offerEligibleSum * Number(off.discountValue || 0)) / 100);
+          if (Number(off.maxDiscountAmount || 0) > 0) {
+            d = Math.min(d, Number(off.maxDiscountAmount));
+          }
+        }
+        if (d > bestOfferDiscount) {
+          bestOfferDiscount = d;
+          bestOfferObj = off;
+        }
+      }
+    }
+
+    let finalDiscount = 0;
+    let discountReason = '';
+
+    if (bestOfferDiscount > 0 && couponDiscount > 0) {
+      if (bestOfferObj?.allowCoupon) {
+        finalDiscount = Math.min(subtotal, bestOfferDiscount + couponDiscount);
+        discountReason = `${bestOfferObj.title} + كوبون ${appliedCoupon.code}`;
+      } else if (couponDiscount >= bestOfferDiscount) {
+        finalDiscount = couponDiscount;
+        discountReason = `كوبون ${appliedCoupon.code}`;
+      } else {
+        finalDiscount = bestOfferDiscount;
+        discountReason = bestOfferObj.title;
+      }
+    } else if (couponDiscount > 0) {
+      finalDiscount = couponDiscount;
+      discountReason = `كوبون ${appliedCoupon.code}`;
+    } else if (bestOfferDiscount > 0) {
+      finalDiscount = bestOfferDiscount;
+      discountReason = bestOfferObj.title;
+    }
+
+    return {
+      subtotal,
+      finalDiscount,
+      total: Math.max(0, subtotal - finalDiscount),
+      discountReason
+    };
+  }, [cart, appliedCoupon, multiOffers]);
+
+  const handleConfirmOrder = async () => {
+    if (cart.length === 0) return;
+    if (!orderForm.teacherName.trim() || !orderForm.phone.trim()) {
+      showToast('يرجى إدخال اسم المعلم ورقم الهاتف الأساسي', 'error');
+      return;
+    }
+    if (orderForm.logoMode === 'upload' && !orderForm.logoDataUrl) {
+      showToast('يرجى اختيار صورة الشعار من المعرض أولاً', 'error');
+      return;
+    }
+
+    setIsSubmittingOrder(true);
+    try {
+      const token = await getAuthTokenSafe();
+      const base = RUNTIME_APP_ID
+        ? `artifacts/${RUNTIME_APP_ID}/public/data`
+        : 'artifacts/el3bakera-edu/public/data';
+      const orderId = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+
+      const logoStatusLabel =
+        orderForm.logoMode === 'upload'
+          ? `صورة مرفقة (${orderForm.logoFileName || 'شعار'})`
+          : orderForm.logoMode === 'text'
+          ? `نص الشعار: ${orderForm.logoText || 'غير محدد'}`
+          : 'سيتم الإرسال عبر واتساب';
+
+      let logoChunksCount = 0;
+      if (orderForm.logoMode === 'upload' && orderForm.logoDataUrl) {
+        const chunkSize = 450000;
+        const dataStr = orderForm.logoDataUrl;
+        logoChunksCount = Math.ceil(dataStr.length / chunkSize);
+        for (let i = 0; i < logoChunksCount; i++) {
+          const slice = dataStr.slice(i * chunkSize, (i + 1) * chunkSize);
+          await restSetDoc(`${base}/orders/${orderId}_logo_${i}`, { chunk: slice }, token);
+        }
+      }
+
+      const newOrder = {
+        id: orderId,
+        teacherName: orderForm.teacherName.trim(),
+        phone: orderForm.phone.trim(),
+        altPhone: orderForm.altPhone.trim(),
+        seriesName: orderForm.seriesName.trim(),
+        logoMode: orderForm.logoMode,
+        logoText: orderForm.logoText.trim(),
+        logoFileName: orderForm.logoFileName || '',
+        hasUploadedLogo: orderForm.logoMode === 'upload' && Boolean(orderForm.logoDataUrl),
+        logoChunksCount,
+        logoStatusLabel,
+        notes: orderForm.notes.trim(),
+        items: cart.map((c) => ({ id: c.id, title: c.title, price: c.price, type: c.type })),
+        subtotal: cartSummary.subtotal,
+        discount: cartSummary.finalDiscount,
+        total: cartSummary.total,
+        status: 'قيد المراجعة والتجهيز',
+        createdAt: new Date().toLocaleString('ar-EG'),
+        createdAtMs: Date.now()
+      };
+
+      await restSetDoc(`${base}/orders/${orderId}`, newOrder, token);
+      setOrders((prev) => {
+        const next = [newOrder, ...prev];
+        idbSet('orders_v6', next);
+        return next;
+      });
+
+      const itemsLines = cart.map((c, idx) => `${idx + 1}. ${c.title} (${c.price} ج.م)`).join('\n');
+      const waMsg = [
+        `السلام عليكم، طلب جديد من *${settings.platformName}*`,
+        `رقم الطلب: *#${orderId}*`,
+        `اسم المعلم: *${newOrder.teacherName}*`,
+        newOrder.seriesName ? `اسم السلسلة: *${newOrder.seriesName}*` : '',
+        `رقم الهاتف: *${newOrder.phone}*`,
+        `الشعار: *${logoStatusLabel}*`,
+        `--- المذكرات المطلوبة ---`,
+        itemsLines,
+        cartSummary.finalDiscount > 0 ? `الخصم: -${cartSummary.finalDiscount} ج.م` : '',
+        `الإجمالي المطلوب: *${cartSummary.total} ج.م*`,
+        newOrder.notes ? `ملاحظات: ${newOrder.notes}` : ''
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const waUrl = `https://wa.me/${settings.whatsappNumber}?text=${encodeURIComponent(waMsg)}`;
+      setLastOrderSuccess({ orderId, waUrl });
+      setCart([]);
+      setAppliedCoupon(null);
+      showToast('تم تسجيل طلبك بنجاح! جاري التحويل إلى واتساب...');
+
+      const win = window.open(waUrl, '_blank');
+      if (!win) {
+        window.location.href = waUrl;
+      }
+    } catch (err) {
+      showToast(`تعذر إرسال الطلب: ${err?.message || 'حاول مرة أخرى'}`, 'error');
+    } finally {
+      setIsSubmittingOrder(false);
+    }
   };
 
   // المذكرات المرئية للعملاء
@@ -3632,10 +3617,10 @@ function MuzakkiratiPlatformInner() {
                                 setProducts(next);
                                 await idbSet('products_v6', next);
                                 const token = await getAuthTokenSafe();
-                                await restDeleteDoc(
-                                  `artifacts/el3bakera-edu/public/data/notebooks/${prod.id}`,
-                                  token
-                                );
+                                const base = RUNTIME_APP_ID
+                                  ? `artifacts/${RUNTIME_APP_ID}/public/data`
+                                  : 'artifacts/el3bakera-edu/public/data';
+                                await restDeleteDoc(`${base}/notebooks/${prod.id}`, token);
                                 showToast('تم حذف المذكرة');
                               }}
                               className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600"
