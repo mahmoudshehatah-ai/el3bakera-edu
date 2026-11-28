@@ -52,6 +52,8 @@ import {
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut
 } from 'firebase/auth';
 import {
@@ -861,6 +863,19 @@ function MuzakkiratiPlatformInner() {
     };
     checkHash();
     window.addEventListener('hashchange', checkHash);
+    getRedirectResult(auth)
+      .then((res) => {
+        if (res?.user) {
+          setAdminUserEmail(res.user.email || '');
+          setIsAdminAuthenticated(true);
+          try {
+            sessionStorage.setItem('el3bakera_admin_auth', '1');
+          } catch {}
+          setShowAdminLoginModal(false);
+          setActiveTab('admin');
+        }
+      })
+      .catch(() => {});
     const unsubAuth = onAuthStateChanged(auth, (u) => {
       if (u && u.email) {
         setAdminUserEmail(u.email);
@@ -1903,8 +1918,9 @@ function MuzakkiratiPlatformInner() {
   };
 
   const handleGoogleAdminLogin = async () => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
     try {
-      const provider = new GoogleAuthProvider();
       const res = await signInWithPopup(auth, provider);
       if (res.user) {
         setAdminUserEmail(res.user.email || '');
@@ -1916,8 +1932,18 @@ function MuzakkiratiPlatformInner() {
         setActiveTab('admin');
         showToast(`تم تسجيل الدخول بحساب ${res.user.email}`);
       }
-    } catch {
-      showToast('تعذر تسجيل الدخول عبر جوجل', 'error');
+    } catch (err) {
+      if (
+        err?.code === 'auth/popup-blocked' ||
+        err?.code === 'auth/cancelled-popup-request' ||
+        err?.code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        try {
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch {}
+      }
+      showToast(`تعذر تسجيل الدخول عبر جوجل (${err?.code || 'استخدم رمز الإدارة 7906'})`, 'error');
     }
   };
 
@@ -4902,9 +4928,11 @@ function MuzakkiratiPlatformInner() {
             <form onSubmit={handleAdminPassLogin} className="space-y-3">
               <input
                 type="password"
+                name="admin_pin_code"
+                autoComplete="new-password"
                 value={adminPassInput}
                 onChange={(e) => setAdminPassInput(e.target.value)}
-                placeholder="أدخل رمز الإدارة السري..."
+                placeholder="أدخل رمز الإدارة السري (7906)..."
                 className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-center text-base font-black tracking-widest"
               />
               <button
