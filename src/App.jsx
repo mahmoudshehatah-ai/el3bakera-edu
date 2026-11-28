@@ -952,9 +952,10 @@ function MuzakkiratiPlatformInner() {
           ]);
 
           if (!mounted) return;
-          const cloudSettings = sMain || cMain;
-          if (cloudSettings || cloudProds.length > 0) {
-            if (cloudSettings) {
+          const mergedCloudSettings =
+            sMain || cMain ? { ...(cMain || {}), ...(sMain || {}) } : null;
+          if (mergedCloudSettings || cloudProds.length > 0) {
+            if (mergedCloudSettings) {
               const [logoDoc, heroDoc] = await Promise.all([
                 restGetDoc(`${prefix}config/media_logo`, token),
                 restGetDoc(`${prefix}config/media_hero_bg`, token)
@@ -962,10 +963,10 @@ function MuzakkiratiPlatformInner() {
               setSettings((prev) => {
                 const next = {
                   ...prev,
-                  ...cloudSettings,
-                  logoImage: logoDoc?.dataUrl || cloudSettings.logoImage || prev.logoImage,
-                  heroBgImage: heroDoc?.dataUrl || cloudSettings.heroBgImage || prev.heroBgImage,
-                  categories: normalizeItems(cloudSettings.categories, prev.categories).map((c) => ({
+                  ...mergedCloudSettings,
+                  logoImage: logoDoc?.dataUrl || mergedCloudSettings.logoImage || prev.logoImage,
+                  heroBgImage: heroDoc?.dataUrl || mergedCloudSettings.heroBgImage || prev.heroBgImage,
+                  categories: normalizeItems(mergedCloudSettings.categories, prev.categories).map((c) => ({
                     ...c,
                     coverImage: c.coverImage || makeCoverSvg(c.name, '', '#1e3a8a', '#2563eb')
                   }))
@@ -1318,7 +1319,10 @@ function MuzakkiratiPlatformInner() {
       const { logoImage, heroBgImage, ...cleanSettingsPayload } = customSettings;
       cleanSettingsPayload.categories = cleanCategories;
 
-      await restSetDoc(`${base}/settings/main`, cleanSettingsPayload, token);
+      await Promise.all([
+        restSetDoc(`${base}/settings/main`, cleanSettingsPayload, token),
+        restSetDoc(`${base}/config/main`, cleanSettingsPayload, token)
+      ]);
 
       if (logoImage && logoImage.startsWith('data:')) {
         await restSetDoc(`${base}/config/media_logo`, { dataUrl: logoImage }, token);
@@ -2969,6 +2973,150 @@ function MuzakkiratiPlatformInner() {
             {/* -------- تبويب 1: المذكرات والعينات + التحكم في الشاشة الرئيسية -------- */}
             {adminSubTab === 'products' && (
               <div className="space-y-6">
+                {/* لوحة التحكم في التنبيهات وزر Google Drive */}
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <h3 className="text-base sm:text-lg font-black text-slate-900">
+                      التحكم في التنبيهات وصندوق تنبيه المذكرة وزر Google Drive
+                    </h3>
+                    <button
+                      onClick={() => handlePublishAllToCloud()}
+                      className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-black"
+                    >
+                      حفظ ونشر تعديلات التنبيهات وزر Google Drive
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-black text-slate-800">1. التنبيه العام (في نافذة المعاينة)</span>
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-blue-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(settings.showGlobalTip)}
+                            onChange={(e) => setSettings({ ...settings, showGlobalTip: e.target.checked })}
+                          />
+                          <span>إظهار التنبيه العام</span>
+                        </label>
+                      </div>
+                      <input
+                        type="text"
+                        value={settings.globalTipTitle || ''}
+                        onChange={(e) => setSettings({ ...settings, globalTipTitle: e.target.value })}
+                        placeholder="عنوان التنبيه العام"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                      />
+                      <textarea
+                        rows={3}
+                        value={settings.globalTipText || ''}
+                        onChange={(e) => setSettings({ ...settings, globalTipText: e.target.value })}
+                        placeholder="نص التنبيه العام"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">لون الخلفية</label>
+                          <input
+                            type="color"
+                            value={settings.globalTipBgColor || '#fefce8'}
+                            onChange={(e) => setSettings({ ...settings, globalTipBgColor: e.target.value })}
+                            className="w-full h-8 rounded-lg border cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">لون النص</label>
+                          <input
+                            type="color"
+                            value={settings.globalTipTextColor || '#713f12'}
+                            onChange={(e) => setSettings({ ...settings, globalTipTextColor: e.target.value })}
+                            className="w-full h-8 rounded-lg border cursor-pointer"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <span className="text-xs font-black text-slate-800">2. التنبيه الخاص بكل مذكرة</span>
+                        <div className="flex items-center gap-3 text-xs font-bold">
+                          <label className="flex items-center gap-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={settings.productTipShowInCard !== false}
+                              onChange={(e) =>
+                                setSettings({ ...settings, productTipShowInCard: e.target.checked })
+                              }
+                            />
+                            <span>بالبطاقة</span>
+                          </label>
+                          <label className="flex items-center gap-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={settings.productTipShowInPreview !== false}
+                              onChange={(e) =>
+                                setSettings({ ...settings, productTipShowInPreview: e.target.checked })
+                              }
+                            />
+                            <span>بالمعاينة</span>
+                          </label>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">لون الخلفية</label>
+                          <input
+                            type="color"
+                            value={settings.productTipBgColor || '#eff6ff'}
+                            onChange={(e) => setSettings({ ...settings, productTipBgColor: e.target.value })}
+                            className="w-full h-8 rounded-lg border cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">لون النص</label>
+                          <input
+                            type="color"
+                            value={settings.productTipTextColor || '#1e3a8a'}
+                            onChange={(e) => setSettings({ ...settings, productTipTextColor: e.target.value })}
+                            className="w-full h-8 rounded-lg border cursor-pointer"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-200 space-y-2">
+                        <span className="block text-xs font-black text-slate-800">3. التحكم في زر معاينة Google Drive</span>
+                        <input
+                          type="text"
+                          value={settings.driveButtonLabel || ''}
+                          onChange={(e) => setSettings({ ...settings, driveButtonLabel: e.target.value })}
+                          placeholder="نص الزر"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                        />
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 mb-1">لون الزر</label>
+                            <input
+                              type="color"
+                              value={settings.driveButtonBgColor || '#ecfdf5'}
+                              onChange={(e) => setSettings({ ...settings, driveButtonBgColor: e.target.value })}
+                              className="w-full h-8 rounded-lg border cursor-pointer"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 mb-1">لون النص</label>
+                            <input
+                              type="color"
+                              value={settings.driveButtonTextColor || '#065f46'}
+                              onChange={(e) => setSettings({ ...settings, driveButtonTextColor: e.target.value })}
+                              className="w-full h-8 rounded-lg border cursor-pointer"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 {/* لوحة التحكم الكامل في المذكرات الظاهرة على الشاشة الرئيسية */}
                 <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
                   <div className="flex items-center justify-between flex-wrap gap-2">
@@ -4271,141 +4419,457 @@ function MuzakkiratiPlatformInner() {
 
             {/* -------- تبويب 6: الهوية والشعار والروابط والتقييمات -------- */}
             {adminSubTab === 'identity' && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
-                  <h3 className="text-base sm:text-lg font-black text-slate-900">الهوية البصرية والشعار</h3>
-                  <div className="space-y-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">اسم المنصة</label>
-                      <input
-                        type="text"
-                        value={settings.platformName}
-                        onChange={(e) => setSettings({ ...settings, platformName: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">رقم الواتساب لاستقبال الطلبات</label>
-                      <input
-                        type="text"
-                        value={settings.whatsappNumber}
-                        onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">رمز دخول لوحة الإدارة</label>
-                      <input
-                        type="text"
-                        value={settings.adminPasscode}
-                        onChange={(e) => setSettings({ ...settings, adminPasscode: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-black"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="p-3 rounded-2xl bg-slate-50 border">
-                        <label className="block text-xs font-bold mb-1">شعار المنصة</label>
-                        <input
-                          type="file"
-                          accept="image/png, image/jpeg, image/webp"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            const img = await compressImageFile(f, 400, 0.9);
-                            setSettings({ ...settings, logoImage: img });
-                            showToast('تم تحديث شعار المنصة');
-                          }}
-                          className="text-xs w-full"
-                        />
-                      </div>
-                      <div className="p-3 rounded-2xl bg-slate-50 border">
-                        <label className="block text-xs font-bold mb-1">خلفية الواجهة الرئيسية</label>
-                        <input
-                          type="file"
-                          accept="image/png, image/jpeg, image/webp"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            const img = await compressImageFile(f, 1400, 0.82);
-                            setSettings({ ...settings, heroBgImage: img });
-                            showToast('تم تحديث خلفية الرئيسية');
-                          }}
-                          className="text-xs w-full"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* إدارة آراء وتقييمات المعلمين */}
-                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
-                  <h3 className="text-base sm:text-lg font-black text-slate-900">آراء وتقييمات المعلمين</h3>
-                  <div className="space-y-2.5">
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={newTestimonial.author}
-                        onChange={(e) => setNewTestimonial({ ...newTestimonial, author: e.target.value })}
-                        placeholder="اسم المعلم (أ/ ...)"
-                        className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
-                      />
-                      <input
-                        type="text"
-                        value={newTestimonial.role}
-                        onChange={(e) => setNewTestimonial({ ...newTestimonial, role: e.target.value })}
-                        placeholder="التخصص / المرحلة"
-                        className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                      />
-                    </div>
-                    <textarea
-                      rows={2}
-                      value={newTestimonial.text}
-                      onChange={(e) => setNewTestimonial({ ...newTestimonial, text: e.target.value })}
-                      placeholder="نص التقييم..."
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                    />
-                    <button
-                      onClick={() => {
-                        if (!newTestimonial.author.trim() || !newTestimonial.text.trim()) return;
-                        setSettings({
-                          ...settings,
-                          testimonials: [
-                            { ...newTestimonial, id: `test_${Date.now()}` },
-                            ...(settings.testimonials || [])
-                          ]
-                        });
-                        setNewTestimonial({ author: '', role: 'معلم', text: '', rating: 5, image: '' });
-                        showToast('تمت إضافة التقييم');
-                      }}
-                      className="w-full py-2 rounded-xl bg-blue-600 text-white text-xs font-black"
-                    >
-                      إضافة تقييم جديد
-                    </button>
-                  </div>
-
-                  <div className="space-y-2 max-h-48 overflow-y-auto">
-                    {(settings.testimonials || []).map((t) => (
-                      <div
-                        key={t.id}
-                        className="p-2.5 rounded-xl bg-slate-50 border flex items-center justify-between gap-2 text-xs"
-                      >
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* الهوية البصرية والشعار والشريط الترويجي */}
+                  <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+                    <h3 className="text-base sm:text-lg font-black text-slate-900">الهوية البصرية والشعار والواجهة</h3>
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-2.5">
                         <div>
-                          <div className="font-black">{t.author || t.name}</div>
-                          <div className="text-slate-500 line-clamp-1">{t.text}</div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">اسم المنصة</label>
+                          <input
+                            type="text"
+                            value={settings.platformName}
+                            onChange={(e) => setSettings({ ...settings, platformName: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                          />
                         </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">الشعار الوصفي (Tagline)</label>
+                          <input
+                            type="text"
+                            value={settings.tagline}
+                            onChange={(e) => setSettings({ ...settings, tagline: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">رقم الواتساب</label>
+                          <input
+                            type="text"
+                            value={settings.whatsappNumber}
+                            onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">رقم الدفع / التحويل</label>
+                          <input
+                            type="text"
+                            value={settings.paymentNumber || ''}
+                            onChange={(e) => setSettings({ ...settings, paymentNumber: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">رمز الإدارة السري</label>
+                          <input
+                            type="text"
+                            value={settings.adminPasscode}
+                            onChange={(e) => setSettings({ ...settings, adminPasscode: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-black"
+                          />
+                        </div>
+                      </div>
+
+                      {/* الشريط الترويجي العلوي */}
+                      <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-black text-blue-900">الشريط الترويجي العلوي</span>
+                          <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(settings.promoActive)}
+                              onChange={(e) => setSettings({ ...settings, promoActive: e.target.checked })}
+                            />
+                            <span>تفعيل الشريط</span>
+                          </label>
+                        </div>
+                        <input
+                          type="text"
+                          value={settings.promoText || ''}
+                          onChange={(e) => setSettings({ ...settings, promoText: e.target.value })}
+                          placeholder="نص العرض الترويجي العلوي"
+                          className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                        />
+                        <div className="grid grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={settings.promoCode || ''}
+                            onChange={(e) => setSettings({ ...settings, promoCode: e.target.value.toUpperCase() })}
+                            placeholder="الكود (M20)"
+                            className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-black bg-white"
+                          />
+                          <input
+                            type="color"
+                            value={settings.promoBgColor || '#0654d0'}
+                            onChange={(e) => setSettings({ ...settings, promoBgColor: e.target.value })}
+                            title="لون خلفية الشريط"
+                            className="w-full h-8 rounded-lg border cursor-pointer"
+                          />
+                          <input
+                            type="color"
+                            value={settings.promoTextColor || '#fde047'}
+                            onChange={(e) => setSettings({ ...settings, promoTextColor: e.target.value })}
+                            title="لون نص الشريط"
+                            className="w-full h-8 rounded-lg border cursor-pointer"
+                          />
+                        </div>
+                      </div>
+
+                      {/* نصوص الواجهة الرئيسية Hero */}
+                      <div className="space-y-2 pt-1">
+                        <label className="block text-xs font-black text-slate-800">نصوص واجهة البطل (Hero)</label>
+                        <input
+                          type="text"
+                          value={settings.heroTitle || ''}
+                          onChange={(e) => setSettings({ ...settings, heroTitle: e.target.value })}
+                          placeholder="العنوان الرئيسي"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                        />
+                        <textarea
+                          rows={2}
+                          value={settings.heroSubtitle || ''}
+                          onChange={(e) => setSettings({ ...settings, heroSubtitle: e.target.value })}
+                          placeholder="الوصف الفرعي"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                        />
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs font-bold text-slate-600">تعتيم الخلفية ({settings.heroOverlayOpacity ?? 75}%):</span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={95}
+                            value={settings.heroOverlayOpacity ?? 75}
+                            onChange={(e) => setSettings({ ...settings, heroOverlayOpacity: Number(e.target.value) })}
+                            className="flex-1"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="p-3 rounded-2xl bg-slate-50 border">
+                          <label className="block text-xs font-bold mb-1">شعار المنصة</label>
+                          <input
+                            type="file"
+                            accept="image/png, image/jpeg, image/webp"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              const img = await compressImageFile(f, 400, 0.9);
+                              setSettings({ ...settings, logoImage: img });
+                              showToast('تم تحديث شعار المنصة');
+                            }}
+                            className="text-xs w-full"
+                          />
+                        </div>
+                        <div className="p-3 rounded-2xl bg-slate-50 border">
+                          <label className="block text-xs font-bold mb-1">خلفية الواجهة الرئيسية</label>
+                          <input
+                            type="file"
+                            accept="image/png, image/jpeg, image/webp"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              const img = await compressImageFile(f, 1400, 0.82);
+                              setSettings({ ...settings, heroBgImage: img });
+                              showToast('تم تحديث خلفية الرئيسية');
+                            }}
+                            className="text-xs w-full"
+                          />
+                        </div>
+                      </div>
+
+                      {/* تخصيص شارة الخصم */}
+                      <div className="p-3 rounded-2xl bg-rose-50/60 border border-rose-200 space-y-2">
+                        <span className="block text-xs font-black text-rose-900">تخصيص شارة الخصم على المذكرات</span>
+                        <div className="flex items-center gap-4 text-xs font-bold">
+                          <label className="flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={settings.discountBadgeShowPercent !== false}
+                              onChange={(e) =>
+                                setSettings({ ...settings, discountBadgeShowPercent: e.target.checked })
+                              }
+                            />
+                            <span>إظهار النسبة %</span>
+                          </label>
+                          <label className="flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(settings.discountBadgeShowAmount)}
+                              onChange={(e) =>
+                                setSettings({ ...settings, discountBadgeShowAmount: e.target.checked })
+                              }
+                            />
+                            <span>إظهار مبلغ التوفير</span>
+                          </label>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          <select
+                            value={settings.discountBadgePosition || 'top-right'}
+                            onChange={(e) => setSettings({ ...settings, discountBadgePosition: e.target.value })}
+                            className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                          >
+                            <option value="top-right">أعلى اليمين</option>
+                            <option value="top-left">أعلى اليسار</option>
+                          </select>
+                          <input
+                            type="color"
+                            value={settings.discountBadgeBgColor || '#dc2626'}
+                            onChange={(e) => setSettings({ ...settings, discountBadgeBgColor: e.target.value })}
+                            className="w-full h-8 rounded-lg border cursor-pointer"
+                          />
+                          <input
+                            type="color"
+                            value={settings.discountBadgeTextColor || '#ffffff'}
+                            onChange={(e) => setSettings({ ...settings, discountBadgeTextColor: e.target.value })}
+                            className="w-full h-8 rounded-lg border cursor-pointer"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* روابط التواصل + قريباً على المنصة + آراء وتقييمات المعلمين */}
+                  <div className="space-y-6">
+                    {/* روابط التواصل الاجتماعي */}
+                    <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-3">
+                      <h3 className="text-base sm:text-lg font-black text-slate-900">روابط التواصل الاجتماعي</h3>
+                      <div className="grid grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          value={newSocialLabel}
+                          onChange={(e) => setNewSocialLabel(e.target.value)}
+                          placeholder="اسم الرابط (فيسبوك)"
+                          className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                        />
+                        <input
+                          type="url"
+                          value={newSocialUrl}
+                          onChange={(e) => setNewSocialUrl(e.target.value)}
+                          placeholder="https://..."
+                          className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                        />
                         <button
-                          onClick={() =>
+                          onClick={() => {
+                            if (!newSocialLabel.trim() || !newSocialUrl.trim()) return;
                             setSettings({
                               ...settings,
-                              testimonials: settings.testimonials.filter((x) => x.id !== t.id)
-                            })
-                          }
-                          className="p-1.5 rounded-lg bg-rose-50 text-rose-600"
+                              socialLinks: [
+                                ...(settings.socialLinks || []),
+                                {
+                                  id: `soc_${Date.now()}`,
+                                  label: newSocialLabel.trim(),
+                                  url: newSocialUrl.trim(),
+                                  color: newSocialColor
+                                }
+                              ]
+                            });
+                            setNewSocialLabel('');
+                            setNewSocialUrl('');
+                            showToast('تمت إضافة الرابط');
+                          }}
+                          className="px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-black"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          إضافة رابط
                         </button>
                       </div>
-                    ))}
+                      <div className="space-y-1.5">
+                        {(settings.socialLinks || []).map((s) => (
+                          <div
+                            key={s.id}
+                            className="px-3 py-2 rounded-xl bg-slate-50 border flex items-center justify-between text-xs font-bold"
+                          >
+                            <span className="truncate">{s.label} — {s.url}</span>
+                            <button
+                              onClick={() =>
+                                setSettings({
+                                  ...settings,
+                                  socialLinks: settings.socialLinks.filter((x) => x.id !== s.id)
+                                })
+                              }
+                              className="p-1 rounded bg-rose-50 text-rose-600"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* ركن قريباً على المنصة */}
+                    <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-3">
+                      <h3 className="text-base sm:text-lg font-black text-slate-900">ركن (قريباً على المنصة)</h3>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={newUpcoming.title}
+                          onChange={(e) => setNewUpcoming({ ...newUpcoming, title: e.target.value })}
+                          placeholder="عنوان الإصدار القادم..."
+                          className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                        />
+                        <input
+                          type="text"
+                          value={newUpcoming.stage}
+                          onChange={(e) => setNewUpcoming({ ...newUpcoming, stage: e.target.value })}
+                          placeholder="المرحلة"
+                          className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                        />
+                        <input
+                          type="text"
+                          value={newUpcoming.status}
+                          onChange={(e) => setNewUpcoming({ ...newUpcoming, status: e.target.value })}
+                          placeholder="الحالة الحالية"
+                          className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                        />
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            value={newUpcoming.eta}
+                            onChange={(e) => setNewUpcoming({ ...newUpcoming, eta: e.target.value })}
+                            placeholder="موعد الإصدار"
+                            className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                          />
+                          <button
+                            onClick={() => {
+                              if (!newUpcoming.title.trim()) return;
+                              setSettings({
+                                ...settings,
+                                upcomingItems: [
+                                  ...(settings.upcomingItems || []),
+                                  { ...newUpcoming, id: `up_${Date.now()}` }
+                                ]
+                              });
+                              setNewUpcoming({
+                                title: '',
+                                stage: 'المرحلة الإعدادية',
+                                status: 'جاري التجهيز والتنسيق',
+                                eta: 'قريباً'
+                              });
+                              showToast('تمت إضافة الإصدار القادم');
+                            }}
+                            className="px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-black"
+                          >
+                            إضافة
+                          </button>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        {(settings.upcomingItems || []).map((u) => (
+                          <div
+                            key={u.id}
+                            className="px-3 py-2 rounded-xl bg-slate-50 border flex items-center justify-between text-xs font-bold"
+                          >
+                            <span>{u.title} ({u.eta})</span>
+                            <button
+                              onClick={() =>
+                                setSettings({
+                                  ...settings,
+                                  upcomingItems: settings.upcomingItems.filter((x) => x.id !== u.id)
+                                })
+                              }
+                              className="p-1 rounded bg-rose-50 text-rose-600"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* إدارة آراء وتقييمات المعلمين */}
+                    <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+                      <h3 className="text-base sm:text-lg font-black text-slate-900">آراء وتقييمات المعلمين</h3>
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={newTestimonial.author}
+                            onChange={(e) => setNewTestimonial({ ...newTestimonial, author: e.target.value })}
+                            placeholder="اسم المعلم (أ/ ...)"
+                            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                          />
+                          <input
+                            type="text"
+                            value={newTestimonial.role}
+                            onChange={(e) => setNewTestimonial({ ...newTestimonial, role: e.target.value })}
+                            placeholder="التخصص / المرحلة"
+                            className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                          />
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={newTestimonial.text}
+                          onChange={(e) => setNewTestimonial({ ...newTestimonial, text: e.target.value })}
+                          placeholder="نص التقييم..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                        />
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-xs font-bold text-blue-600 cursor-pointer">
+                            + إرفاق صورة/سكرين شوت للتقييم (اختياري)
+                            <input
+                              type="file"
+                              accept="image/png, image/jpeg, image/webp"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) return;
+                                const img = await compressImageFile(f, 800, 0.82);
+                                setNewTestimonial({ ...newTestimonial, image: img });
+                                showToast('تم إرفاق صورة التقييم');
+                              }}
+                            />
+                          </label>
+                          <button
+                            onClick={() => {
+                              if (!newTestimonial.author.trim() || !newTestimonial.text.trim()) return;
+                              setSettings({
+                                ...settings,
+                                testimonials: [
+                                  { ...newTestimonial, id: `test_${Date.now()}` },
+                                  ...(settings.testimonials || [])
+                                ]
+                              });
+                              setNewTestimonial({ author: '', role: 'معلم', text: '', rating: 5, image: '' });
+                              showToast('تمت إضافة التقييم');
+                            }}
+                            className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-black"
+                          >
+                            إضافة تقييم جديد
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 max-h-48 overflow-y-auto">
+                        {(settings.testimonials || []).map((t) => (
+                          <div
+                            key={t.id}
+                            className="p-2.5 rounded-xl bg-slate-50 border flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div>
+                              <div className="font-black">{t.author || t.name}</div>
+                              <div className="text-slate-500 line-clamp-1">{t.text}</div>
+                            </div>
+                            <button
+                              onClick={() =>
+                                setSettings({
+                                  ...settings,
+                                  testimonials: settings.testimonials.filter((x) => x.id !== t.id)
+                                })
+                              }
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-600"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
