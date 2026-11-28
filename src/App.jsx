@@ -46,7 +46,7 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore,
-  initializeFirestore,
+  enableNetwork,
   collection,
   doc,
   setDoc,
@@ -687,14 +687,8 @@ function MuzakkiratiPlatformInner() {
   const firebaseServices = useMemo(() => {
     try {
       const app = getApps().length ? getApps()[0] : initializeApp(DEFAULT_FIREBASE_CONFIG);
-      let dbInstance;
-      try {
-        dbInstance = initializeFirestore(app, {
-          experimentalAutoDetectLongPolling: true
-        });
-      } catch {
-        dbInstance = getFirestore(app);
-      }
+      const dbInstance = getFirestore(app);
+      enableNetwork(dbInstance).catch(() => {});
       return {
         app,
         auth: getAuth(app),
@@ -1325,6 +1319,7 @@ function MuzakkiratiPlatformInner() {
     if (!db) return;
     setIsSyncingCloud(true);
     try {
+      await enableNetwork(db).catch(() => {});
       const basePath = ['artifacts', 'el3bakera-edu', 'public', 'data'];
       const [configSnap, prodsSnap, bundlesSnap, couponsSnap, settingsSnap] = await Promise.all([
         getDocs(collection(db, ...basePath, 'config')),
@@ -1714,6 +1709,7 @@ function MuzakkiratiPlatformInner() {
         await signInAnonymously(auth);
       }
       if (db) {
+        await enableNetwork(db).catch(() => {});
         const basePath = ['artifacts', 'el3bakera-edu', 'public', 'data'];
         const { logoDataUrl, ...orderMeta } = newOrder;
         const chunkSize = 400000;
