@@ -700,6 +700,7 @@ function MuzakkiratiPlatformInner() {
   const [selectedCategoryId, setSelectedCategoryId] = useState('all');
 
   const [previewProduct, setPreviewProduct] = useState(null);
+  const [isLoadingSamples, setIsLoadingSamples] = useState(false);
   const [activeSampleIdx, setActiveSampleIdx] = useState(0);
   const [isFullscreenSample, setIsFullscreenSample] = useState(false);
 
@@ -1185,50 +1186,61 @@ function MuzakkiratiPlatformInner() {
         }
       });
       if (Object.keys(mediaMap).length === 0) return;
-      setSettings((prev) => {
-        const next = {
-          ...prev,
-          logoImage: mediaMap.media_logo || prev.logoImage,
-          heroBgImage: mediaMap.media_hero_bg || prev.heroBgImage,
-          categories: (prev.categories || []).map((c) => ({
-            ...c,
-            coverImage: mediaMap[`media_cat_${c.id}`] || c.coverImage
-          }))
-        };
-        setTimeout(() => idbSet('settings_v7', next), 300);
-        return next;
-      });
+      setSettings((prev) => ({
+        ...prev,
+        logoImage: mediaMap.media_logo || prev.logoImage,
+        heroBgImage: mediaMap.media_hero_bg || prev.heroBgImage,
+        categories: prev.categories.map((c) => ({
+          ...c,
+          coverImage: mediaMap[`media_cat_${c.id}`] || c.coverImage
+        }))
+      }));
     });
 
-    // جلب أغلفة المذكرات وأغلفة الأقسام الإضافية بشكل خفيف بعد تحميل الصفحة
-    getDocs(productsColRef)
-      .then((pSnap) => {
-        if (cancelledMedia || pSnap.empty) return;
-        const prodIds = pSnap.docs.map((d) => d.id);
-        Promise.all(
-          prodIds.map((pid) =>
-            getDoc(doc(db, ...basePath, 'config', `media_prod_cover_${pid}`)).catch(() => null)
+    // جلب أغلفة المذكرات وأغلفة الأقسام الإضافية بشكل خفيف عبر REST API بعد تحميل الصفحة
+    (async () => {
+      try {
+        const token = await getAuthTokenSafe();
+        const base = 'artifacts/el3bakera-edu/public/data';
+        const pulledProds = await restListCollection(`${base}/notebooks`, token);
+        if (cancelledMedia || pulledProds.length === 0) return;
+
+        const coverResults = await Promise.all(
+          pulledProds.map((p) =>
+            restGetDoc(`${base}/config/media_prod_cover_${p.id}`, token).catch(() => null)
           )
-        ).then((coverSnaps) => {
-          if (cancelledMedia) return;
-          const coverMap = {};
-          coverSnaps.forEach((cs) => {
-            if (cs && cs.exists() && cs.data()?.dataUrl) {
-              coverMap[cs.id] = cs.data().dataUrl;
-            }
-          });
-          if (Object.keys(coverMap).length === 0) return;
-          setProducts((prev) => {
-            const updated = prev.map((p) => ({
-              ...p,
-              coverImage: coverMap[`media_prod_cover_${p.id}`] || p.coverImage
-            }));
-            setTimeout(() => idbSet('products_v6', updated), 400);
-            return updated;
-          });
+        );
+        if (cancelledMedia) return;
+
+        const coverMap = {};
+        coverResults.forEach((docData, idx) => {
+          if (docData?.dataUrl) {
+            coverMap[pulledProds[idx].id] = docData.dataUrl;
+          }
         });
-      })
-      .catch(() => {});
+
+        setProducts((prev) => {
+          const prevMap = new Map(prev.map((item) => [item.id, item]));
+          const updated = pulledProds.map((cp) => {
+            const existing = prevMap.get(cp.id);
+            return {
+              ...cp,
+              coverImage:
+                coverMap[cp.id] ||
+                cp.coverImage ||
+                existing?.coverImage ||
+                makeCoverSvg(cp.title || 'مذكرة', '', '#1e293b', '#2563eb'),
+              sampleImages:
+                Array.isArray(cp.sampleImages) && cp.sampleImages.length > 0
+                  ? cp.sampleImages
+                  : existing?.sampleImages || []
+            };
+          });
+          setTimeout(() => idbSet('products_v6', updated), 300);
+          return updated;
+        });
+      } catch {}
+    })();
 
     const unsubBundles = onSnapshot(
       bundlesColRef,
@@ -1490,7 +1502,8 @@ function MuzakkiratiPlatformInner() {
         bundles: Array.isArray(dbBundles) && dbBundles.length > 0 ? dbBundles : bundles,
         coupons: Array.isArray(dbCoupons) && dbCoupons.length > 0 ? dbCoupons : coupons
       };
-      const jsonStr = JSON.stringify(payloadObj);
+      const jsonStr = JSON.stringify(payloadObj, null, 2);
+      setJsonBackupText(jsonStr);
       const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1499,46 +1512,66 @@ function MuzakkiratiPlatformInner() {
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('تم تحميل ملف النسخة الاحتياطية على جهازك بنجاح');
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('تم تحميل ملف النسخة الاحتياطية بنجاح');
     } catch {
-      showToast('حدث خطأ أثناء تجهيز ملف النسخة الاحتياطية', 'error');
+      showToast('تعذر تجهيز ملف النسخة الاحتياطية', 'error');
     }
   };
 
-  // تحميل صور العينات الداخلية لمذكرة محددة عند فتح المعاينة فقط (لتسريع المنصة 10 أضعاف)
+  // تحميل صور العينات الداخلية لمذكرة محددة عند فتح المعاينة عبر REST API (تجاوز وضع offline بالكامل)
   const loadProductSamplesOnDemand = async (prod) => {
     setPreviewProduct(prod);
     setActiveSampleIdx(0);
     if (!prod || (Array.isArray(prod.sampleImages) && prod.sampleImages.length > 0)) return;
-    const { db } = firebaseServices;
-    if (!db) return;
+
+    setIsLoadingSamples(true);
     try {
-      const basePath = ['artifacts', 'el3bakera-edu', 'public', 'data'];
-      // فحص مجموعة notebook_samples أولاً
-      const legacySnap = await getDoc(doc(db, ...basePath, 'notebook_samples', prod.id)).catch(() => null);
-      if (legacySnap && legacySnap.exists()) {
-        const imgs = legacySnap.data()?.sampleImages || legacySnap.data()?.images || [];
+      const token = await getAuthTokenSafe();
+      const base = 'artifacts/el3bakera-edu/public/data';
+
+      // 1. فحص مجموعة notebook_samples أولاً عبر REST
+      const legacyDoc = await restGetDoc(`${base}/notebook_samples/${prod.id}`, token).catch(() => null);
+      if (legacyDoc) {
+        const imgs = Array.isArray(legacyDoc.sampleImages)
+          ? legacyDoc.sampleImages
+          : Array.isArray(legacyDoc.images)
+          ? legacyDoc.images
+          : [];
         if (imgs.length > 0) {
           setPreviewProduct((prev) => (prev && prev.id === prod.id ? { ...prev, sampleImages: imgs } : prev));
-          setProducts((prev) => prev.map((p) => (p.id === prod.id ? { ...p, sampleImages: imgs } : p)));
+          setProducts((prev) => {
+            const next = prev.map((p) => (p.id === prod.id ? { ...p, sampleImages: imgs } : p));
+            idbSet('products_v6', next);
+            return next;
+          });
           return;
         }
       }
-      // جلب العينات الفردية
-      const sampleSnaps = await Promise.all(
-        Array.from({ length: 15 }, (_, idx) =>
-          getDoc(doc(db, ...basePath, 'config', `media_prod_sample_${prod.id}_${idx}`)).catch(() => null)
+
+      // 2. جلب العينات الفردية بالتوازي عبر REST API
+      const sampleDocs = await Promise.all(
+        Array.from({ length: 20 }, (_, idx) =>
+          restGetDoc(`${base}/config/media_prod_sample_${prod.id}_${idx}`, token).catch(() => null)
         )
       );
-      const loadedImgs = sampleSnaps
-        .filter((s) => s && s.exists() && s.data()?.dataUrl)
-        .map((s) => s.data().dataUrl);
+      const loadedImgs = sampleDocs
+        .filter((d) => d && typeof d.dataUrl === 'string' && d.dataUrl.length > 0)
+        .map((d) => d.dataUrl);
+
       if (loadedImgs.length > 0) {
         setPreviewProduct((prev) => (prev && prev.id === prod.id ? { ...prev, sampleImages: loadedImgs } : prev));
-        setProducts((prev) => prev.map((p) => (p.id === prod.id ? { ...p, sampleImages: loadedImgs } : p)));
+        setProducts((prev) => {
+          const next = prev.map((p) => (p.id === prod.id ? { ...p, sampleImages: loadedImgs } : p));
+          idbSet('products_v6', next);
+          return next;
+        });
       }
-    } catch {}
+    } catch {
+      // ignore
+    } finally {
+      setIsLoadingSamples(false);
+    }
   };
 
   // ==========================================
@@ -3003,10 +3036,7 @@ function MuzakkiratiPlatformInner() {
                         {includedProducts.map((incProd) => (
                           <div
                             key={incProd.id}
-                            onClick={() => {
-                              setPreviewProduct(incProd);
-                              setActiveSampleIdx(0);
-                            }}
+                            onClick={() => loadProductSamplesOnDemand(incProd)}
                             className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 flex flex-col items-center text-center gap-2 transition cursor-pointer"
                           >
                             <span className="text-[11px] font-black text-amber-200 line-clamp-2 leading-snug min-h-[2.2rem] flex items-center">
@@ -5630,6 +5660,13 @@ function MuzakkiratiPlatformInner() {
                 isFullscreenSample ? 'flex-1' : 'h-72 sm:h-96'
               }`}
             >
+              {isLoadingSamples && (
+                <div className="absolute top-3 left-3 z-20 px-3 py-1.5 rounded-full bg-blue-600/90 text-white text-[11px] font-black flex items-center gap-1.5 shadow-lg">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <span>جاري تحميل صفحات العينة...</span>
+                </div>
+              )}
+
               {previewImagesList.length > 0 && (
                 <img
                   src={previewImagesList[activeSampleIdx] || previewImagesList[0]}
