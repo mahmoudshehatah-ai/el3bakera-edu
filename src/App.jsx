@@ -1795,6 +1795,71 @@ function MuzakkiratiPlatformInner() {
   };
 
   // ==========================================
+  // 9. إدارة معاينة صور العينات والتنقل بالسحب ولوحة المفاتيح
+  // ==========================================
+  const previewImagesList = useMemo(() => {
+    if (!previewProduct) return [];
+    const samples = Array.isArray(previewProduct.sampleImages)
+      ? previewProduct.sampleImages.filter((s) => typeof s === 'string' && s.trim().length > 0)
+      : [];
+    if (samples.length > 0) return samples;
+    return previewProduct.coverImage
+      ? [previewProduct.coverImage]
+      : [makeCoverSvg(previewProduct.title || 'عينة المذكرة', '', '#1e293b', '#2563eb')];
+  }, [previewProduct]);
+
+  const goNextSample = () => {
+    if (previewImagesList.length <= 1) return;
+    setActiveSampleIdx((prev) => (prev + 1) % previewImagesList.length);
+  };
+
+  const goPrevSample = () => {
+    if (previewImagesList.length <= 1) return;
+    setActiveSampleIdx((prev) => (prev - 1 + previewImagesList.length) % previewImagesList.length);
+  };
+
+  const handleSampleTouchStart = (e) => {
+    if (!e.touches || e.touches.length === 0) return;
+    touchStartXRef.current = e.touches[0].clientX;
+    touchStartYRef.current = e.touches[0].clientY;
+  };
+
+  const handleSampleTouchEnd = (e) => {
+    if (touchStartXRef.current === null || !e.changedTouches || e.changedTouches.length === 0) return;
+    const deltaX = e.changedTouches[0].clientX - touchStartXRef.current;
+    const deltaY = e.changedTouches[0].clientY - (touchStartYRef.current || 0);
+    touchStartXRef.current = null;
+    touchStartYRef.current = null;
+    if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY)) {
+      if (deltaX > 0) goNextSample();
+      else goPrevSample();
+    }
+  };
+
+  useEffect(() => {
+    if (!previewProduct) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'ArrowLeft') goNextSample();
+      else if (e.key === 'ArrowRight') goPrevSample();
+      else if (e.key === 'Escape') {
+        if (isFullscreenSample) setIsFullscreenSample(false);
+        else setPreviewProduct(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewProduct, previewImagesList.length, isFullscreenSample]);
+
+  useEffect(() => {
+    const container = thumbnailsContainerRef.current;
+    if (!container) return;
+    const activeBtn = container.children[activeSampleIdx];
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }, [activeSampleIdx]);
+
+  // ==========================================
   // 10. حالات نماذج لوحة الإدارة
   // ==========================================
   const [editingProductId, setEditingProductId] = useState(null);
