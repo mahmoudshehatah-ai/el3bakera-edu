@@ -626,6 +626,7 @@ function MuzakkiratiPlatformInner() {
   const touchStartYRef = useRef(null);
   const mouseStartXRef = useRef(null);
   const thumbnailsContainerRef = useRef(null);
+  const logoGalleryInputRef = useRef(null);
 
   // سلة الطلبات والتخصيص
   const [cart, setCart] = useState(() => {
@@ -5790,58 +5791,41 @@ function MuzakkiratiPlatformInner() {
                     {customerForm.hasLogo === 'رفع صورة الشعار الآن بالجودة الكاملة' && (
                       <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 space-y-2.5">
                         <div className="font-black text-blue-950">
-                          اختر صورة الشعار من الهاتف أو الجهاز (بالجودة الكاملة):
+                          اختر صورة الشعار من معرض الصور في الهاتف أو الجهاز:
                         </div>
-                        <label className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm transition touch-manipulation">
+                        <input
+                          ref={logoGalleryInputRef}
+                          type="file"
+                          accept="image/png, image/jpeg, image/jpg, image/webp, image/gif"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const reader = new FileReader();
+                            reader.onload = (ev) => {
+                              setCustomerForm((prev) => ({
+                                ...prev,
+                                logoFileName: file.name,
+                                logoDataUrl: ev.target?.result || ''
+                              }));
+                              showToast(`تم إرفاق الشعار (${file.name}) بالجودة الكاملة`);
+                            };
+                            reader.readAsDataURL(file);
+                            e.target.value = '';
+                          }}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => logoGalleryInputRef.current?.click()}
+                          className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm transition touch-manipulation"
+                        >
                           <Upload className="w-4 h-4 shrink-0" />
                           <span>
                             {customerForm.logoFileName
-                              ? 'تغيير صورة الشعار المختارة'
-                              : 'اضغط هنا لاختيار صورة من المعرض'}
+                              ? 'تغيير صورة الشعار من المعرض'
+                              : 'اضغط هنا لفتح معرض الصور واختيار الشعار'}
                           </span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              const reader = new FileReader();
-                              reader.onload = (ev) => {
-                                setCustomerForm((prev) => ({
-                                  ...prev,
-                                  logoFileName: file.name,
-                                  logoDataUrl: ev.target?.result || ''
-                                }));
-                                showToast(`تم إرفاق الشعار (${file.name}) بالجودة الكاملة`);
-                              };
-                              reader.readAsDataURL(file);
-                            }}
-                            className="hidden"
-                          />
-                        </label>
-
-                        <label className="block text-center text-[11px] font-bold text-blue-700 underline cursor-pointer">
-                          أو اضغط لإرفاق ملف PDF / SVG
-                          <input
-                            type="file"
-                            accept=".pdf,.svg,application/pdf,image/svg+xml"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              const reader = new FileReader();
-                              reader.onload = (ev) => {
-                                setCustomerForm((prev) => ({
-                                  ...prev,
-                                  logoFileName: file.name,
-                                  logoDataUrl: ev.target?.result || ''
-                                }));
-                                showToast(`تم إرفاق الملف (${file.name}) بالجودة الكاملة`);
-                              };
-                              reader.readAsDataURL(file);
-                            }}
-                            className="hidden"
-                          />
-                        </label>
+                        </button>
 
                         {customerForm.logoDataUrl && (
                           <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-blue-200">
