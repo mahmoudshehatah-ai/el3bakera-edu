@@ -509,6 +509,88 @@ const recompressDataUrl = (dataUrl, maxWidth = 680, quality = 0.65) =>
     img.src = dataUrl;
   });
 
+// دوال الاتصال المباشر عبر Firestore REST API لتجاوز تعليق WebChannel (client is offline)
+const FIRESTORE_REST_BASE = `https://firestore.googleapis.com/v1/projects/${DEFAULT_FIREBASE_CONFIG.projectId}/databases/(default)/documents`;
+
+const fromFirestoreValue = (v) => {
+  if (!v || typeof v !== 'object') return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('booleanValue' in v) return Boolean(v.booleanValue);
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromFirestoreValue);
+  if ('mapValue' in v) {
+    const out = {};
+    const fields = v.mapValue.fields || {};
+    for (const k of Object.keys(fields)) out[k] = fromFirestoreValue(fields[k]);
+    return out;
+  }
+  return null;
+};
+
+const toFirestoreValue = (val) => {
+  if (val === null || val === undefined) return { nullValue: null };
+  if (typeof val === 'string') return { stringValue: val };
+  if (typeof val === 'boolean') return { booleanValue: val };
+  if (typeof val === 'number') {
+    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+  }
+  if (Array.isArray(val)) {
+    return { arrayValue: { values: val.map(toFirestoreValue) } };
+  }
+  if (typeof val === 'object') {
+    const fields = {};
+    for (const k of Object.keys(val)) {
+      if (val[k] !== undefined) fields[k] = toFirestoreValue(val[k]);
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(val) };
+};
+
+const restGetDoc = async (docPath, idToken = '') => {
+  const headers = idToken ? { Authorization: `Bearer ${idToken}` } : {};
+  const res = await fetch(`${FIRESTORE_REST_BASE}/${docPath}`, { headers });
+  if (!res.ok) return null;
+  const json = await res.json();
+  if (!json.fields) return null;
+  const obj = {};
+  for (const k of Object.keys(json.fields)) obj[k] = fromFirestoreValue(json.fields[k]);
+  return obj;
+};
+
+const restListCollection = async (colPath, idToken = '') => {
+  const headers = idToken ? { Authorization: `Bearer ${idToken}` } : {};
+  const res = await fetch(`${FIRESTORE_REST_BASE}/${colPath}?pageSize=300`, { headers });
+  if (!res.ok) return [];
+  const json = await res.json();
+  return (json.documents || []).map((d) => {
+    const id = d.name.split('/').pop();
+    const obj = { id };
+    const fields = d.fields || {};
+    for (const k of Object.keys(fields)) obj[k] = fromFirestoreValue(fields[k]);
+    return obj;
+  });
+};
+
+const restSetDoc = async (docPath, dataObj, idToken = '') => {
+  const fields = {};
+  for (const k of Object.keys(dataObj)) {
+    if (dataObj[k] !== undefined) fields[k] = toFirestoreValue(dataObj[k]);
+  }
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(idToken ? { Authorization: `Bearer ${idToken}` } : {})
+  };
+  const res = await fetch(`${FIRESTORE_REST_BASE}/${docPath}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ fields })
+  });
+  if (!res.ok) throw new Error(`REST HTTP ${res.status}`);
+};
+
 // ==========================================
 // 4. حاجز الحماية من تعارض البيانات (ErrorBoundary)
 // ==========================================
@@ -1195,9 +1277,17 @@ function MuzakkiratiPlatformInner() {
   }, [firebaseServices, user]);
 
   // دوال الحفظ السحابي والمحلي
+  const getAuthTokenSafe = async () => {
+    try {
+      if (firebaseServices.auth?.currentUser) {
+        return await firebaseServices.auth.currentUser.getIdToken();
+      }
+    } catch {}
+    return '';
+  };
+
   const saveMediaAssetToCloud = async (assetId, rawDataUrl) => {
-    const { db } = firebaseServices;
-    if (!db || !rawDataUrl || !rawDataUrl.startsWith('data:image')) return;
+    if (!rawDataUrl || !rawDataUrl.startsWith('data:image')) return;
     let dataUrl = rawDataUrl;
     if (dataUrl.length > 650000) {
       dataUrl = await recompressDataUrl(dataUrl, 680, 0.65);
@@ -1205,12 +1295,12 @@ function MuzakkiratiPlatformInner() {
     if (dataUrl.length > 850000) {
       dataUrl = await recompressDataUrl(dataUrl, 520, 0.55);
     }
-    const basePath = ['artifacts', 'el3bakera-edu', 'public', 'data', 'config'];
-    await setDoc(doc(db, ...basePath, assetId), {
-      assetId,
-      dataUrl,
-      updatedAt: serverTimestamp()
-    });
+    const token = await getAuthTokenSafe();
+    await restSetDoc(
+      `artifacts/el3bakera-edu/public/data/config/${assetId}`,
+      { assetId, dataUrl, updatedAtMs: Date.now() },
+      token
+    );
   };
 
   const saveSettings = async (nextSettings) => {
@@ -1219,9 +1309,6 @@ function MuzakkiratiPlatformInner() {
       localStorage.setItem('el3bakera_settings_v7', JSON.stringify(nextSettings));
     } catch {}
     await idbSet('settings_v7', nextSettings);
-
-    const { db } = firebaseServices;
-    if (!db) return;
 
     const cleanSettings = { ...nextSettings };
     delete cleanSettings.logoImage;
@@ -1234,10 +1321,10 @@ function MuzakkiratiPlatformInner() {
     }
 
     try {
-      const basePath = ['artifacts', 'el3bakera-edu', 'public', 'data'];
+      const token = await getAuthTokenSafe();
       await Promise.all([
-        setDoc(doc(db, ...basePath, 'settings', 'main'), cleanSettings, { merge: true }),
-        setDoc(doc(db, ...basePath, 'config', 'main'), cleanSettings, { merge: true })
+        restSetDoc('artifacts/el3bakera-edu/public/data/settings/main', cleanSettings, token),
+        restSetDoc('artifacts/el3bakera-edu/public/data/config/main', cleanSettings, token)
       ]);
       if (nextSettings.logoImage?.startsWith('data:image')) {
         await saveMediaAssetToCloud('media_logo', nextSettings.logoImage);
@@ -1262,11 +1349,9 @@ function MuzakkiratiPlatformInner() {
   };
 
   const saveProductToCloud = async (prod) => {
-    const { db } = firebaseServices;
-    if (!db) return;
-    const basePath = ['artifacts', 'el3bakera-edu', 'public', 'data'];
+    const token = await getAuthTokenSafe();
     const { coverImage, sampleImages, ...meta } = prod;
-    await setDoc(doc(db, ...basePath, 'notebooks', prod.id), meta, { merge: true });
+    await restSetDoc(`artifacts/el3bakera-edu/public/data/notebooks/${prod.id}`, meta, token);
     if (coverImage?.startsWith('data:image')) {
       await saveMediaAssetToCloud(`media_prod_cover_${prod.id}`, coverImage);
     }
@@ -1275,11 +1360,6 @@ function MuzakkiratiPlatformInner() {
       if (samples[i]?.startsWith('data:image')) {
         await saveMediaAssetToCloud(`media_prod_sample_${prod.id}_${i}`, samples[i]);
       }
-    }
-    for (let j = samples.length; j < 25; j++) {
-      try {
-        await deleteDoc(doc(db, ...basePath, 'config', `media_prod_sample_${prod.id}_${j}`));
-      } catch {}
     }
   };
 
@@ -1290,6 +1370,7 @@ function MuzakkiratiPlatformInner() {
     }
     setIsSyncingCloud(true);
     try {
+      const token = await getAuthTokenSafe();
       await saveSettings(settings);
       const localProds = await idbGet('products_v6');
       const listToPublish =
@@ -1298,13 +1379,11 @@ function MuzakkiratiPlatformInner() {
         showToast(`جاري رفع المذكرة (${i + 1}/${listToPublish.length}): ${listToPublish[i].title}`);
         await saveProductToCloud(listToPublish[i]);
       }
-      const { db } = firebaseServices;
-      const basePath = ['artifacts', 'el3bakera-edu', 'public', 'data'];
       for (const b of bundles) {
-        await setDoc(doc(db, ...basePath, 'bundles', b.id), b, { merge: true });
+        await restSetDoc(`artifacts/el3bakera-edu/public/data/bundles/${b.id}`, b, token);
       }
       for (const c of coupons) {
-        await setDoc(doc(db, ...basePath, 'coupons', c.id), c, { merge: true });
+        await restSetDoc(`artifacts/el3bakera-edu/public/data/coupons/${c.id}`, c, token);
       }
       showToast('تم حفظ ونشر جميع التعديلات والصور للعملاء بنجاح 100%!');
     } catch (err) {
@@ -1315,43 +1394,46 @@ function MuzakkiratiPlatformInner() {
   };
 
   const handleForcePullFromCloud = async () => {
-    const { db } = firebaseServices;
-    if (!db) return;
     setIsSyncingCloud(true);
     try {
-      await enableNetwork(db).catch(() => {});
-      const basePath = ['artifacts', 'el3bakera-edu', 'public', 'data'];
-      const [configSnap, prodsSnap, bundlesSnap, couponsSnap, settingsSnap] = await Promise.all([
-        getDocs(collection(db, ...basePath, 'config')),
-        getDocs(collection(db, ...basePath, 'notebooks')),
-        getDocs(collection(db, ...basePath, 'bundles')),
-        getDocs(collection(db, ...basePath, 'coupons')),
-        getDoc(doc(db, ...basePath, 'settings', 'main'))
-      ]);
+      const token = await getAuthTokenSafe();
+      const base = 'artifacts/el3bakera-edu/public/data';
+      const [configDocs, pulledProdsRaw, pulledBundles, pulledCoupons, sData, cfgMainData, pulledOrders] =
+        await Promise.all([
+          restListCollection(`${base}/config`, token),
+          restListCollection(`${base}/notebooks`, token),
+          restListCollection(`${base}/bundles`, token),
+          restListCollection(`${base}/coupons`, token),
+          restGetDoc(`${base}/settings/main`, token),
+          restGetDoc(`${base}/config/main`, token),
+          restListCollection(`${base}/orders`, token)
+        ]);
 
       const mediaMap = {};
-      configSnap.docs.forEach((d) => {
-        if (d.id.startsWith('media_')) {
-          const data = d.data();
-          if (data?.dataUrl) mediaMap[d.id] = data.dataUrl;
+      configDocs.forEach((d) => {
+        if (String(d.id).startsWith('media_') && d.dataUrl) {
+          mediaMap[d.id] = d.dataUrl;
         }
       });
 
-      if (settingsSnap.exists()) {
-        const sData = settingsSnap.data();
+      const activeSettingsCloud = sData || cfgMainData;
+      if (activeSettingsCloud) {
         const mergedSettings = {
           ...settings,
-          ...sData,
+          ...activeSettingsCloud,
           logoImage: mediaMap.media_logo || settings.logoImage,
-          heroBgImage: mediaMap.media_hero_bg || settings.heroBgImage
+          heroBgImage: mediaMap.media_hero_bg || settings.heroBgImage,
+          categories: normalizeItems(activeSettingsCloud.categories, settings.categories).map((c) => ({
+            ...c,
+            coverImage: mediaMap[`media_cat_${c.id}`] || c.coverImage || makeCoverSvg(c.name, '', '#1e3a8a', '#2563eb')
+          }))
         };
         setSettings(mergedSettings);
         await idbSet('settings_v7', mergedSettings);
       }
 
-      if (!prodsSnap.empty) {
-        const pulledProds = prodsSnap.docs.map((d) => {
-          const p = { id: d.id, ...d.data() };
+      if (pulledProdsRaw.length > 0) {
+        const pulledProds = pulledProdsRaw.map((p) => {
           const samples = [];
           for (let i = 0; i < 25; i++) {
             const key = `media_prod_sample_${p.id}_${i}`;
@@ -1367,19 +1449,24 @@ function MuzakkiratiPlatformInner() {
         await idbSet('products_v6', pulledProds);
       }
 
-      if (!bundlesSnap.empty) {
-        const pulledBundles = bundlesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (pulledBundles.length > 0) {
         setBundles(pulledBundles);
         await idbSet('bundles_v6', pulledBundles);
       }
 
-      if (!couponsSnap.empty) {
-        const pulledCoupons = couponsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (pulledCoupons.length > 0) {
         setCoupons(pulledCoupons);
         await idbSet('coupons_v6', pulledCoupons);
       }
 
-      showToast('تم سحب وتحديث كافة البيانات والصور من السحابة بنجاح!');
+      if (pulledOrders.length > 0) {
+        const cleanOrders = pulledOrders
+          .filter((o) => !String(o.id).includes('_logo_'))
+          .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        setOrders(cleanOrders);
+      }
+
+      showToast('تم سحب وتحديث كافة البيانات والصور والطلبات من السحابة بنجاح!');
     } catch (err) {
       showToast(`تعذر السحب من السحابة: ${err?.message || ''}`, 'error');
     } finally {
@@ -1704,39 +1791,45 @@ function MuzakkiratiPlatformInner() {
 
     let savedToCloud = false;
     try {
-      const { db, auth } = firebaseServices;
+      const { auth } = firebaseServices;
       if (auth && !auth.currentUser) {
-        await signInAnonymously(auth);
+        await signInAnonymously(auth).catch(() => {});
       }
-      if (db) {
-        await enableNetwork(db).catch(() => {});
-        const basePath = ['artifacts', 'el3bakera-edu', 'public', 'data'];
-        const { logoDataUrl, ...orderMeta } = newOrder;
-        const chunkSize = 400000;
-        const chunks = [];
-        if (logoDataUrl) {
-          for (let i = 0; i < logoDataUrl.length; i += chunkSize) {
-            chunks.push(logoDataUrl.slice(i, i + chunkSize));
-          }
+      const token = await getAuthTokenSafe();
+      const base = 'artifacts/el3bakera-edu/public/data';
+      const { logoDataUrl, ...orderMeta } = newOrder;
+      const chunkSize = 400000;
+      const chunks = [];
+      if (logoDataUrl) {
+        for (let i = 0; i < logoDataUrl.length; i += chunkSize) {
+          chunks.push(logoDataUrl.slice(i, i + chunkSize));
         }
-        await setDoc(doc(db, ...basePath, 'orders', orderId), {
+      }
+      await restSetDoc(
+        `${base}/orders/${orderId}`,
+        {
           ...orderMeta,
           hasUploadedLogo: chunks.length > 0,
           logoChunksCount: chunks.length,
           logoDataUrl: chunks.length === 1 ? chunks[0] : ''
-        });
-        if (chunks.length > 1) {
-          for (let idx = 0; idx < chunks.length; idx++) {
-            await setDoc(doc(db, ...basePath, 'orders', `${orderId}_logo_${idx}`), {
+        },
+        token
+      );
+      if (chunks.length > 1) {
+        for (let idx = 0; idx < chunks.length; idx++) {
+          await restSetDoc(
+            `${base}/orders/${orderId}_logo_${idx}`,
+            {
               orderId,
               chunkIndex: idx,
               dataUrl: chunks[idx],
-              updatedAt: serverTimestamp()
-            });
-          }
+              updatedAtMs: Date.now()
+            },
+            token
+          );
         }
-        savedToCloud = true;
       }
+      savedToCloud = true;
     } catch (err) {
       showToast('تعذر حفظ الطلب في السحابة تلقائياً، سيتم إرساله عبر واتساب مباشرة', 'error');
     }
