@@ -485,6 +485,21 @@ function compressImageFile(file, maxWidth = 550, quality = 0.65) {
   });
 }
 
+// تحويل روابط Google Drive إلى روابط عرض صور مباشرة داخل المعاينة
+function resolveDirectImageUrl(url) {
+  const trimmed = String(url || '').trim();
+  if (!trimmed) return '';
+  const driveMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (driveMatch && driveMatch[1]) {
+    return `https://lh3.googleusercontent.com/d/${driveMatch[1]}`;
+  }
+  const openIdMatch = trimmed.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+  if (openIdMatch && openIdMatch[1]) {
+    return `https://lh3.googleusercontent.com/d/${openIdMatch[1]}`;
+  }
+  return trimmed;
+}
+
 // تقسيم وحفظ كل صورة في مستند منفصل في السحابة لتجنب تجاوز حد الـ 1MB في Firestore
 async function saveMediaAssetToCloud(dbInstance, appId, assetId, dataUrl) {
   if (!dbInstance) return;
@@ -672,6 +687,7 @@ function MuzakkiratiPlatformContent() {
 
   const [cart, setCart] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [lastSubmittedOrder, setLastSubmittedOrder] = useState(null);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [customerForm, setCustomerForm] = useState({
@@ -679,7 +695,7 @@ function MuzakkiratiPlatformContent() {
     phone1: '',
     seriesName: '',
     phone2: '',
-    hasLogo: 'نعم، سأرسله على الواتساب',
+    hasLogo: 'نعم، سأرسله على الواتساب مباشرة بعد تأكيد الطلب',
     notes: ''
   });
 
@@ -690,6 +706,7 @@ function MuzakkiratiPlatformContent() {
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(() => {
     try {
+      if (localStorage.getItem('el3bakera_explicit_logout') === 'true') return false;
       return localStorage.getItem('el3bakera_admin_auth') === 'true';
     } catch {
       return false;
@@ -781,24 +798,32 @@ function MuzakkiratiPlatformContent() {
     description: '',
     driveSampleUrl: 'https://drive.google.com/',
     coverImage: '',
+    coverImageUrlInput: '',
     sampleImages: [],
+    sampleImageUrlsText: '',
     hidden: false
   });
 
+  const [editingBundleId, setEditingBundleId] = useState(null);
   const [newBundleForm, setNewBundleForm] = useState({
     title: '',
     subtitle: '',
     price: 499,
     originalPrice: 650,
     badge: 'وفر 150 ج.م',
+    driveSampleUrl: '',
     productIds: [],
     coverImage: ''
   });
 
   const [newCouponForm, setNewCouponForm] = useState({
     code: '',
+    discountType: 'percent',
     discountPercent: 15,
+    fixedAmount: 50,
     maxDiscount: 200,
+    allowWithBundles: false,
+    allowWithBulk: false,
     active: true
   });
 
@@ -888,19 +913,23 @@ function MuzakkiratiPlatformContent() {
     return () => window.removeEventListener('hashchange', checkAdminHash);
   }, [isAdminAuthenticated]);
 
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
     setIsAdminAuthenticated(false);
     setIsAdminModalOpen(false);
     try {
+      localStorage.setItem('el3bakera_explicit_logout', 'true');
       localStorage.removeItem('el3bakera_admin_auth');
       localStorage.setItem('el3bakera_active_tab', 'home');
       if (window.location.hash === '#admin') {
         window.history.replaceState({ tab: 'home' }, '', window.location.pathname + window.location.search);
       }
+      if (auth) {
+        await signOut(auth);
+      }
     } catch {}
     setTabHistory(['home']);
     setActiveTab('home');
-    showToast('تم تسجيل الخروج من لوحة الإدارة بأمان');
+    showToast('تم تسجيل الخروج من لوحة الإدارة وحساب المدير بأمان');
   };
 
   const handleLogoSecretTap = () => {
@@ -929,7 +958,8 @@ function MuzakkiratiPlatformContent() {
     }
     const unsubAuth = onAuthStateChanged(auth, (u) => {
       setUser(u);
-      if (u && isAuthorizedAdminEmail(u.email)) {
+      const isExplicitlyLoggedOut = localStorage.getItem('el3bakera_explicit_logout') === 'true';
+      if (u && isAuthorizedAdminEmail(u.email) && !isExplicitlyLoggedOut) {
         setCloudSyncStatus('admin-connected');
         setIsAdminAuthenticated(true);
         try {
@@ -958,6 +988,7 @@ function MuzakkiratiPlatformContent() {
       if (isAuthorizedAdminEmail(result.user?.email)) {
         setIsAdminAuthenticated(true);
         try {
+          localStorage.removeItem('el3bakera_explicit_logout');
           localStorage.setItem('el3bakera_admin_auth', 'true');
         } catch {}
         setIsAdminModalOpen(false);
@@ -981,27 +1012,18 @@ function MuzakkiratiPlatformContent() {
   useEffect(() => {
     if (!db) return;
 
+    // مسار قراءة مبسط وموحد لتقليل استهلاك الحصة اليومية لأدنى حد ممكن
     const settingsRef = doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main');
-    const configCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config');
-
-    // 1. الاستماع لإعدادات المنصة النصية والتصنيفات
     const unsubSettings = onSnapshot(
       settingsRef,
       (snap) => {
         setCloudSyncStatus('connected');
-        if (snap.exists()) {
+        if (snap.exists() && !isSavingRef.current) {
           const cloudData = snap.data();
           setSettings((prev) => {
-            const mergedCategories = Array.isArray(cloudData.categories)
-              ? cloudData.categories.map((c) => {
-                  const prevCat = (prev.categories || []).find((pc) => pc.id === c.id);
-                  return { ...c, coverImage: c.coverImage || prevCat?.coverImage || '' };
-                })
-              : prev.categories;
             const merged = {
               ...prev,
-              ...cloudData,
-              categories: mergedCategories
+              ...cloudData
             };
             idbSet('settings_v5', merged);
             safeLocalSet('el3bakera_settings_v5', merged);
@@ -1012,83 +1034,6 @@ function MuzakkiratiPlatformContent() {
       () => setCloudSyncStatus('error')
     );
 
-    // 2. الاستماع لجميع مستندات الصور المنفصلة (الشعار، الخلفية، أغلفة الأقسام، أغلفة المذكرات، وصور العينات)
-    const unsubMediaAssets = onSnapshot(
-      configCol,
-      (snapshot) => {
-        if (snapshot.empty || isSavingRef.current) return;
-        const assetsMap = {};
-        const samplesByProd = {};
-
-        snapshot.forEach((d) => {
-          if (d.id.startsWith('media_')) {
-            const data = d.data();
-            const key = data.assetId || d.id.replace('media_', '');
-            if (data.dataUrl) {
-              assetsMap[key] = data.dataUrl;
-              const sampleMatch = key.match(/^prod_sample_(.+)_(\d+)$/);
-              if (sampleMatch) {
-                const prodId = sampleMatch[1];
-                const idx = Number(sampleMatch[2]);
-                if (!samplesByProd[prodId]) samplesByProd[prodId] = [];
-                samplesByProd[prodId][idx] = data.dataUrl;
-              }
-            }
-          }
-        });
-
-        setSettings((prev) => {
-          const updatedCategories = (prev.categories || []).map((c) => ({
-            ...c,
-            coverImage: assetsMap[`cat_${c.id}`] !== undefined ? assetsMap[`cat_${c.id}`] : (c.coverImage || '')
-          }));
-          const merged = {
-            ...prev,
-            logoImage: assetsMap.logoImage !== undefined ? assetsMap.logoImage : (prev.logoImage || ''),
-            heroImage: assetsMap.heroImage !== undefined ? assetsMap.heroImage : (prev.heroImage || ''),
-            heroBgImage: assetsMap.heroBgImage !== undefined ? assetsMap.heroBgImage : (prev.heroBgImage || ''),
-            categories: updatedCategories
-          };
-          idbSet('settings_v5', merged);
-          safeLocalSet('el3bakera_settings_v5', merged);
-          return merged;
-        });
-
-        setProducts((prev) => {
-          let changed = false;
-          const updated = prev.map((p) => {
-            const cloudCover = assetsMap[`prod_cover_${p.id}`];
-            const cloudSamples = samplesByProd[p.id]
-              ? samplesByProd[p.id].filter(Boolean)
-              : null;
-            let nextProd = p;
-            if (cloudCover && cloudCover !== p.coverImage) {
-              changed = true;
-              nextProd = { ...nextProd, coverImage: cloudCover };
-            }
-            if (cloudSamples && cloudSamples.length > 0) {
-              const currentSamples = Array.isArray(nextProd.sampleImages) ? nextProd.sampleImages : [];
-              if (
-                cloudSamples.length !== currentSamples.length ||
-                cloudSamples[0] !== currentSamples[0]
-              ) {
-                changed = true;
-                nextProd = { ...nextProd, sampleImages: cloudSamples };
-              }
-            }
-            return nextProd;
-          });
-          if (changed) {
-            idbSet('products_v5', updated);
-            safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(updated));
-          }
-          return updated;
-        });
-      },
-      () => {}
-    );
-
-    // 3. الاستماع للمذكرات
     const productsCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks');
     const unsubProducts = onSnapshot(
       productsCol,
@@ -1100,11 +1045,11 @@ function MuzakkiratiPlatformContent() {
               const existing = prev.find((p) => p.id === item.id);
               return {
                 ...item,
-                coverImage: existing?.coverImage || item.coverImage || '',
+                coverImage: item.coverImage || existing?.coverImage || '',
                 sampleImages:
-                  Array.isArray(existing?.sampleImages) && existing.sampleImages.length > 0
-                    ? existing.sampleImages
-                    : (Array.isArray(item.sampleImages) ? item.sampleImages : [])
+                  Array.isArray(item.sampleImages) && item.sampleImages.length > 0
+                    ? item.sampleImages
+                    : (Array.isArray(existing?.sampleImages) ? existing.sampleImages : [])
               };
             });
             idbSet('products_v5', merged);
@@ -1116,26 +1061,11 @@ function MuzakkiratiPlatformContent() {
       () => {}
     );
 
-    // 4. الاستماع للطلبات لحظياً
-    const ordersCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders');
-    const unsubOrders = onSnapshot(
-      ordersCol,
-      (snapshot) => {
-        if (!snapshot.empty) {
-          const cloudOrders = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-          cloudOrders.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-          setOrders(cloudOrders);
-        }
-      },
-      () => {}
-    );
-
-    // 5. الاستماع للباقات والكوبونات
     const bundlesCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles');
     const unsubBundles = onSnapshot(
       bundlesCol,
       (snap) => {
-        if (!snap.empty) {
+        if (!snap.empty && !isSavingRef.current) {
           const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           setBundles(list);
           idbSet('bundles_v5', list);
@@ -1148,7 +1078,7 @@ function MuzakkiratiPlatformContent() {
     const unsubCoupons = onSnapshot(
       couponsCol,
       (snap) => {
-        if (!snap.empty) {
+        if (!snap.empty && !isSavingRef.current) {
           const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           setCoupons(list);
           idbSet('coupons_v5', list);
@@ -1159,13 +1089,29 @@ function MuzakkiratiPlatformContent() {
 
     return () => {
       unsubSettings();
-      unsubMediaAssets();
       unsubProducts();
-      unsubOrders();
       unsubBundles();
       unsubCoupons();
     };
   }, [user]);
+
+  // تحميل الطلبات فقط عند دخول الإدارة أو صفحة تتبع الطلب لتوفير القراءات
+  useEffect(() => {
+    if (!db || (activeTab !== 'admin' && activeTab !== 'track')) return;
+    const ordersCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders');
+    const unsubOrders = onSnapshot(
+      ordersCol,
+      (snapshot) => {
+        if (!snapshot.empty) {
+          const cloudOrders = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          cloudOrders.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+          setOrders(cloudOrders);
+        }
+      },
+      () => {}
+    );
+    return () => unsubOrders();
+  }, [activeTab]);
 
   const saveSettings = async (updatedSettings) => {
     isSavingRef.current = true;
@@ -1222,27 +1168,30 @@ function MuzakkiratiPlatformContent() {
     isSavingRef.current = true;
     try {
       const { sampleImages, coverImage, ...lightProduct } = productObj;
+      // حفظ روابط الصور المباشرة (URL) داخل مستند المذكرة مباشرة لتقرأ في عملية واحدة سريعة
+      const isDirectCoverUrl = typeof coverImage === 'string' && coverImage.startsWith('http');
+      const directSamples = Array.isArray(sampleImages)
+        ? sampleImages.filter((s) => typeof s === 'string' && s.startsWith('http'))
+        : [];
+      const uploadedSamples = Array.isArray(sampleImages)
+        ? sampleImages.filter((s) => typeof s === 'string' && !s.startsWith('http')).slice(0, 6)
+        : [];
+
       await setDoc(
         doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks', productObj.id),
-        lightProduct,
-        { merge: true }
-      );
-      await saveMediaAssetToCloud(db, PRIMARY_APP_ID, `prod_cover_${productObj.id}`, coverImage || '');
-      // حفظ كل صورة عينة في مستند منفصل حتى لا تتجاوز حد 1MB في Firestore أبداً
-      const samplesList = Array.isArray(sampleImages) ? sampleImages.slice(0, 6) : [];
-      for (let i = 0; i < samplesList.length; i++) {
-        await saveMediaAssetToCloud(db, PRIMARY_APP_ID, `prod_sample_${productObj.id}_${i}`, samplesList[i]);
-      }
-      await setDoc(
-        doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebook_samples', productObj.id),
         {
-          notebookId: productObj.id,
-          title: productObj.title,
-          sampleCount: samplesList.length,
-          updatedAt: new Date().toISOString()
+          ...lightProduct,
+          coverImage: isDirectCoverUrl ? coverImage : '',
+          sampleImages: directSamples
         },
         { merge: true }
       );
+      if (!isDirectCoverUrl) {
+        await saveMediaAssetToCloud(db, PRIMARY_APP_ID, `prod_cover_${productObj.id}`, coverImage || '');
+      }
+      for (let i = 0; i < uploadedSamples.length; i++) {
+        await saveMediaAssetToCloud(db, PRIMARY_APP_ID, `prod_sample_${productObj.id}_${i}`, uploadedSamples[i]);
+      }
     } catch (e) {
       console.error('Product cloud save error:', e);
       showToast(
@@ -1290,37 +1239,72 @@ function MuzakkiratiPlatformContent() {
 
   const cartCalculations = useMemo(() => {
     const subtotal = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
-    let couponDiscount = 0;
-    if (appliedCoupon) {
-      const raw = Math.round((subtotal * Number(appliedCoupon.discountPercent || 0)) / 100);
-      couponDiscount = appliedCoupon.maxDiscount
-        ? Math.min(raw, Number(appliedCoupon.maxDiscount))
-        : raw;
-    }
+    const hasBundleInCart = cart.some((item) => item.itemType === 'bundle');
+    const standaloneNotes = cart.filter((item) => item.itemType !== 'bundle');
+    const standaloneSubtotal = standaloneNotes.reduce((sum, item) => sum + Number(item.price || 0), 0);
 
+    // 1. حساب خصم تعدد المذكرات (نسبة مئوية أو مبلغ ثابت)
     let bulkDiscount = 0;
-    if (
-      settings.bulkDiscountEnabled &&
-      cart.length >= Number(settings.bulkDiscountMinItems || 2)
-    ) {
-      const rawBulk = Math.round((subtotal * Number(settings.bulkDiscountPercent || 15)) / 100);
-      bulkDiscount = settings.bulkDiscountMaxAmount
-        ? Math.min(rawBulk, Number(settings.bulkDiscountMaxAmount))
-        : rawBulk;
+    const minItems = Number(settings.bulkDiscountMinItems || 2);
+    const bulkEligibleCount = settings.bulkIncludeBundles ? cart.length : standaloneNotes.length;
+    const bulkEligibleAmount = settings.bulkIncludeBundles ? subtotal : standaloneSubtotal;
+
+    if (settings.bulkDiscountEnabled && bulkEligibleCount >= minItems && bulkEligibleAmount > 0) {
+      if (settings.bulkDiscountType === 'fixed') {
+        bulkDiscount = Math.min(Number(settings.bulkDiscountFixedAmount || 0), bulkEligibleAmount);
+      } else {
+        const rawBulk = Math.round((bulkEligibleAmount * Number(settings.bulkDiscountPercent || 15)) / 100);
+        bulkDiscount = settings.bulkDiscountMaxAmount
+          ? Math.min(rawBulk, Number(settings.bulkDiscountMaxAmount))
+          : rawBulk;
+      }
     }
 
-    const activeDiscount = Math.max(couponDiscount, bulkDiscount);
-    const discountLabel =
-      activeDiscount === 0
-        ? ''
-        : couponDiscount >= bulkDiscount
-        ? `خصم كوبون (${appliedCoupon?.code})`
-        : `خصم الكميات التلقائي (${settings.bulkDiscountPercent}%)`;
+    // 2. حساب خصم الكوبون مع مراعاة قواعد الدمج أو الاستثناء
+    let couponDiscount = 0;
+    let couponNotice = '';
+    if (appliedCoupon) {
+      if (hasBundleInCart && appliedCoupon.allowWithBundles === false) {
+        couponNotice = `الكوبون (${appliedCoupon.code}) لا يسري على الباقات المجمعة`;
+      } else {
+        const couponBaseAmount = appliedCoupon.allowWithBundles ? subtotal : standaloneSubtotal;
+        if (couponBaseAmount > 0) {
+          if (appliedCoupon.discountType === 'fixed') {
+            couponDiscount = Math.min(Number(appliedCoupon.fixedAmount || 0), couponBaseAmount);
+          } else {
+            const raw = Math.round((couponBaseAmount * Number(appliedCoupon.discountPercent || 0)) / 100);
+            couponDiscount = appliedCoupon.maxDiscount
+              ? Math.min(raw, Number(appliedCoupon.maxDiscount))
+              : raw;
+          }
+        }
+      }
+    }
+
+    // 3. تحديد الخصم النهائي (دمج أو اختيار الأعلى)
+    let activeDiscount = 0;
+    let discountLabel = '';
+    if (appliedCoupon?.allowWithBulk && couponDiscount > 0 && bulkDiscount > 0) {
+      activeDiscount = Math.min(subtotal, couponDiscount + bulkDiscount);
+      discountLabel = `خصم كوبون (${appliedCoupon.code}) + عرض التعدد`;
+    } else if (couponDiscount > 0 || bulkDiscount > 0) {
+      if (couponDiscount >= bulkDiscount) {
+        activeDiscount = couponDiscount;
+        discountLabel = `خصم كوبون (${appliedCoupon?.code})`;
+      } else {
+        activeDiscount = bulkDiscount;
+        discountLabel =
+          settings.bulkDiscountType === 'fixed'
+            ? `عرض تعدد المذكرات (${settings.bulkDiscountFixedAmount} ج.م)`
+            : `عرض تعدد المذكرات (${settings.bulkDiscountPercent}%)`;
+      }
+    }
 
     return {
       subtotal,
       activeDiscount,
       discountLabel,
+      couponNotice,
       total: Math.max(0, subtotal - activeDiscount)
     };
   }, [cart, appliedCoupon, settings]);
@@ -1333,8 +1317,13 @@ function MuzakkiratiPlatformContent() {
       showToast('كود الخصم غير صحيح أو منتهي الصلاحية', 'error');
       return;
     }
+    const hasBundleInCart = cart.some((item) => item.itemType === 'bundle');
+    if (hasBundleInCart && found.allowWithBundles === false && cart.every((i) => i.itemType === 'bundle')) {
+      showToast(`عذراً، الكوبون ${found.code} مستثنى من الباقات المجمعة`, 'error');
+      return;
+    }
     setAppliedCoupon(found);
-    showToast(`تم تطبيق كوبون الخصم ${found.code} بنجاح!`);
+    showToast(`تم تطبيق كوبون الخصم ${found.code} في السلة بنجاح!`);
   };
 
   const handleCheckoutWhatsApp = async () => {
@@ -1376,7 +1365,7 @@ function MuzakkiratiPlatformContent() {
       `*اسم السلسلة:* ${customerForm.seriesName || 'غير محدد'}\n` +
       `*رقم الهاتف (1):* ${customerForm.phone1}\n` +
       `*رقم الهاتف (2):* ${customerForm.phone2 || 'لا يوجد'}\n` +
-      `*الشعار الخاص:* ${customerForm.hasLogo}\n` +
+      `*إرسال الشعار:* ${customerForm.hasLogo}\n` +
       `*ملاحظات:* ${customerForm.notes || 'لا توجد'}\n\n` +
       `*المذكرات المطلوبة:*\n${itemsLines}\n\n` +
       `*الإجمالي قبل الخصم:* ${cartCalculations.subtotal} ج.م\n` +
@@ -1387,10 +1376,14 @@ function MuzakkiratiPlatformContent() {
       `*رقم التحويل (فودافون كاش / إنستاباي):* ${settings.vodafoneCashNumber}`;
 
     const waPhone = settings.whatsappNumber.replace(/\D/g, '');
-    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+    const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
+    setLastSubmittedOrder({ orderId, waUrl, total: cartCalculations.total });
+    window.open(waUrl, '_blank');
     setCart([]);
+    setAppliedCoupon(null);
+    setCouponInput('');
     setIsCartOpen(false);
-    showToast('تم تسجيل طلبك في النظام وتحويلك إلى واتساب الإدارة لإرسال الشعار وتأكيد التجهيز');
+    showToast('تم تسجيل طلبك وتحويلك إلى واتساب الإدارة لإرسال الشعار وتأكيد الطلب');
   };
 
   const handleAdminLogin = (e) => {
@@ -1406,6 +1399,7 @@ function MuzakkiratiPlatformContent() {
     }
     setIsAdminAuthenticated(true);
     try {
+      localStorage.removeItem('el3bakera_explicit_logout');
       localStorage.setItem('el3bakera_admin_auth', 'true');
     } catch {}
     setIsAdminModalOpen(false);
@@ -1422,8 +1416,22 @@ function MuzakkiratiPlatformContent() {
       return;
     }
 
+    const directCover = resolveDirectImageUrl(productForm.coverImageUrlInput);
+    const directSampleUrls = String(productForm.sampleImageUrlsText || '')
+      .split('\n')
+      .map((line) => resolveDirectImageUrl(line))
+      .filter(Boolean);
+
+    const finalCover = directCover || productForm.coverImage || '';
+    const existingSamples = Array.isArray(productForm.sampleImages) ? productForm.sampleImages : [];
+    const mergedSamples = [...existingSamples, ...directSampleUrls];
+
     const productObj = {
       ...productForm,
+      coverImage: finalCover,
+      sampleImages: mergedSamples,
+      coverImageUrlInput: '',
+      sampleImageUrlsText: '',
       id: editingProductId || `nb_${Date.now()}`,
       pagesCount: Number(productForm.pagesCount || 0),
       price: Number(productForm.price || 0),
@@ -1455,7 +1463,9 @@ function MuzakkiratiPlatformContent() {
       description: '',
       driveSampleUrl: 'https://drive.google.com/',
       coverImage: '',
+      coverImageUrlInput: '',
       sampleImages: [],
+      sampleImageUrlsText: '',
       hidden: false
     });
     showToast(editingProductId ? 'تم تحديث بيانات المذكرة وحفظها' : 'تمت إضافة المذكرة بنجاح');
@@ -2574,7 +2584,7 @@ function MuzakkiratiPlatformContent() {
               <div>
                 <h2 className="text-2xl font-black">باقات التوفير والعروض الحصرية للمعلمين</h2>
                 <p className="text-sm text-slate-300 mt-1">
-                  احصل على مجموعات كاملة من المذكرات بخصومات كبيرة + خصم تلقائي {settings.bulkDiscountPercent}% عند اختيار مذكرتين فأكثر.
+                  احصل على مجموعات كاملة من المذكرات بخصومات كبيرة + عرض تعدد المذكرات التلقائي عند اختيار أكثر من مذكرة.
                 </p>
               </div>
               <span className="px-4 py-2 rounded-2xl bg-amber-400 text-slate-950 font-black text-xs shrink-0">
@@ -2590,30 +2600,67 @@ function MuzakkiratiPlatformContent() {
                 >
                   <div>
                     <div className="bg-gradient-to-l from-[#0f1f44] to-[#1d4ed8] p-6 text-white relative">
-                      {bundle.badge && (
-                        <span className="inline-block bg-amber-400 text-slate-950 text-xs font-black px-3 py-1 rounded-full mb-3">
-                          {bundle.badge}
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        {bundle.badge && (
+                          <span className="inline-block bg-amber-400 text-slate-950 text-xs font-black px-3 py-1 rounded-full">
+                            {bundle.badge}
+                          </span>
+                        )}
+                        <span className="text-xs font-bold bg-white/15 px-3 py-1 rounded-full">
+                          تشمل {(bundle.productIds || []).length} مذكرات
                         </span>
-                      )}
+                      </div>
                       <h3 className="text-xl font-black">{bundle.title}</h3>
                       <p className="text-xs text-blue-100 mt-2 leading-relaxed">{bundle.subtitle}</p>
                     </div>
 
-                    <div className="p-6 space-y-2.5">
-                      <div className="text-xs font-black text-slate-500">محتويات الباقة:</div>
-                      {(bundle.productIds || []).map((pid) => {
-                        const prod = products.find((p) => p.id === pid);
-                        return prod ? (
-                          <div key={pid} className="flex items-center gap-2 text-sm text-slate-700 font-semibold">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                            <span>{prod.title}</span>
-                          </div>
-                        ) : null;
-                      })}
+                    <div className="p-5 sm:p-6 space-y-3">
+                      <div className="text-xs font-black text-slate-600">محتويات الباقة (اضغط على أي مذكرة لمعاينتها):</div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {(bundle.productIds || []).map((pid) => {
+                          const prod = products.find((p) => p.id === pid);
+                          return prod ? (
+                            <div
+                              key={pid}
+                              onClick={() => {
+                                setPreviewProduct(prod);
+                                setActiveSampleIndex(0);
+                                setIsSampleFullscreen(false);
+                              }}
+                              className="group rounded-2xl border border-slate-200 bg-slate-50 hover:border-blue-400 hover:bg-blue-50/40 overflow-hidden cursor-pointer transition flex flex-col"
+                            >
+                              <div className="aspect-[4/3] w-full bg-slate-200 overflow-hidden relative">
+                                {prod.coverImage ? (
+                                  <img
+                                    src={prod.coverImage}
+                                    alt={prod.title}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full bg-gradient-to-br from-blue-800 to-slate-900 text-white p-2 flex items-center justify-center text-center">
+                                    <FileText className="w-6 h-6 text-amber-400" />
+                                  </div>
+                                )}
+                                <span className="absolute bottom-1 right-1 bg-slate-950/75 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+                                  {prod.pagesCount || 0} ص
+                                </span>
+                              </div>
+                              <div className="p-2 flex-1 flex flex-col justify-between">
+                                <div className="text-[11px] font-black text-slate-800 line-clamp-2 leading-snug">
+                                  {prod.title}
+                                </div>
+                                <div className="text-[10px] font-bold text-blue-600 mt-1">
+                                  {prod.price} ج.م
+                                </div>
+                              </div>
+                            </div>
+                          ) : null;
+                        })}
+                      </div>
                     </div>
                   </div>
 
-                  <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                  <div className="p-5 sm:p-6 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div className="text-2xl font-black text-blue-600">{bundle.price} ج.م</div>
                       {bundle.originalPrice > bundle.price && (
@@ -2623,12 +2670,25 @@ function MuzakkiratiPlatformContent() {
                       )}
                     </div>
 
-                    <button
-                      onClick={() => addToCart(bundle, 'bundle')}
-                      className="px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow transition cursor-pointer"
-                    >
-                      اطلب الباقة الآن
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {bundle.driveSampleUrl && (
+                        <a
+                          href={bundle.driveSampleUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-4 py-3 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-black text-xs inline-flex items-center gap-1.5 transition"
+                        >
+                          <span>عينة Drive</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                      <button
+                        onClick={() => addToCart(bundle, 'bundle')}
+                        className="px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow transition cursor-pointer"
+                      >
+                        اطلب الباقة الآن
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -2939,7 +2999,15 @@ function MuzakkiratiPlatformContent() {
                     </div>
 
                     <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
-                      <label className="block font-black text-blue-900">صورة غلاف المذكرة</label>
+                      <label className="block font-black text-blue-900">صورة غلاف المذكرة (رابط مباشر URL أو رفع من الجهاز)</label>
+                      <input
+                        type="url"
+                        value={productForm.coverImageUrlInput || ''}
+                        onChange={(e) => setProductForm({ ...productForm, coverImageUrlInput: e.target.value })}
+                        placeholder="الصق رابط الصورة المباشر هنا (https://...)"
+                        className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white text-xs text-left"
+                        dir="ltr"
+                      />
                       <input
                         type="file"
                         accept="image/*"
@@ -2951,9 +3019,9 @@ function MuzakkiratiPlatformContent() {
                         }}
                         className="block w-full text-xs"
                       />
-                      {productForm.coverImage && (
+                      {(productForm.coverImageUrlInput || productForm.coverImage) && (
                         <img
-                          src={productForm.coverImage}
+                          src={resolveDirectImageUrl(productForm.coverImageUrlInput) || productForm.coverImage}
                           alt="معاينة الغلاف"
                           className="h-24 rounded-xl object-cover border"
                         />
@@ -2962,8 +3030,16 @@ function MuzakkiratiPlatformContent() {
 
                     <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
                       <label className="block font-black text-emerald-900">
-                        صور صفحات العينة الداخلية
+                        صور صفحات العينة الداخلية (روابط مباشرة URL أو رفع صور)
                       </label>
+                      <textarea
+                        rows={2}
+                        value={productForm.sampleImageUrlsText || ''}
+                        onChange={(e) => setProductForm({ ...productForm, sampleImageUrlsText: e.target.value })}
+                        placeholder="الصق روابط صور العينات المباشرة (كل رابط في سطر منفصل https://...)"
+                        className="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs text-left"
+                        dir="ltr"
+                      />
                       <input
                         type="file"
                         accept="image/*"
@@ -3031,7 +3107,9 @@ function MuzakkiratiPlatformContent() {
                               description: '',
                               driveSampleUrl: 'https://drive.google.com/',
                               coverImage: '',
+                              coverImageUrlInput: '',
                               sampleImages: [],
+                              sampleImageUrlsText: '',
                               hidden: false
                             });
                           }}
@@ -3095,7 +3173,9 @@ function MuzakkiratiPlatformContent() {
                               ...prod,
                               badgeText: prod.badgeText || '',
                               tipText: prod.tipText || '',
-                              sampleImages: prod.sampleImages || []
+                              coverImageUrlInput: prod.coverImage?.startsWith('http') ? prod.coverImage : '',
+                              sampleImages: prod.sampleImages || [],
+                              sampleImageUrlsText: ''
                             });
                           }}
                           className="p-2 rounded-xl bg-blue-50 text-blue-600 cursor-pointer"
@@ -3119,7 +3199,9 @@ function MuzakkiratiPlatformContent() {
             {adminSubTab === 'bundles' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
-                  <h3 className="text-base font-black text-slate-900">إضافة باقة مخفضة جديدة</h3>
+                  <h3 className="text-base font-black text-slate-900">
+                    {editingBundleId ? 'تعديل الباقة المجمعة' : 'إضافة باقة مخفضة جديدة'}
+                  </h3>
                   <div className="space-y-3 text-xs">
                     <input
                       type="text"
@@ -3160,6 +3242,14 @@ function MuzakkiratiPlatformContent() {
                       onChange={(e) => setNewBundleForm({ ...newBundleForm, badge: e.target.value })}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
                     />
+                    <input
+                      type="url"
+                      placeholder="رابط عينة Google Drive للباقة (اختياري https://...)"
+                      value={newBundleForm.driveSampleUrl || ''}
+                      onChange={(e) => setNewBundleForm({ ...newBundleForm, driveSampleUrl: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-left"
+                      dir="ltr"
+                    />
                     <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                       <div className="font-black text-slate-800">
                         اختر المذكرات المشمولة داخل الباقة ({newBundleForm.productIds.length}):
@@ -3197,37 +3287,67 @@ function MuzakkiratiPlatformContent() {
                         })}
                       </div>
                     </div>
-                    <button
-                      onClick={async () => {
-                        if (!newBundleForm.title.trim()) {
-                          showToast('يرجى إدخال اسم الباقة أولاً', 'error');
-                          return;
-                        }
-                        const bObj = { ...newBundleForm, id: `bnd_${Date.now()}` };
-                        const next = [bObj, ...bundles];
-                        setBundles(next);
-                        await idbSet('bundles_v5', next);
-                        if (db) {
-                          await setDoc(
-                            doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', bObj.id),
-                            bObj
-                          );
-                        }
-                        setNewBundleForm({
-                          title: '',
-                          subtitle: '',
-                          price: 499,
-                          originalPrice: 650,
-                          badge: 'عرض خاص',
-                          productIds: [],
-                          coverImage: ''
-                        });
-                        showToast('تمت إضافة الباقة وحفظها بنجاح');
-                      }}
-                      className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm cursor-pointer"
-                    >
-                      حفظ الباقة
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={async () => {
+                          if (!newBundleForm.title.trim()) {
+                            showToast('يرجى إدخال اسم الباقة أولاً', 'error');
+                            return;
+                          }
+                          const bObj = {
+                            ...newBundleForm,
+                            id: editingBundleId || `bnd_${Date.now()}`
+                          };
+                          const next = editingBundleId
+                            ? bundles.map((item) => (item.id === editingBundleId ? bObj : item))
+                            : [bObj, ...bundles];
+                          setBundles(next);
+                          await idbSet('bundles_v5', next);
+                          if (db) {
+                            await setDoc(
+                              doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', bObj.id),
+                              bObj
+                            );
+                          }
+                          setEditingBundleId(null);
+                          setNewBundleForm({
+                            title: '',
+                            subtitle: '',
+                            price: 499,
+                            originalPrice: 650,
+                            badge: 'عرض خاص',
+                            driveSampleUrl: '',
+                            productIds: [],
+                            coverImage: ''
+                          });
+                          showToast(editingBundleId ? 'تم تحديث الباقة وحفظها بنجاح' : 'تمت إضافة الباقة وحفظها بنجاح');
+                        }}
+                        className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm cursor-pointer"
+                      >
+                        {editingBundleId ? 'حفظ تعديلات الباقة' : 'حفظ الباقة'}
+                      </button>
+                      {editingBundleId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingBundleId(null);
+                            setNewBundleForm({
+                              title: '',
+                              subtitle: '',
+                              price: 499,
+                              originalPrice: 650,
+                              badge: 'عرض خاص',
+                              driveSampleUrl: '',
+                              productIds: [],
+                              coverImage: ''
+                            });
+                          }}
+                          className="px-4 py-3 rounded-xl bg-slate-200 text-slate-700 font-bold cursor-pointer"
+                        >
+                          إلغاء
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -3243,22 +3363,46 @@ function MuzakkiratiPlatformContent() {
                           {b.price} ج.م (بدلاً من {b.originalPrice} ج.م) • تشمل {(b.productIds || []).length} مذكرات
                         </p>
                       </div>
-                      <button
-                        onClick={async () => {
-                          const next = bundles.filter((x) => x.id !== b.id);
-                          setBundles(next);
-                          await idbSet('bundles_v5', next);
-                          if (db) {
-                            await deleteDoc(
-                              doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', b.id)
-                            );
-                          }
-                          showToast('تم حذف الباقة');
-                        }}
-                        className="p-2 rounded-xl bg-rose-50 text-rose-600 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingBundleId(b.id);
+                            setNewBundleForm({
+                              title: b.title || '',
+                              subtitle: b.subtitle || '',
+                              price: b.price || 499,
+                              originalPrice: b.originalPrice || 650,
+                              badge: b.badge || '',
+                              driveSampleUrl: b.driveSampleUrl || '',
+                              productIds: b.productIds || [],
+                              coverImage: b.coverImage || ''
+                            });
+                          }}
+                          className="p-2 rounded-xl bg-blue-50 text-blue-600 cursor-pointer"
+                          title="تعديل الباقة"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const next = bundles.filter((x) => x.id !== b.id);
+                            setBundles(next);
+                            await idbSet('bundles_v5', next);
+                            if (db) {
+                              await deleteDoc(
+                                doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', b.id)
+                              );
+                            }
+                            showToast('تم حذف الباقة');
+                          }}
+                          className="p-2 rounded-xl bg-rose-50 text-rose-600 cursor-pointer"
+                          title="حذف الباقة"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -3527,6 +3671,243 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
+            {/* تبويب 4: إدارة الكوبونات وعروض تعدد المذكرات */}
+            {adminSubTab === 'coupons' && (
+              <div className="space-y-6 text-xs">
+                <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-black text-slate-900">إعدادات عروض تعدد المذكرات التلقائية</h3>
+                      <p className="text-[11px] text-slate-500">يتم تطبيقه تلقائياً في السلة فور اختيار العميل العدد المحدد من المذكرات</p>
+                    </div>
+                    <label className="inline-flex items-center gap-2 font-black text-blue-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={settings.bulkDiscountEnabled !== false}
+                        onChange={(e) => setSettings({ ...settings, bulkDiscountEnabled: e.target.checked })}
+                      />
+                      <span>تفعيل عرض تعدد المذكرات</span>
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-600 mb-1">الحد الأدنى لعدد المذكرات</label>
+                      <input
+                        type="number"
+                        min={2}
+                        value={settings.bulkDiscountMinItems || 2}
+                        onChange={(e) => setSettings({ ...settings, bulkDiscountMinItems: Number(e.target.value) })}
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-600 mb-1">نوع الخصم</label>
+                      <select
+                        value={settings.bulkDiscountType || 'percent'}
+                        onChange={(e) => setSettings({ ...settings, bulkDiscountType: e.target.value })}
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                      >
+                        <option value="percent">نسبة مئوية (%)</option>
+                        <option value="fixed">مبلغ ثابت (ج.م)</option>
+                      </select>
+                    </div>
+                    {settings.bulkDiscountType === 'fixed' ? (
+                      <div>
+                        <label className="block font-bold text-slate-600 mb-1">قيمة الخصم الثابت (ج.م)</label>
+                        <input
+                          type="number"
+                          value={settings.bulkDiscountFixedAmount || 50}
+                          onChange={(e) => setSettings({ ...settings, bulkDiscountFixedAmount: Number(e.target.value) })}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        <div>
+                          <label className="block font-bold text-slate-600 mb-1">نسبة الخصم (%)</label>
+                          <input
+                            type="number"
+                            value={settings.bulkDiscountPercent || 15}
+                            onChange={(e) => setSettings({ ...settings, bulkDiscountPercent: Number(e.target.value) })}
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-600 mb-1">الحد الأقصى للخصم (ج.م)</label>
+                          <input
+                            type="number"
+                            value={settings.bulkDiscountMaxAmount || 150}
+                            onChange={(e) => setSettings({ ...settings, bulkDiscountMaxAmount: Number(e.target.value) })}
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                    <label className="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(settings.bulkIncludeBundles)}
+                        onChange={(e) => setSettings({ ...settings, bulkIncludeBundles: e.target.checked })}
+                      />
+                      <span>احتساب الباقات المجمعة ضمن عدد عروض التعدد</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleSaveAllAdminChanges}
+                      className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer"
+                    >
+                      حفظ إعدادات عروض التعدد
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+                    <h3 className="text-base font-black text-slate-900">إضافة كوبون خصم جديد</h3>
+                    <div className="space-y-3">
+                      <input
+                        type="text"
+                        placeholder="كود الخصم (مثال: SUMMER25)"
+                        value={newCouponForm.code}
+                        onChange={(e) => setNewCouponForm({ ...newCouponForm, code: e.target.value.toUpperCase() })}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 uppercase font-bold"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={newCouponForm.discountType}
+                          onChange={(e) => setNewCouponForm({ ...newCouponForm, discountType: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                        >
+                          <option value="percent">نسبة مئوية (%)</option>
+                          <option value="fixed">مبلغ ثابت (ج.م)</option>
+                        </select>
+                        {newCouponForm.discountType === 'fixed' ? (
+                          <input
+                            type="number"
+                            placeholder="قيمة الخصم (ج.م)"
+                            value={newCouponForm.fixedAmount}
+                            onChange={(e) => setNewCouponForm({ ...newCouponForm, fixedAmount: Number(e.target.value) })}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                          />
+                        ) : (
+                          <input
+                            type="number"
+                            placeholder="نسبة الخصم %"
+                            value={newCouponForm.discountPercent}
+                            onChange={(e) => setNewCouponForm({ ...newCouponForm, discountPercent: Number(e.target.value) })}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                          />
+                        )}
+                      </div>
+                      {newCouponForm.discountType !== 'fixed' && (
+                        <input
+                          type="number"
+                          placeholder="أقصى مبلغ خصم (ج.م)"
+                          value={newCouponForm.maxDiscount}
+                          onChange={(e) => setNewCouponForm({ ...newCouponForm, maxDiscount: Number(e.target.value) })}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                        />
+                      )}
+                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                        <label className="flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(newCouponForm.allowWithBundles)}
+                            onChange={(e) => setNewCouponForm({ ...newCouponForm, allowWithBundles: e.target.checked })}
+                          />
+                          <span>السماح بتطبيق الكوبون على الباقات المجمعة</span>
+                        </label>
+                        <label className="flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(newCouponForm.allowWithBulk)}
+                            onChange={(e) => setNewCouponForm({ ...newCouponForm, allowWithBulk: e.target.checked })}
+                          />
+                          <span>دمج الكوبون مع خصم تعدد المذكرات في نفس الطلب</span>
+                        </label>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!newCouponForm.code.trim()) {
+                            showToast('يرجى إدخال كود الخصم', 'error');
+                            return;
+                          }
+                          const cpObj = {
+                            ...newCouponForm,
+                            id: `cp_${Date.now()}`,
+                            code: newCouponForm.code.trim().toUpperCase()
+                          };
+                          const next = [cpObj, ...coupons];
+                          setCoupons(next);
+                          await idbSet('coupons_v5', next);
+                          if (db) {
+                            await setDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cpObj.id), cpObj);
+                          }
+                          setNewCouponForm({
+                            code: '',
+                            discountType: 'percent',
+                            discountPercent: 15,
+                            fixedAmount: 50,
+                            maxDiscount: 200,
+                            allowWithBundles: false,
+                            allowWithBulk: false,
+                            active: true
+                          });
+                          showToast('تمت إضافة الكوبون وحفظه بنجاح');
+                        }}
+                        className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm cursor-pointer"
+                      >
+                        حفظ الكوبون
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-7 space-y-3">
+                    {coupons.map((cp) => (
+                      <div key={cp.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="font-black text-sm text-slate-900">{cp.code}</div>
+                          <div className="text-slate-500">
+                            {cp.discountType === 'fixed'
+                              ? `خصم ثابت ${cp.fixedAmount} ج.م`
+                              : `خصم ${cp.discountPercent}% (بحد أقصى ${cp.maxDiscount} ج.م)`}
+                          </div>
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${cp.allowWithBundles ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>
+                              {cp.allowWithBundles ? 'يشمل الباقات' : 'مستثنى من الباقات'}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${cp.allowWithBulk ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
+                              {cp.allowWithBulk ? 'يُدمج مع عرض التعدد' : 'يُطبق الأعلى فقط'}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const next = coupons.filter((x) => x.id !== cp.id);
+                            setCoupons(next);
+                            await idbSet('coupons_v5', next);
+                            if (db) {
+                              await deleteDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cp.id));
+                            }
+                            showToast('تم حذف الكوبون');
+                          }}
+                          className="p-2 rounded-xl bg-rose-50 text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* تبويب 5: الطلبات */}
             {adminSubTab === 'orders' && (
               <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
@@ -3642,6 +4023,22 @@ function MuzakkiratiPlatformContent() {
                           showToast('تم تجهيز صورة الخلفية — اضغط على زر "حفظ التعديلات" لاعتمادها');
                         }}
                       />
+                      <div className="pt-1">
+                        <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+                          <span>شفافية / تعتيم الخلفية</span>
+                          <span>{settings.heroOverlayOpacity ?? 75}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={95}
+                          value={settings.heroOverlayOpacity ?? 75}
+                          onChange={(e) =>
+                            setSettings((prev) => ({ ...prev, heroOverlayOpacity: Number(e.target.value) }))
+                          }
+                          className="w-full accent-blue-600 cursor-pointer"
+                        />
+                      </div>
                       {settings.heroBgImage && (
                         <button
                           type="button"
@@ -4306,9 +4703,12 @@ function MuzakkiratiPlatformContent() {
                       onChange={(e) => setCustomerForm({ ...customerForm, hasLogo: e.target.value })}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
                     >
-                      <option value="نعم، سأرسله على الواتساب">لدي شعار خاص سأرسله على الواتساب</option>
+                      <option value="نعم، سأرسله على الواتساب مباشرة بعد تأكيد الطلب">نعم، سأرسل الشعار على الواتساب مباشرة بعد تأكيد الطلب</option>
                       <option value="لا يوجد شعار، اكتب الاسم فقط">لا يوجد شعار، اكتب الاسم ورقم الهاتف فقط</option>
                     </select>
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold">
+                      بعد الضغط على زر التأكيد سيتم تحويلك مباشرة إلى واتساب الإدارة لإرسال الشعار وتأكيد الطلب.
+                    </div>
                     <textarea
                       rows={2}
                       placeholder="ملاحظات إضافية للتصميم..."
@@ -4323,6 +4723,11 @@ function MuzakkiratiPlatformContent() {
                       <span>الإجمالي قبل الخصم:</span>
                       <span className="font-bold">{cartCalculations.subtotal} ج.م</span>
                     </div>
+                    {cartCalculations.couponNotice && (
+                      <div className="text-[11px] text-amber-700 font-bold bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200">
+                        {cartCalculations.couponNotice}
+                      </div>
+                    )}
                     {cartCalculations.activeDiscount > 0 && (
                       <div className="flex justify-between text-emerald-600 font-bold">
                         <span>{cartCalculations.discountLabel}:</span>
@@ -4348,6 +4753,43 @@ function MuzakkiratiPlatformContent() {
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* نافذة تأكيد الطلب وزر التحويل الاحتياطي للواتساب */}
+      {lastSubmittedOrder && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 text-center space-y-5">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-xl font-black text-slate-900">تم تسجيل طلبك بنجاح!</h3>
+              <p className="text-xs text-slate-600">
+                رقم الطلب: <span className="font-black text-blue-600">{lastSubmittedOrder.orderId}</span> • الإجمالي:{' '}
+                <span className="font-black text-slate-900">{lastSubmittedOrder.total} ج.م</span>
+              </p>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 font-bold leading-relaxed">
+              إذا لم يفتح تطبيق الواتساب تلقائياً، اضغط على الزر الأخضر بالأسفل لإرسال تفاصيل طلبك والشعار الخاص بك فوراً:
+            </div>
+            <a
+              href={lastSubmittedOrder.waUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2 transition"
+            >
+              <MessageCircle className="w-5 h-5" />
+              <span>فتح واتساب الآن لإرسال الطلب والشعار</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => setLastSubmittedOrder(null)}
+              className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+            >
+              إغلاق النافذة
+            </button>
           </div>
         </div>
       )}
