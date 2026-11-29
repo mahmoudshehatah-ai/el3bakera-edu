@@ -40,7 +40,6 @@ import {
   ArrowUp,
   ArrowDown,
   Pin,
-  Share2,
   Send
 } from 'lucide-react';
 import { initializeApp, getApps, getApp } from 'firebase/app';
@@ -614,6 +613,7 @@ function renderSocialIcon(labelOrUrl = '') {
   }
   return <ExternalLink className="w-4 h-4 text-amber-500 shrink-0" />;
 }
+
 function formatOrderDateSafe(rawDate) {
   if (!rawDate) return 'تاريخ غير محدد';
   try {
@@ -1719,12 +1719,17 @@ function MuzakkiratiPlatformContent() {
     setAppliedCoupon(found);
     const baseAmount = found.allowWithBundles
       ? cart.reduce((s, i) => s + Number(i.price || 0), 0)
-      : cart.filter((i) => i.itemType !== 'bundle').reduce((s, i) => s + Number(i.price || 0), 0);
+      : cart
+          .filter((i) => i.itemType !== 'bundle')
+          .reduce((s, i) => s + Number(i.price || 0), 0);
     const estDiscount =
       found.discountType === 'fixed'
         ? Math.min(Number(found.fixedAmount || 0), baseAmount)
         : Number(found.maxDiscount || 0) > 0
-        ? Math.min(Math.round((baseAmount * Number(found.discountPercent || 0)) / 100), Number(found.maxDiscount))
+        ? Math.min(
+            Math.round((baseAmount * Number(found.discountPercent || 0)) / 100),
+            Number(found.maxDiscount)
+          )
         : Math.round((baseAmount * Number(found.discountPercent || 0)) / 100);
     showToast(`تم تطبيق الكوبون ${found.code} (خصم ${estDiscount} ج.م)`);
   };
@@ -1832,7 +1837,8 @@ function MuzakkiratiPlatformContent() {
     setIsCartOpen(false);
     showToast('تم تسجيل طلبك وتحويلك إلى واتساب الإدارة لإرسال الشعار وتأكيد الطلب');
   };
-const handleAdminLogin = (e) => {
+
+  const handleAdminLogin = (e) => {
     e.preventDefault();
     const entered = adminPinInput.trim();
     const configuredPin = String(settings.adminPin || '7906').trim();
@@ -1951,9 +1957,7 @@ const handleAdminLogin = (e) => {
       grades: normalizedGrades,
       categories: normalizedCategories,
       bulkTiers: safeBulkTiers,
-      checkoutFields: Array.isArray(settings.checkoutFields) && settings.checkoutFields.length > 0
-        ? settings.checkoutFields
-        : DEFAULT_CHECKOUT_FIELDS
+      checkoutFields: activeCheckoutFields
     });
     await idbSet('products_v5', products);
     safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(products));
@@ -2160,7 +2164,6 @@ const handleAdminLogin = (e) => {
         </div>
       )}
 
-      {/* حاوية مثبتة دائماً أعلى الشاشة أثناء التمرير: الشريط الترويجي + الهيدر الرئيسي */}
       <div className="sticky top-0 z-40 w-full shadow-md">
         {settings.promoEnabled && (
           <div
@@ -2895,7 +2898,6 @@ const handleAdminLogin = (e) => {
             )}
           </div>
         )}
-
         {/* 2. مكتبة المذكرات والأقسام والمراحل */}
         {activeTab === 'library' && (
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -5813,6 +5815,3 @@ const handleAdminLogin = (e) => {
                 </div>
               </div>
             )}
-
-            {/* تبويب 7: الهوية والتعتيم والسلة وبيانات المعلم والتواصل */}
-            {adminSubTab === 'settings' && (
