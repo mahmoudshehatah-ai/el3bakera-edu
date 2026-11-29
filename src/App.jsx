@@ -5815,3 +5815,1002 @@ function MuzakkiratiPlatformContent() {
                 </div>
               </div>
             )}
+{/* تبويب 7: الهوية والتعتيم والسلة وبيانات المعلم والتواصل */}
+            {adminSubTab === 'settings' && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs sm:text-sm">
+                <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-black text-slate-900">
+                      الهوية والشعار وخلفية الرئيسية والتعتيم
+                    </h3>
+                    <button
+                      onClick={handleSaveAllAdminChanges}
+                      className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer shadow-sm"
+                    >
+                      حفظ التعديلات
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                      <label className="block font-bold text-slate-700">شعار المنصة</label>
+                      <img
+                        src={resolvedLogo}
+                        alt=""
+                        className="w-16 h-16 rounded-xl object-cover border"
+                      />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const img = await compressImageFile(f, 350, 0.8);
+                          setSettings((prev) => ({ ...prev, logoImage: img }));
+                          showToast('تم تجهيز الشعار — اضغط على زر "حفظ التعديلات" لاعتماده');
+                        }}
+                      />
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                      <label className="block font-bold text-slate-700">خلفية الشاشة الرئيسية</label>
+                      {settings.heroBgImage && (
+                        <img
+                          src={resolveDirectImageUrl(settings.heroBgImage)}
+                          alt=""
+                          className="w-full h-16 rounded-xl object-cover border"
+                        />
+                      )}
+                      <input
+                        type="url"
+                        value={settings.heroBgImage?.startsWith('http') ? settings.heroBgImage : ''}
+                        onChange={(e) =>
+                          setSettings((prev) => ({ ...prev, heroBgImage: e.target.value }))
+                        }
+                        placeholder="رابط خلفية مباشر (https://...)"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-left"
+                        dir="ltr"
+                      />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const img = await compressImageFile(f, 900, 0.68);
+                          setSettings((prev) => ({ ...prev, heroBgImage: img }));
+                          showToast('تم تجهيز صورة الخلفية — اضغط على زر "حفظ التعديلات" لاعتمادها');
+                        }}
+                      />
+                      <div className="pt-1">
+                        <div className="flex justify-between text-xs font-black text-blue-900 mb-1">
+                          <span>شفافية التعتيم على الخلفية</span>
+                          <span>{settings.heroOverlayOpacity ?? 75}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={95}
+                          value={settings.heroOverlayOpacity ?? 75}
+                          onChange={(e) =>
+                            setSettings((prev) => ({
+                              ...prev,
+                              heroOverlayOpacity: Number(e.target.value)
+                            }))
+                          }
+                          className="w-full accent-blue-600 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">اسم المنصة</label>
+                    <input
+                      type="text"
+                      value={settings.platformName}
+                      onChange={(e) => setSettings({ ...settings, platformName: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">رقم الواتساب</label>
+                      <input
+                        type="text"
+                        value={settings.whatsappNumber}
+                        onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">رقم فودافون كاش</label>
+                      <input
+                        type="text"
+                        value={settings.vodafoneCashNumber}
+                        onChange={(e) =>
+                          setSettings({ ...settings, vodafoneCashNumber: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">رمز مرور الإدارة</label>
+                    <input
+                      type="text"
+                      value={settings.adminPin || '7906'}
+                      onChange={(e) => setSettings({ ...settings, adminPin: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleSaveAllAdminChanges}
+                    className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow-md cursor-pointer"
+                  >
+                    حفظ ونشر تعديلات الهوية والتعتيم
+                  </button>
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-black text-slate-900">
+                      إعدادات السلة وبيانات المعلم وروابط التواصل
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={handleSaveAllAdminChanges}
+                      className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer"
+                    >
+                      حفظ التعديلات
+                    </button>
+                  </div>
+
+                  {/* تحكم كامل في إضافة/حذف/ترتيب/إلزامية حقول السلة */}
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-slate-900 text-xs sm:text-sm">
+                        حقول بيانات المعلم في السلة (إضافة / حذف / ترتيب / إلزامي):
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const current = Array.isArray(settings.checkoutFields)
+                            ? settings.checkoutFields
+                            : DEFAULT_CHECKOUT_FIELDS;
+                          const newField = {
+                            id: `fld_${Date.now()}`,
+                            key: `custom_${Date.now().toString().slice(-4)}`,
+                            label: 'حقل مخصص جديد',
+                            placeholder: 'أدخل البيانات المطلوبة...',
+                            type: 'text',
+                            required: false,
+                            visible: true
+                          };
+                          setSettings({ ...settings, checkoutFields: [...current, newField] });
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-black cursor-pointer shrink-0"
+                      >
+                        + إضافة حقل
+                      </button>
+                    </div>
+
+                    <div className="space-y-2">
+                      {(settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS).map((fld, idx) => (
+                        <div
+                          key={fld.id}
+                          className="p-2.5 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <input
+                            type="text"
+                            value={fld.label || ''}
+                            onChange={(e) => {
+                              const next = (
+                                settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS
+                              ).map((item, i) =>
+                                i === idx
+                                  ? { ...item, label: e.target.value, placeholder: e.target.value }
+                                  : item
+                              );
+                              setSettings({ ...settings, checkoutFields: next });
+                            }}
+                            className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-bold text-xs"
+                          />
+
+                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-xs font-bold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(fld.required)}
+                              onChange={(e) => {
+                                const next = (
+                                  settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS
+                                ).map((item, i) =>
+                                  i === idx ? { ...item, required: e.target.checked } : item
+                                );
+                                setSettings({ ...settings, checkoutFields: next });
+                              }}
+                            />
+                            <span>إلزامي</span>
+                          </label>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => {
+                                const copy = [
+                                  ...(settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS)
+                                ];
+                                [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                                setSettings({ ...settings, checkoutFields: copy });
+                              }}
+                              className="p-1.5 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer"
+                              title="نقل لأعلى"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                idx === (settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS).length - 1
+                              }
+                              onClick={() => {
+                                const copy = [
+                                  ...(settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS)
+                                ];
+                                [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
+                                setSettings({ ...settings, checkoutFields: copy });
+                              }}
+                              className="p-1.5 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer"
+                              title="نقل لأسفل"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = (
+                                  settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS
+                                ).filter((_, i) => i !== idx);
+                                setSettings({ ...settings, checkoutFields: next });
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
+                              title="حذف الحقل"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <textarea
+                      rows={2}
+                      value={settings.checkoutFormConfig?.whatsappAlertText || ''}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          checkoutFormConfig: {
+                            ...(settings.checkoutFormConfig || {}),
+                            whatsappAlertText: e.target.value
+                          }
+                        })
+                      }
+                      placeholder="نص تنبيه السلة والواتساب..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                      <input
+                        type="text"
+                        placeholder="اسم الرابط (مثلاً: صفحة الفيسبوك)"
+                        value={newSocialLabel}
+                        onChange={(e) => setNewSocialLabel(e.target.value)}
+                        className="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
+                      />
+                      <input
+                        type="url"
+                        placeholder="https://..."
+                        value={newSocialUrl}
+                        onChange={(e) => setNewSocialUrl(e.target.value)}
+                        className="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
+                        dir="ltr"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!newSocialLabel.trim() || !newSocialUrl.trim()) return;
+                          const next = [
+                            ...(settings.socialLinks || []),
+                            {
+                              id: `soc_${Date.now()}`,
+                              label: newSocialLabel.trim(),
+                              url: newSocialUrl.trim()
+                            }
+                          ];
+                          setSettings({ ...settings, socialLinks: next });
+                          setNewSocialLabel('');
+                          setNewSocialUrl('');
+                          showToast('تمت إضافة الرابط — اضغط حفظ التعديلات لاعتماده');
+                        }}
+                        className="sm:col-span-2 py-2 rounded-xl bg-slate-900 text-white font-bold cursor-pointer"
+                      >
+                        إضافة
+                      </button>
+                    </div>
+                    <div className="space-y-1.5">
+                      {(settings.socialLinks || []).map((soc) => (
+                        <div
+                          key={soc.id}
+                          className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                        >
+                          <span className="font-bold flex items-center gap-2">
+                            {renderSocialIcon(`${soc.label} ${soc.url}`)}
+                            <span>{soc.label}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = (settings.socialLinks || []).filter(
+                                (s) => s.id !== soc.id
+                              );
+                              setSettings({ ...settings, socialLinks: next });
+                              showToast('تم حذف الرابط — اضغط حفظ التعديلات لاعتماده');
+                            }}
+                            className="text-rose-700 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* تبويب 8: النسخ الاحتياطي JSON */}
+            {adminSubTab === 'backup' && (
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 max-w-2xl space-y-4">
+                <h3 className="text-lg font-black text-slate-900">النسخ الاحتياطي الكامل (JSON)</h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  يمكنك تصدير نسخة احتياطية كاملة تشمل جميع المذكرات والباقات والكوبونات والإعدادات في ملف واحد، أو استيراد ملف نسخة احتياطية سابقة.
+                </p>
+                <div className="flex flex-wrap gap-3 pt-2">
+                  <button
+                    onClick={handleExportBackup}
+                    className="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>تحميل نسخة احتياطية كاملة الآن</span>
+                  </button>
+
+                  <label className="px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer">
+                    <Upload className="w-4 h-4" />
+                    <span>استيراد ملف نسخة احتياطية (JSON)</span>
+                    <input
+                      type="file"
+                      accept=".json"
+                      onChange={handleImportBackup}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* الفوتر المنظم مع خيار التواصل مع الإدارة أو خدمة العملاء وأيقونات التواصل */}
+      <footer className="bg-slate-950 text-slate-300 py-8 px-4 sm:px-6 lg:px-8 mt-12 border-t border-slate-900">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-5">
+          <div className="flex items-center gap-3.5">
+            <img
+              src={resolvedLogo}
+              alt={safeText(settings.platformName)}
+              loading="lazy"
+              className="w-11 h-11 rounded-xl border border-slate-800 shrink-0"
+            />
+            <div>
+              <div className="text-white font-black text-sm sm:text-base">
+                {safeText(settings.platformName)}
+              </div>
+              <div className="text-xs sm:text-sm text-slate-400">
+                جميع المذكرات منسقة بأعلى جودة وجاهزة للطباعة والتسليم الفوري بصيغة PDF.
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 text-xs sm:text-sm font-bold">
+            <button
+              type="button"
+              onClick={() => setIsContactModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black transition cursor-pointer"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>{safeText(settings.supportLabel, 'التواصل مع الإدارة / خدمة العملاء')}</span>
+            </button>
+
+            {safeSocialLinks.map((soc) => (
+              <a
+                key={soc.id}
+                href={soc.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-amber-400 border border-slate-800 transition"
+              >
+                {renderSocialIcon(`${soc.label} ${soc.url}`)}
+                <span>{safeText(soc.label)}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </footer>
+
+      {/* سلة الطلبات بالحقول الديناميكية وتطبيق الكوبون الفوري */}
+      {isCartOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex justify-end">
+          <div className="bg-white w-full max-w-lg h-full flex flex-col shadow-2xl">
+            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <ShoppingCart className="w-5 h-5 text-amber-400" />
+                <h3 className="font-black text-base">
+                  {safeText(settings.checkoutFormConfig?.cartTitle, 'سلة الطلبات والتخصيص')} (
+                  {cart.length})
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsCartOpen(false)}
+                className="p-1.5 rounded-xl bg-white/15 text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs sm:text-sm">
+              {cart.length === 0 ? (
+                <div className="text-center py-12 space-y-3">
+                  <ShoppingCart className="w-12 h-12 text-slate-300 mx-auto" />
+                  <p className="font-bold text-slate-600">سلة الطلبات فارغة حالياً</p>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-2.5">
+                    {cart.map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="font-black text-slate-900">{safeText(item.title)}</div>
+                          <div className="text-blue-600 font-bold mt-0.5">{item.price} ج.م</div>
+                        </div>
+                        <button
+                          onClick={() => removeFromCart(item.id)}
+                          className="p-2 rounded-xl bg-rose-50 text-rose-700 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {cartCalculations.activeTier && cartCalculations.bulkDiscount > 0 && (
+                    <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-1">
+                      <div className="font-black flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-emerald-600" />
+                        <span>تم تطبيق: {safeText(cartCalculations.activeTier.title)}</span>
+                      </div>
+                      {cartCalculations.activeTier.description && (
+                        <p className="text-xs text-emerald-900">
+                          {safeText(cartCalculations.activeTier.description)}
+                        </p>
+                      )}
+                      {cartCalculations.activeTier.conditionsText && (
+                        <p className="text-xs font-bold text-emerald-800">
+                          {safeText(cartCalculations.activeTier.conditionsText)}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {settings.checkoutFormConfig?.couponSectionEnabled !== false && (
+                    <div className="space-y-2">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={couponInput}
+                          onChange={(e) => setCouponInput(e.target.value)}
+                          placeholder="لديك كود خصم؟ (مثال: M20)"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 uppercase"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleApplyCoupon}
+                          className="px-4 py-2.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer"
+                        >
+                          تطبيق
+                        </button>
+                      </div>
+                      {appliedCoupon && (
+                        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-black">
+                          <span>الكوبون المفعّل: {appliedCoupon.code}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAppliedCoupon(null);
+                              setCouponInput('');
+                            }}
+                            className="text-rose-700 hover:underline cursor-pointer"
+                          >
+                            إزالة
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="space-y-3 pt-3 border-t border-slate-200">
+                    <h4 className="font-black text-sm text-slate-900">
+                      {safeText(
+                        settings.checkoutFormConfig?.teacherSectionTitle,
+                        'بيانات المعلم التي ستُطبع على المذكرة:'
+                      )}
+                    </h4>
+
+                    {activeCheckoutFields.map((fld) => {
+                      const val = getFieldValue(fld);
+                      const labelWithReq = `${safeText(fld.label)}${fld.required ? ' *' : ''}`;
+                      if (fld.type === 'textarea') {
+                        return (
+                          <textarea
+                            key={fld.id}
+                            rows={2}
+                            placeholder={labelWithReq}
+                            value={val}
+                            onChange={(e) => setFieldValue(fld, e.target.value)}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                          />
+                        );
+                      }
+                      return (
+                        <input
+                          key={fld.id}
+                          type="text"
+                          placeholder={labelWithReq}
+                          value={val}
+                          onChange={(e) => setFieldValue(fld, e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                        />
+                      );
+                    })}
+
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-bold leading-relaxed">
+                      {safeText(
+                        settings.checkoutFormConfig?.whatsappAlertText,
+                        'تنبيه: إذا كان لديك شعار مصوّر (لوجو)، يرجى إرساله على الواتساب مباشرة بعد تأكيد الطلب.'
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="flex justify-between">
+                      <span>الإجمالي قبل الخصم:</span>
+                      <span className="font-bold">{cartCalculations.subtotal} ج.م</span>
+                    </div>
+                    {cartCalculations.couponNotice && (
+                      <div className="text-xs text-amber-800 font-bold bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200">
+                        {cartCalculations.couponNotice}
+                      </div>
+                    )}
+                    {cartCalculations.activeDiscount > 0 && (
+                      <div className="flex justify-between text-emerald-700 font-bold">
+                        <span>{cartCalculations.discountLabel}:</span>
+                        <span>-{cartCalculations.activeDiscount} ج.م</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-base font-black text-slate-900 pt-2 border-t border-slate-200">
+                      <span>الصافي المطلوب:</span>
+                      <span className="text-blue-600">{cartCalculations.total} ج.م</span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {cart.length > 0 && (
+              <div className="p-4 border-t border-slate-200 bg-white">
+                <button
+                  onClick={handleCheckoutWhatsApp}
+                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg cursor-pointer"
+                >
+                  تأكيد الطلب وإرساله عبر واتساب
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* نافذة تأكيد الطلب وزر التحويل الاحتياطي للواتساب */}
+      {lastSubmittedOrder && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 text-center space-y-5">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-xl font-black text-slate-900">تم تسجيل طلبك بنجاح!</h3>
+              <p className="text-xs sm:text-sm text-slate-600">
+                رقم الطلب:{' '}
+                <span className="font-black text-blue-600">{lastSubmittedOrder.orderId}</span> •
+                الإجمالي:{' '}
+                <span className="font-black text-slate-900">{lastSubmittedOrder.total} ج.م</span>
+              </p>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 font-bold leading-relaxed">
+              إذا لم يفتح تطبيق الواتساب تلقائياً، اضغط على الزر الأخضر بالأسفل لإرسال تفاصيل طلبك والشعار الخاص بك فوراً:
+            </div>
+            <a
+              href={lastSubmittedOrder.waUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2 transition"
+            >
+              <MessageCircle className="w-5 h-5" />
+              <span>فتح واتساب الآن لإرسال الطلب والشعار</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => setLastSubmittedOrder(null)}
+              className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
+            >
+              إغلاق النافذة
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* نافذة تواصل معنا */}
+      {isContactModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center">
+                  <MessageCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900">
+                    تواصل مع {settings.platformName}
+                  </h3>
+                  <p className="text-xs text-slate-600">اختر وسيلة التواصل المناسبة لك</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsContactModalOpen(false)}
+                className="p-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <a
+                href={`https://wa.me/${String(settings.whatsappNumber || '').replace(/\D/g, '')}`}
+                target="_blank"
+                rel="noreferrer"
+                className="w-full p-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center justify-between shadow-sm transition"
+              >
+                <span className="flex items-center gap-2.5">
+                  <MessageCircle className="w-4 h-4" />
+                  <span>محادثة واتساب مباشرة ({settings.vodafoneCashNumber})</span>
+                </span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+
+              {safeSocialLinks.map((soc) => (
+                <a
+                  key={soc.id}
+                  href={soc.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-slate-800 hover:text-blue-700 font-bold text-xs sm:text-sm flex items-center justify-between transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {renderSocialIcon(`${soc.label} ${soc.url}`)}
+                    <span>{safeText(soc.label)}</span>
+                  </span>
+                  <ExternalLink className="w-4 h-4 text-slate-500" />
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* نافذة تسجيل دخول الإدارة الآمنة مع زر إظهار الرقم السري */}
+      {isAdminModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center">
+                  <Lock className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900">دخول لوحة الإدارة</h3>
+                  <p className="text-xs text-slate-600">مخصص لمدير المنصة فقط</p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setIsAdminModalOpen(false);
+                  setShowAdminPin(false);
+                }}
+                className="p-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGoogleAdminSignIn}
+              className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>تسجيل الدخول بحساب جوجل للمدير (موصى به)</span>
+            </button>
+
+            <form onSubmit={handleAdminLogin} className="space-y-4">
+              <div className="relative">
+                <input
+                  type={showAdminPin ? 'text' : 'password'}
+                  required
+                  value={adminPinInput}
+                  onChange={(e) => setAdminPinInput(e.target.value)}
+                  placeholder="أدخل رمز المرور الخاص بالإدارة..."
+                  className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm outline-none focus:border-blue-600"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPin((prev) => !prev)}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1 cursor-pointer"
+                  title={showAdminPin ? 'إخفاء رمز المرور' : 'إظهار رمز المرور'}
+                >
+                  {showAdminPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow cursor-pointer"
+              >
+                دخول لوحة التحكم
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* معاينة المذكرة وعارض العينات بالسحب يميناً ويساراً وملء الشاشة */}
+      {previewProduct && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+          <div
+            className={`bg-white overflow-hidden shadow-2xl border border-slate-200 flex flex-col ${
+              isSampleFullscreen
+                ? 'fixed inset-0 w-full h-full rounded-none z-[60]'
+                : 'rounded-3xl max-w-3xl w-full my-auto max-h-[92vh]'
+            }`}
+          >
+            <div className="bg-slate-900 text-white px-4 sm:px-6 py-3.5 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Eye className="w-5 h-5 text-amber-400 shrink-0" />
+                <h3 className="font-black text-xs sm:text-base truncate">
+                  {safeText(previewProduct.title)}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsSampleFullscreen((prev) => !prev)}
+                  className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 hover:bg-amber-300 text-xs font-black cursor-pointer touch-manipulation"
+                >
+                  {isSampleFullscreen ? 'تصغير العرض' : 'ملء الشاشة'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewProduct(null);
+                    setIsSampleFullscreen(false);
+                  }}
+                  className="p-1.5 rounded-xl bg-white/15 text-white cursor-pointer touch-manipulation"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1">
+              {(() => {
+                const allGallery = [
+                  ...(previewProduct.coverImage ? [previewProduct.coverImage] : []),
+                  ...(Array.isArray(previewProduct.sampleImages) ? previewProduct.sampleImages : [])
+                ].map((u) => resolveDirectImageUrl(u));
+
+                return allGallery.length > 0 ? (
+                  <div className="space-y-3">
+                    <div
+                      onTouchStart={(e) => {
+                        touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+                      }}
+                      onTouchEnd={(e) => {
+                        const startX = touchStartXRef.current;
+                        const endX = e.changedTouches?.[0]?.clientX ?? null;
+                        touchStartXRef.current = null;
+                        if (startX === null || endX === null || allGallery.length <= 1) return;
+                        const diff = endX - startX;
+                        if (Math.abs(diff) > 35) {
+                          if (diff > 0) {
+                            setActiveSampleIndex((prev) =>
+                              prev > 0 ? prev - 1 : allGallery.length - 1
+                            );
+                          } else {
+                            setActiveSampleIndex((prev) =>
+                              prev < allGallery.length - 1 ? prev + 1 : 0
+                            );
+                          }
+                        }
+                      }}
+                      className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center select-none touch-pan-y"
+                    >
+                      <img
+                        src={allGallery[activeSampleIndex] || allGallery[0]}
+                        alt={safeText(previewProduct.title)}
+                        loading="lazy"
+                        className={`w-full object-contain mx-auto transition-all pointer-events-none ${
+                          isSampleFullscreen ? 'max-h-[72vh]' : 'max-h-80 sm:max-h-96'
+                        }`}
+                      />
+                      {renderDiscountBadge(previewProduct)}
+
+                      {allGallery.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveSampleIndex((prev) =>
+                                prev > 0 ? prev - 1 : allGallery.length - 1
+                              )
+                            }
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
+                          >
+                            <ChevronRight className="w-5 h-5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveSampleIndex((prev) =>
+                                prev < allGallery.length - 1 ? prev + 1 : 0
+                              )
+                            }
+                            className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
+                          >
+                            <ChevronLeft className="w-5 h-5" />
+                          </button>
+                          <span className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-slate-900/85 text-white text-xs font-black z-10">
+                            صفحة {activeSampleIndex + 1} من {allGallery.length}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    {allGallery.length > 1 && (
+                      <div className="flex gap-2 overflow-x-auto pb-1">
+                        {allGallery.map((img, idx) => (
+                          <button
+                            type="button"
+                            key={idx}
+                            onClick={() => setActiveSampleIndex(idx)}
+                            className={`w-16 h-20 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer touch-manipulation ${
+                              activeSampleIndex === idx
+                                ? 'border-blue-600'
+                                : 'border-transparent opacity-70'
+                            }`}
+                          >
+                            <img
+                              src={img}
+                              alt=""
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-6 rounded-2xl bg-slate-100 border border-slate-200 text-center text-xs text-slate-700 font-bold">
+                    لا توجد صور عينات مرفوعة حالياً — يمكنك معاينة الملف الكامل عبر رابط Google Drive بالأسفل.
+                  </div>
+                );
+              })()}
+
+              {settings.generalNoticePosition === 'top' && renderGeneralNoticeBox()}
+              {settings.tipNoticePosition === 'above-desc' &&
+                renderProductTipBox(previewProduct.tipText, false)}
+
+              <div className="space-y-2">
+                <h4 className="text-lg sm:text-xl font-black text-slate-900">
+                  {safeText(previewProduct.title)}
+                </h4>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  {safeText(previewProduct.description)}
+                </p>
+              </div>
+
+              {(settings.tipNoticePosition === 'below-desc' || !settings.tipNoticePosition) &&
+                renderProductTipBox(previewProduct.tipText, false)}
+
+              {(settings.generalNoticePosition === 'bottom' || !settings.generalNoticePosition) &&
+                renderGeneralNoticeBox()}
+
+              {settings.tipNoticePosition === 'before-actions' &&
+                renderProductTipBox(previewProduct.tipText, false)}
+
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100">
+                <div>
+                  <span className="text-2xl font-black text-blue-600">{previewProduct.price} ج.م</span>
+                  {Number(previewProduct.oldPrice) > Number(previewProduct.price) && (
+                    <span className="text-sm text-slate-500 line-through mr-2">
+                      {previewProduct.oldPrice} ج.م
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {previewProduct.driveSampleUrl && (
+                    <a
+                      href={previewProduct.driveSampleUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-4 py-3 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-black inline-flex items-center gap-1.5 hover:bg-emerald-100"
+                    >
+                      <span>معاينة Google Drive</span>
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addToCart(previewProduct, 'product');
+                      setPreviewProduct(null);
+                      setIsSampleFullscreen(false);
+                    }}
+                    className="px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow cursor-pointer"
+                  >
+                    اطلبها مخصصة باسمك
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <PlatformErrorBoundary>
+      <MuzakkiratiPlatformContent />
+    </PlatformErrorBoundary>
+  );
+}
