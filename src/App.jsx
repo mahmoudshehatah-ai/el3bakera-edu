@@ -600,17 +600,20 @@ function safeText(val, fallback = '') {
 function renderSocialIcon(labelOrUrl = '') {
   const txt = String(labelOrUrl || '').toLowerCase();
   if (txt.includes('whatsapp') || txt.includes('wa.me') || txt.includes('واتساب')) {
-    return <MessageCircle className="w-4 h-4 text-emerald-400 shrink-0" />;
+    return <MessageCircle className="w-4 h-4 text-emerald-500 shrink-0" />;
   }
   if (txt.includes('facebook') || txt.includes('fb.com') || txt.includes('فيسبوك')) {
-    return <Share2 className="w-4 h-4 text-sky-400 shrink-0" />;
+    return (
+      <span className="w-5 h-5 rounded-full bg-blue-600 text-white font-black text-xs inline-flex items-center justify-center shrink-0 leading-none">
+        f
+      </span>
+    );
   }
   if (txt.includes('telegram') || txt.includes('t.me') || txt.includes('تيليجرام')) {
-    return <Send className="w-4 h-4 text-cyan-400 shrink-0" />;
+    return <Send className="w-4 h-4 text-sky-500 shrink-0" />;
   }
-  return <ExternalLink className="w-4 h-4 text-amber-300 shrink-0" />;
+  return <ExternalLink className="w-4 h-4 text-amber-500 shrink-0" />;
 }
-
 function formatOrderDateSafe(rawDate) {
   if (!rawDate) return 'تاريخ غير محدد';
   try {
@@ -1829,7 +1832,7 @@ function MuzakkiratiPlatformContent() {
     setIsCartOpen(false);
     showToast('تم تسجيل طلبك وتحويلك إلى واتساب الإدارة لإرسال الشعار وتأكيد الطلب');
   };
-  const handleAdminLogin = (e) => {
+const handleAdminLogin = (e) => {
     e.preventDefault();
     const entered = adminPinInput.trim();
     const configuredPin = String(settings.adminPin || '7906').trim();
