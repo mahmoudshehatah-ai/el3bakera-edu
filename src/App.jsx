@@ -1526,13 +1526,44 @@ function MuzakkiratiPlatformContent() {
     return () => unsubOrders();
   }, [activeTab]);
 
+  const withTimeout = (promise, ms = 8000, label = 'Cloud operation') =>
+    Promise.race([
+      promise,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+      )
+    ]);
+
+  const sanitizeSettingsForCloud = (raw) => {
+    const clean = { ...raw };
+    if (typeof clean.heroBgImage === 'string' && clean.heroBgImage.length > 250000) {
+      clean.heroBgImage = '/images/hero-bg.png';
+    }
+    if (typeof clean.logoImage === 'string' && clean.logoImage.length > 200000) {
+      clean.logoImage = '/images/logo.png';
+    }
+    if (typeof clean.heroImage === 'string' && clean.heroImage.length > 250000) {
+      clean.heroImage = '';
+    }
+    if (Array.isArray(clean.categories)) {
+      clean.categories = clean.categories.map((c) => ({
+        ...c,
+        coverImage:
+          typeof c.coverImage === 'string' && c.coverImage.length > 250000
+            ? ''
+            : String(c.coverImage || '').trim()
+      }));
+    }
+    return clean;
+  };
+
   const saveSettings = async (updatedSettings) => {
     isSavingRef.current = true;
     const cleanCategories = (updatedSettings.categories || normalizedCategories).map((cat) => ({
       ...cat,
       coverImage: String(cat.coverImage || '').trim()
     }));
-    const cleanSettings = {
+    const rawSettings = {
       ...updatedSettings,
       logoImage: String(updatedSettings.logoImage || '').trim(),
       heroImage: String(updatedSettings.heroImage || '').trim(),
@@ -1541,13 +1572,15 @@ function MuzakkiratiPlatformContent() {
       grades: updatedSettings.grades || normalizedGrades,
       categories: cleanCategories
     };
+    const cleanSettings = sanitizeSettingsForCloud(rawSettings);
     setSettings(cleanSettings);
     await idbSet('settings_v5', cleanSettings);
     safeLocalSet('el3bakera_settings_v5', cleanSettings);
+
     let cloudSaved = false;
     if (db) {
       try {
-        const lightCategories = cleanCategories.map(({ coverImage, ...rest }) => ({
+        const lightCategories = cleanSettings.categories.map(({ coverImage, ...rest }) => ({
           ...rest,
           coverImage: isDirectOrLocalAssetUrl(coverImage) ? coverImage : ''
         }));
@@ -1557,38 +1590,45 @@ function MuzakkiratiPlatformContent() {
         lightSettings.heroImage = isDirectOrLocalAssetUrl(heroImage) ? heroImage : '';
         lightSettings.heroBgImage = isDirectOrLocalAssetUrl(heroBgImage) ? heroBgImage : '';
 
-        await setDoc(
-          doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main'),
-          lightSettings,
-          { merge: true }
+        await withTimeout(
+          setDoc(
+            doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main'),
+            lightSettings,
+            { merge: true }
+          ),
+          8000,
+          'حفظ الإعدادات'
         );
 
-        await saveMediaAssetToCloud(
-          db,
-          PRIMARY_APP_ID,
-          'logoImage',
-          isDirectOrLocalAssetUrl(logoImage) ? '' : logoImage
-        );
-        await saveMediaAssetToCloud(
-          db,
-          PRIMARY_APP_ID,
-          'heroImage',
-          isDirectOrLocalAssetUrl(heroImage) ? '' : heroImage
-        );
-        await saveMediaAssetToCloud(
-          db,
-          PRIMARY_APP_ID,
-          'heroBgImage',
-          isDirectOrLocalAssetUrl(heroBgImage) ? '' : heroBgImage
-        );
-        for (const cat of cleanCategories) {
-          await saveMediaAssetToCloud(
+        const mediaTasks = [
+          saveMediaAssetToCloud(
             db,
             PRIMARY_APP_ID,
-            `cat_${cat.id}`,
-            isDirectOrLocalAssetUrl(cat.coverImage) ? '' : cat.coverImage
-          );
-        }
+            'logoImage',
+            isDirectOrLocalAssetUrl(logoImage) ? '' : logoImage
+          ),
+          saveMediaAssetToCloud(
+            db,
+            PRIMARY_APP_ID,
+            'heroImage',
+            isDirectOrLocalAssetUrl(heroImage) ? '' : heroImage
+          ),
+          saveMediaAssetToCloud(
+            db,
+            PRIMARY_APP_ID,
+            'heroBgImage',
+            isDirectOrLocalAssetUrl(heroBgImage) ? '' : heroBgImage
+          ),
+          ...cleanSettings.categories.map((cat) =>
+            saveMediaAssetToCloud(
+              db,
+              PRIMARY_APP_ID,
+              `cat_${cat.id}`,
+              isDirectOrLocalAssetUrl(cat.coverImage) ? '' : cat.coverImage
+            )
+          )
+        ];
+        await Promise.allSettled(mediaTasks.map((t) => withTimeout(t, 6000, 'media')));
 
         setCloudSyncStatus('connected');
         cloudSaved = true;
@@ -1598,14 +1638,14 @@ function MuzakkiratiPlatformContent() {
         showToast(
           e?.code === 'permission-denied'
             ? 'يرجى الضغط على زر "ربط حساب جوجل للإدارة" ليسمح Firebase بحفظ التعديلات للعملاء'
-            : `تم الحفظ محلياً، وتعذر النشر للسحابة: ${e?.code || 'خطأ في الصلاحيات'}`,
+            : `تعذر الحفظ السحابي: ${e?.message || e?.code || 'خطأ في الصلاحيات'}`,
           'error'
         );
       }
     }
     setTimeout(() => {
       isSavingRef.current = false;
-    }, 1500);
+    }, 2000);
     return cloudSaved;
   };
 
@@ -1624,47 +1664,45 @@ function MuzakkiratiPlatformContent() {
         .filter((s) => !isDirectOrLocalAssetUrl(s))
         .slice(0, 8);
 
-      await setDoc(
-        doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks', productObj.id),
-        {
-          ...lightProduct,
-          samplePdfUrl: String(productObj.samplePdfUrl || '').trim(),
-          coverImage: isDirectCoverUrl ? cleanCover : '',
-          sampleImages: directSamples
-        },
-        { merge: true }
+      await withTimeout(
+        setDoc(
+          doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks', productObj.id),
+          {
+            ...lightProduct,
+            samplePdfUrl: String(productObj.samplePdfUrl || '').trim(),
+            coverImage: isDirectCoverUrl ? cleanCover : '',
+            sampleImages: directSamples
+          },
+          { merge: true }
+        ),
+        8000,
+        productObj.title
       );
 
-      await saveMediaAssetToCloud(
-        db,
-        PRIMARY_APP_ID,
-        `prod_cover_${productObj.id}`,
-        isDirectCoverUrl ? '' : cleanCover
-      );
-
-      for (let i = 0; i < uploadedSamples.length; i++) {
-        await saveMediaAssetToCloud(
+      await withTimeout(
+        saveMediaAssetToCloud(
           db,
           PRIMARY_APP_ID,
-          `prod_sample_${productObj.id}_${i}`,
-          uploadedSamples[i]
+          `prod_cover_${productObj.id}`,
+          isDirectCoverUrl ? '' : cleanCover
+        ),
+        6000,
+        'prod_cover'
+      );
+
+      const sampleTasks = [];
+      for (let i = 0; i < uploadedSamples.length; i++) {
+        sampleTasks.push(
+          saveMediaAssetToCloud(
+            db,
+            PRIMARY_APP_ID,
+            `prod_sample_${productObj.id}_${i}`,
+            uploadedSamples[i]
+          )
         );
       }
-
-      for (let j = uploadedSamples.length; j < 12; j++) {
-        try {
-          await deleteDoc(
-            doc(
-              db,
-              'artifacts',
-              PRIMARY_APP_ID,
-              'public',
-              'data',
-              'config',
-              `media_prod_sample_${productObj.id}_${j}`
-            )
-          );
-        } catch {}
+      if (sampleTasks.length > 0) {
+        await Promise.allSettled(sampleTasks.map((t) => withTimeout(t, 6000, 'prod_sample')));
       }
     } catch (e) {
       console.error('Product cloud save error:', e);
@@ -1677,7 +1715,7 @@ function MuzakkiratiPlatformContent() {
     }
     setTimeout(() => {
       isSavingRef.current = false;
-    }, 1500);
+    }, 2000);
   };
 
   const filteredProducts = useMemo(() => {
@@ -2087,24 +2125,38 @@ function MuzakkiratiPlatformContent() {
 
       if (db && ok) {
         const tasks = [
-          ...products.map((prod) => saveProductToCloud(prod)),
+          ...products.map((prod) => withTimeout(saveProductToCloud(prod), 8000, prod.title)),
           ...bundles.map((bnd) =>
-            setDoc(
-              doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', bnd.id),
-              bnd,
-              { merge: true }
+            withTimeout(
+              setDoc(
+                doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', bnd.id),
+                bnd,
+                { merge: true }
+              ),
+              8000,
+              bnd.title
             )
           ),
           ...coupons.map((cp) =>
-            setDoc(
-              doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cp.id),
-              cp,
-              { merge: true }
+            withTimeout(
+              setDoc(
+                doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cp.id),
+                cp,
+                { merge: true }
+              ),
+              8000,
+              cp.code
             )
           )
         ];
-        await Promise.allSettled(tasks);
-        showToast('✓ تم حفظ ونشر جميع التعديلات للعملاء بنجاح!');
+        const results = await Promise.allSettled(tasks);
+        const failed = results.filter((r) => r.status === 'rejected');
+        if (failed.length > 0) {
+          console.error('Some cloud tasks failed:', failed);
+          showToast(`تم حفظ الإعدادات، وتعذر مزامنة ${failed.length} عنصر`, 'error');
+        } else {
+          showToast('✓ تم حفظ ونشر جميع التعديلات للعملاء بنجاح!');
+        }
       } else if (!db) {
         showToast('✓ تم حفظ التعديلات محلياً بنجاح');
       }
@@ -4892,7 +4944,124 @@ function MuzakkiratiPlatformContent() {
                       </div>
                     ))}
                   </div>
-                  {/* تبويب 4: الكوبونات وعروض تعدد المذكرات المتدرّجة */}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-black text-base text-slate-900">الصفوف الدراسية</h3>
+                    <button
+                      type="button"
+                      onClick={handleSaveAllAdminChanges}
+                      className="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer"
+                    >
+                      حفظ
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <select
+                      value={newGradeStageId}
+                      onChange={(e) => setNewGradeStageId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                    >
+                      {normalizedStages.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="اسم صف دراسي جديد..."
+                        value={newGradeName}
+                        onChange={(e) => setNewGradeName(e.target.value)}
+                        className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!newGradeName.trim()) return;
+                          const next = [
+                            ...normalizedGrades,
+                            {
+                              id: `grd_${Date.now()}`,
+                              stageId: newGradeStageId || normalizedStages[0]?.id || 'stg_prep',
+                              name: newGradeName.trim()
+                            }
+                          ];
+                          setSettings({ ...settings, grades: next });
+                          setNewGradeName('');
+                          showToast('تمت إضافة الصف الدراسي — اضغط حفظ للنشر');
+                        }}
+                        className="px-4 py-2 rounded-xl bg-slate-900 text-white font-black cursor-pointer"
+                      >
+                        + إضافة
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 max-h-[420px] overflow-y-auto">
+                    {normalizedGrades.map((gr, idx) => (
+                      <div
+                        key={gr.id}
+                        className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
+                      >
+                        <input
+                          type="text"
+                          value={gr.name}
+                          onChange={(e) => {
+                            const next = normalizedGrades.map((g) =>
+                              g.id === gr.id ? { ...g, name: e.target.value } : g
+                            );
+                            setSettings({ ...settings, grades: next });
+                          }}
+                          className="flex-1 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-xs"
+                        />
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => {
+                              const copy = [...normalizedGrades];
+                              [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                              setSettings({ ...settings, grades: copy });
+                            }}
+                            className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === normalizedGrades.length - 1}
+                            onClick={() => {
+                              const copy = [...normalizedGrades];
+                              [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
+                              setSettings({ ...settings, grades: copy });
+                            }}
+                            className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = normalizedGrades.filter((g) => g.id !== gr.id);
+                              setSettings({ ...settings, grades: next });
+                            }}
+                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* تبويب 4: الكوبونات وعروض تعدد المذكرات المتدرّجة */}
             {adminSubTab === 'coupons' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs sm:text-sm">
                 <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
