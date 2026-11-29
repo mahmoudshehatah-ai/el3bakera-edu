@@ -39,7 +39,9 @@ import {
   Calendar,
   ArrowUp,
   ArrowDown,
-  Pin
+  Pin,
+  Share2,
+  Send
 } from 'lucide-react';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
@@ -56,7 +58,8 @@ import {
   doc,
   setDoc,
   deleteDoc,
-  onSnapshot
+  onSnapshot,
+  getDocs
 } from 'firebase/firestore';
 
 // ============================================================================
@@ -373,10 +376,15 @@ const DEFAULT_SETTINGS = {
     }
   ],
   checkoutFormConfig: {
+    cartTitle: 'سلة الطلبات والتخصيص',
+    teacherSectionTitle: 'بيانات المعلم التي ستُطبع على المذكرة:',
+    showTeacherNameField: true,
+    showPrimaryPhoneField: true,
     showSeriesField: true,
     showSecondPhoneField: true,
     showTextLogoField: true,
     showNotesField: true,
+    couponSectionEnabled: true,
     whatsappAlertText:
       'تنبيه: إذا كان لديك شعار مصوّر (لوجو)، يرجى إرساله على الواتساب مباشرة بعد تأكيد الطلب، ويمكنك كتابة شعارك النصي أو اسم السلسلة هنا.'
   }
@@ -520,7 +528,7 @@ const DEFAULT_COUPONS = [
 ];
 
 // ============================================================================
-// دوال المساعدة والتنقية والتخزين الذكي
+// دوال المساعدة والتنقية والأيقونات والتخزين الذكي
 // ============================================================================
 function safeText(val, fallback = '') {
   if (val === null || val === undefined) return fallback;
@@ -531,12 +539,27 @@ function safeText(val, fallback = '') {
   return fallback;
 }
 
+function renderSocialIcon(labelOrUrl = '') {
+  const txt = String(labelOrUrl || '').toLowerCase();
+  if (txt.includes('whatsapp') || txt.includes('wa.me') || txt.includes('واتساب')) {
+    return <MessageCircle className="w-4 h-4 text-emerald-400 shrink-0" />;
+  }
+  if (txt.includes('facebook') || txt.includes('fb.com') || txt.includes('فيسبوك')) {
+    return <Share2 className="w-4 h-4 text-sky-400 shrink-0" />;
+  }
+  if (txt.includes('telegram') || txt.includes('t.me') || txt.includes('تيليجرام')) {
+    return <Send className="w-4 h-4 text-cyan-400 shrink-0" />;
+  }
+  return <ExternalLink className="w-4 h-4 text-amber-300 shrink-0" />;
+}
+
 function formatOrderDateSafe(rawDate) {
   if (!rawDate) return 'تاريخ غير محدد';
   try {
-    const parsed = typeof rawDate === 'object' && typeof rawDate.toDate === 'function'
-      ? rawDate.toDate()
-      : new Date(rawDate);
+    const parsed =
+      typeof rawDate === 'object' && typeof rawDate.toDate === 'function'
+        ? rawDate.toDate()
+        : new Date(rawDate);
     if (Number.isNaN(parsed.getTime())) return 'تاريخ غير محدد';
     return parsed.toLocaleString('ar-EG', {
       year: 'numeric',
@@ -556,7 +579,9 @@ function isLogoRecordOrder(ord) {
   const typeStr = String(ord.recordType || ord.type || '').toLowerCase();
   if (idStr.includes('_logo_') || typeStr.includes('logo')) return true;
   const hasItems = Array.isArray(ord.items) && ord.items.length > 0;
-  const hasTeacherOrPhone = Boolean(String(ord.teacherName || '').trim() || String(ord.phone1 || '').trim());
+  const hasTeacherOrPhone = Boolean(
+    String(ord.teacherName || '').trim() || String(ord.phone1 || '').trim()
+  );
   if (!hasItems && !hasTeacherOrPhone && (ord.logoDataUrl || ord.logoUrl || ord.isLogoOnly)) {
     return true;
   }
@@ -699,6 +724,9 @@ function stripHeavyProductMedia(list) {
   if (!Array.isArray(list)) return [];
   return list.map(({ sampleImages, ...rest }) => ({
     ...rest,
+    sampleImages: Array.isArray(sampleImages)
+      ? sampleImages.filter((s) => typeof s === 'string' && s.startsWith('http'))
+      : [],
     coverImage:
       typeof rest.coverImage === 'string' &&
       (rest.coverImage.startsWith('http') || rest.coverImage.length < 150000)
@@ -1032,7 +1060,10 @@ function MuzakkiratiPlatformContent() {
     [settings.socialLinks]
   );
   const safeTrustFeatures = useMemo(
-    () => (Array.isArray(settings.trustFeatures) ? settings.trustFeatures : DEFAULT_SETTINGS.trustFeatures),
+    () =>
+      Array.isArray(settings.trustFeatures)
+        ? settings.trustFeatures
+        : DEFAULT_SETTINGS.trustFeatures,
     [settings.trustFeatures]
   );
   const safeStatsItems = useMemo(
@@ -1044,7 +1075,10 @@ function MuzakkiratiPlatformContent() {
     [settings.upcomingNotebooks]
   );
   const safeWhatsNew = useMemo(
-    () => (Array.isArray(settings.whatsNewItems) ? settings.whatsNewItems : DEFAULT_SETTINGS.whatsNewItems),
+    () =>
+      Array.isArray(settings.whatsNewItems)
+        ? settings.whatsNewItems
+        : DEFAULT_SETTINGS.whatsNewItems,
     [settings.whatsNewItems]
   );
   const safeTestimonials = useMemo(
@@ -1052,9 +1086,10 @@ function MuzakkiratiPlatformContent() {
     [settings.testimonials]
   );
   const safeBulkTiers = useMemo(
-    () => (Array.isArray(settings.bulkTiers) && settings.bulkTiers.length > 0
-      ? settings.bulkTiers
-      : DEFAULT_BULK_TIERS),
+    () =>
+      Array.isArray(settings.bulkTiers) && settings.bulkTiers.length > 0
+        ? settings.bulkTiers
+        : DEFAULT_BULK_TIERS,
     [settings.bulkTiers]
   );
 
@@ -1065,7 +1100,9 @@ function MuzakkiratiPlatformContent() {
 
   const homeDisplayProducts = useMemo(() => {
     const pinnedIds = Array.isArray(settings.pinnedProductIds) ? settings.pinnedProductIds : [];
-    const extraIds = Array.isArray(settings.homeFeaturedProductIds) ? settings.homeFeaturedProductIds : [];
+    const extraIds = Array.isArray(settings.homeFeaturedProductIds)
+      ? settings.homeFeaturedProductIds
+      : [];
     const limit = Math.max(1, Number(settings.homeLatestCount || 6));
 
     const pinnedList = pinnedIds
@@ -1083,7 +1120,12 @@ function MuzakkiratiPlatformContent() {
 
     const combined = [...pinnedList, ...extraList, ...restList];
     return combined.slice(0, Math.max(limit, pinnedList.length + extraList.length));
-  }, [visibleProducts, settings.pinnedProductIds, settings.homeFeaturedProductIds, settings.homeLatestCount]);
+  }, [
+    visibleProducts,
+    settings.pinnedProductIds,
+    settings.homeFeaturedProductIds,
+    settings.homeLatestCount
+  ]);
 
   useEffect(() => {
     const checkAdminHash = () => {
@@ -1108,7 +1150,11 @@ function MuzakkiratiPlatformContent() {
       localStorage.removeItem('el3bakera_admin_auth');
       localStorage.setItem('el3bakera_active_tab', 'home');
       if (window.location.hash === '#admin') {
-        window.history.replaceState({ tab: 'home' }, '', window.location.pathname + window.location.search);
+        window.history.replaceState(
+          { tab: 'home' },
+          '',
+          window.location.pathname + window.location.search
+        );
       }
       if (auth) {
         await signOut(auth);
@@ -1180,7 +1226,9 @@ function MuzakkiratiPlatformContent() {
         setIsAdminModalOpen(false);
         navigateToTabWithHistory('admin');
         setCloudSyncStatus('admin-connected');
-        showToast('تم ربط حساب المدير الرسمي بنجاح — جميع التعديلات ستُحفظ وتظهر للعملاء فوراً ✓');
+        showToast(
+          'تم ربط حساب المدير الرسمي بنجاح — جميع التعديلات ستُحفظ وتظهر للعملاء فوراً ✓'
+        );
       } else {
         showToast(
           `تم تسجيل الدخول بـ (${result.user?.email})، لكن قواعد Firebase تتطلب حساب المدير للكتابة`,
@@ -1208,7 +1256,11 @@ function MuzakkiratiPlatformContent() {
           setSettings((prev) => {
             const merged = {
               ...prev,
-              ...cloudData
+              ...cloudData,
+              checkoutFormConfig: {
+                ...(prev.checkoutFormConfig || {}),
+                ...(cloudData.checkoutFormConfig || {})
+              }
             };
             idbSet('settings_v5', merged);
             safeLocalSet('el3bakera_settings_v5', merged);
@@ -1222,19 +1274,51 @@ function MuzakkiratiPlatformContent() {
     const productsCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks');
     const unsubProducts = onSnapshot(
       productsCol,
-      (snapshot) => {
+      async (snapshot) => {
         if (!snapshot.empty && !isSavingRef.current) {
           const cloudList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+          // قراءة مستندات الوسائط من config إذا كانت المنتجات تحتوي على صور مرفوعة أو روابط
+          let mediaMap = {};
+          try {
+            const mediaSnap = await getDocs(
+              collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config')
+            );
+            mediaSnap.forEach((mDoc) => {
+              if (mDoc.id.startsWith('media_')) {
+                const mData = mDoc.data();
+                if (mData?.dataUrl) {
+                  mediaMap[mDoc.id] = mData.dataUrl;
+                }
+              }
+            });
+          } catch {}
+
           setProducts((prev) => {
             const merged = cloudList.map((item) => {
               const existing = prev.find((p) => p.id === item.id);
+              const cloudCover = item.coverImage || mediaMap[`media_prod_cover_${item.id}`] || '';
+              const cloudSamplesFromDoc = Array.isArray(item.sampleImages)
+                ? item.sampleImages.filter(Boolean)
+                : [];
+              const cloudSamplesFromMedia = [];
+              for (let i = 0; i < 12; i++) {
+                const mSample = mediaMap[`media_prod_sample_${item.id}_${i}`];
+                if (mSample) cloudSamplesFromMedia.push(mSample);
+              }
+              const mergedCloudSamples =
+                cloudSamplesFromDoc.length > 0
+                  ? cloudSamplesFromDoc
+                  : cloudSamplesFromMedia.length > 0
+                  ? cloudSamplesFromMedia
+                  : Array.isArray(existing?.sampleImages)
+                  ? existing.sampleImages
+                  : [];
+
               return {
                 ...item,
-                coverImage: item.coverImage || existing?.coverImage || '',
-                sampleImages:
-                  Array.isArray(item.sampleImages) && item.sampleImages.length > 0
-                    ? item.sampleImages
-                    : (Array.isArray(existing?.sampleImages) ? existing.sampleImages : [])
+                coverImage: cloudCover || existing?.coverImage || '',
+                sampleImages: mergedCloudSamples
               };
             });
             idbSet('products_v5', merged);
@@ -1311,7 +1395,9 @@ function MuzakkiratiPlatformContent() {
     let cloudSaved = false;
     if (db) {
       try {
-        const lightCategories = (cleanSettings.categories || []).map(({ coverImage, ...rest }) => rest);
+        const lightCategories = (cleanSettings.categories || []).map(
+          ({ coverImage, ...rest }) => rest
+        );
         const { logoImage, heroImage, heroBgImage, ...lightSettings } = cleanSettings;
         lightSettings.categories = lightCategories;
 
@@ -1353,12 +1439,13 @@ function MuzakkiratiPlatformContent() {
     try {
       const { sampleImages, coverImage, ...lightProduct } = productObj;
       const isDirectCoverUrl = typeof coverImage === 'string' && coverImage.startsWith('http');
-      const directSamples = Array.isArray(sampleImages)
-        ? sampleImages.filter((s) => typeof s === 'string' && s.startsWith('http'))
+      const allResolvedSamples = Array.isArray(sampleImages)
+        ? sampleImages.map((s) => resolveDirectImageUrl(s)).filter(Boolean)
         : [];
-      const uploadedSamples = Array.isArray(sampleImages)
-        ? sampleImages.filter((s) => typeof s === 'string' && !s.startsWith('http')).slice(0, 6)
-        : [];
+      const directSamples = allResolvedSamples.filter((s) => s.startsWith('http'));
+      const uploadedSamples = allResolvedSamples
+        .filter((s) => !s.startsWith('http'))
+        .slice(0, 8);
 
       await setDoc(
         doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks', productObj.id),
@@ -1370,10 +1457,20 @@ function MuzakkiratiPlatformContent() {
         { merge: true }
       );
       if (!isDirectCoverUrl) {
-        await saveMediaAssetToCloud(db, PRIMARY_APP_ID, `prod_cover_${productObj.id}`, coverImage || '');
+        await saveMediaAssetToCloud(
+          db,
+          PRIMARY_APP_ID,
+          `prod_cover_${productObj.id}`,
+          coverImage || ''
+        );
       }
       for (let i = 0; i < uploadedSamples.length; i++) {
-        await saveMediaAssetToCloud(db, PRIMARY_APP_ID, `prod_sample_${productObj.id}_${i}`, uploadedSamples[i]);
+        await saveMediaAssetToCloud(
+          db,
+          PRIMARY_APP_ID,
+          `prod_sample_${productObj.id}_${i}`,
+          uploadedSamples[i]
+        );
       }
     } catch (e) {
       console.error('Product cloud save error:', e);
@@ -1420,7 +1517,6 @@ function MuzakkiratiPlatformContent() {
     setCart((prev) => prev.filter((item) => item.id !== id));
   };
 
-  // حساب عروض تعدد المذكرات المتدرّجة تلقائياً + الكوبونات
   const cartCalculations = useMemo(() => {
     const subtotal = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
     const hasBundleInCart = cart.some((item) => item.itemType === 'bundle');
@@ -1443,13 +1539,18 @@ function MuzakkiratiPlatformContent() {
         if (activeTier.discountType === 'fixed') {
           bulkDiscount = Math.min(Number(activeTier.discountValue || 0), eligibleAmount);
         } else {
-          const rawPct = Math.round((eligibleAmount * Number(activeTier.discountValue || 0)) / 100);
-          bulkDiscount = Number(activeTier.maxDiscount || 0) > 0
-            ? Math.min(rawPct, Number(activeTier.maxDiscount))
-            : rawPct;
+          const rawPct = Math.round(
+            (eligibleAmount * Number(activeTier.discountValue || 0)) / 100
+          );
+          bulkDiscount =
+            Number(activeTier.maxDiscount || 0) > 0
+              ? Math.min(rawPct, Number(activeTier.maxDiscount))
+              : rawPct;
         }
       } else if (eligibleCount >= Number(settings.bulkDiscountMinItems || 2)) {
-        const rawBulk = Math.round((eligibleAmount * Number(settings.bulkDiscountPercent || 15)) / 100);
+        const rawBulk = Math.round(
+          (eligibleAmount * Number(settings.bulkDiscountPercent || 15)) / 100
+        );
         bulkDiscount = settings.bulkDiscountMaxAmount
           ? Math.min(rawBulk, Number(settings.bulkDiscountMaxAmount))
           : rawBulk;
@@ -1474,7 +1575,9 @@ function MuzakkiratiPlatformContent() {
           if (appliedCoupon.discountType === 'fixed') {
             couponDiscount = Math.min(Number(appliedCoupon.fixedAmount || 0), couponBaseAmount);
           } else {
-            const raw = Math.round((couponBaseAmount * Number(appliedCoupon.discountPercent || 0)) / 100);
+            const raw = Math.round(
+              (couponBaseAmount * Number(appliedCoupon.discountPercent || 0)) / 100
+            );
             couponDiscount = appliedCoupon.maxDiscount
               ? Math.min(raw, Number(appliedCoupon.maxDiscount))
               : raw;
@@ -1519,7 +1622,11 @@ function MuzakkiratiPlatformContent() {
       return;
     }
     const hasBundleInCart = cart.some((item) => item.itemType === 'bundle');
-    if (hasBundleInCart && found.allowWithBundles === false && cart.every((i) => i.itemType === 'bundle')) {
+    if (
+      hasBundleInCart &&
+      found.allowWithBundles === false &&
+      cart.every((i) => i.itemType === 'bundle')
+    ) {
       showToast(`عذراً، الكوبون ${found.code} مستثنى من الباقات المجمعة`, 'error');
       return;
     }
@@ -1528,7 +1635,12 @@ function MuzakkiratiPlatformContent() {
   };
 
   const handleCheckoutWhatsApp = async () => {
-    if (!customerForm.teacherName.trim() || !customerForm.phone1.trim()) {
+    const needTeacher = settings.checkoutFormConfig?.showTeacherNameField !== false;
+    const needPhone = settings.checkoutFormConfig?.showPrimaryPhoneField !== false;
+    if (
+      (needTeacher && !customerForm.teacherName.trim()) ||
+      (needPhone && !customerForm.phone1.trim())
+    ) {
       showToast('يرجى إدخال اسم المعلم ورقم الهاتف الأساسي أولاً', 'error');
       return;
     }
@@ -1538,12 +1650,12 @@ function MuzakkiratiPlatformContent() {
     const newOrder = {
       id: orderId,
       recordType: 'notebook_order',
-      teacherName: customerForm.teacherName,
-      phone1: customerForm.phone1,
-      seriesName: customerForm.seriesName,
-      phone2: customerForm.phone2,
-      textLogo: customerForm.textLogo,
-      notes: customerForm.notes,
+      teacherName: customerForm.teacherName || 'معلم',
+      phone1: customerForm.phone1 || '',
+      seriesName: customerForm.seriesName || '',
+      phone2: customerForm.phone2 || '',
+      textLogo: customerForm.textLogo || '',
+      notes: customerForm.notes || '',
       items: cart.map((i) => ({ id: i.id, title: i.title, price: i.price })),
       subtotal: cartCalculations.subtotal,
       discount: cartCalculations.activeDiscount,
@@ -1562,14 +1674,16 @@ function MuzakkiratiPlatformContent() {
       } catch {}
     }
 
-    const itemsLines = cart.map((i, idx) => `${idx + 1}. ${i.title} (${i.price} ج.م)`).join('\n');
+    const itemsLines = cart
+      .map((i, idx) => `${idx + 1}. ${i.title} (${i.price} ج.م)`)
+      .join('\n');
     const msg =
       `السلام عليكم، أرغب في طلب المذكرات التالية مخصصة باسمي من *${settings.platformName}*:\n\n` +
       `*رقم الطلب:* ${orderId}\n` +
-      `*اسم المعلم:* ${customerForm.teacherName}\n` +
+      `*اسم المعلم:* ${customerForm.teacherName || 'غير محدد'}\n` +
       `*اسم السلسلة:* ${customerForm.seriesName || 'غير محدد'}\n` +
       `*الشعار النصي:* ${customerForm.textLogo || 'سيتم إرسال الشعار المصور على الواتساب'}\n` +
-      `*رقم الهاتف (1):* ${customerForm.phone1}\n` +
+      `*رقم الهاتف (1):* ${customerForm.phone1 || 'غير محدد'}\n` +
       `*رقم الهاتف (2):* ${customerForm.phone2 || 'لا يوجد'}\n` +
       `*ملاحظات:* ${customerForm.notes || 'لا توجد'}\n\n` +
       `*المذكرات المطلوبة:*\n${itemsLines}\n\n` +
@@ -1629,7 +1743,9 @@ function MuzakkiratiPlatformContent() {
       .filter(Boolean);
 
     const finalCover = directCover || productForm.coverImage || '';
-    const existingSamples = Array.isArray(productForm.sampleImages) ? productForm.sampleImages : [];
+    const existingSamples = Array.isArray(productForm.sampleImages)
+      ? productForm.sampleImages.map((s) => resolveDirectImageUrl(s)).filter(Boolean)
+      : [];
     const mergedSamples = [...existingSamples, ...directSampleUrls];
 
     const productObj = {
@@ -1710,6 +1826,7 @@ function MuzakkiratiPlatformContent() {
       bulkTiers: safeBulkTiers
     });
     await idbSet('products_v5', products);
+    safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(products));
     await idbSet('bundles_v5', bundles);
     await idbSet('coupons_v5', coupons);
     if (db && ok) {
@@ -1733,7 +1850,10 @@ function MuzakkiratiPlatformContent() {
         }
         showToast('✓ تم حفظ ونشر جميع التعديلات للعملاء بنجاح!');
       } catch (err) {
-        showToast(`تم حفظ الإعدادات وتعذرت مزامنة بعض العناصر: ${err?.code || ''}`, 'error');
+        showToast(
+          `تم حفظ الإعدادات وتعذرت مزامنة بعض العناصر: ${err?.code || ''}`,
+          'error'
+        );
       }
     } else if (!db) {
       showToast('✓ تم حفظ التعديلات بنجاح');
@@ -1842,10 +1962,7 @@ function MuzakkiratiPlatformContent() {
 
   const renderGeneralNoticeBox = () => {
     if (settings.generalNoticeEnabled === false) return null;
-    const noticeLines = safeText(
-      settings.generalNoticeText,
-      DEFAULT_SETTINGS.generalNoticeText
-    )
+    const noticeLines = safeText(settings.generalNoticeText, DEFAULT_SETTINGS.generalNoticeText)
       .split('\n')
       .filter((l) => l.trim());
     if (noticeLines.length === 0 && !settings.generalNoticeTitle) return null;
@@ -1896,7 +2013,10 @@ function MuzakkiratiPlatformContent() {
   };
 
   return (
-    <div dir="rtl" className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[#f4f6fa] text-slate-900 font-sans flex flex-col text-sm sm:text-[15px]">
+    <div
+      dir="rtl"
+      className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-[#f4f6fa] text-slate-900 font-sans flex flex-col text-sm sm:text-[15px]"
+    >
       {toast && (
         <div
           className={`fixed bottom-5 right-4 left-4 sm:left-auto sm:right-5 z-[100] flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl text-white text-sm font-black transition-all border ${
@@ -2017,7 +2137,20 @@ function MuzakkiratiPlatformContent() {
               )}
             </nav>
 
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {safeSocialLinks.slice(0, 3).map((soc) => (
+                <a
+                  key={soc.id}
+                  href={soc.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={safeText(soc.label)}
+                  className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 transition"
+                >
+                  {renderSocialIcon(`${soc.label} ${soc.url}`)}
+                </a>
+              ))}
+
               <button
                 onClick={() => setIsContactModalOpen(true)}
                 className="inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
@@ -2084,7 +2217,9 @@ function MuzakkiratiPlatformContent() {
               <button
                 onClick={() => navigateToTabWithHistory('admin')}
                 className={`py-1.5 rounded-lg text-xs font-bold text-center truncate ${
-                  activeTab === 'admin' ? 'bg-slate-900 text-amber-400' : 'bg-amber-100 text-amber-950'
+                  activeTab === 'admin'
+                    ? 'bg-slate-900 text-amber-400'
+                    : 'bg-amber-100 text-amber-950'
                 }`}
               >
                 الإدارة
@@ -2094,7 +2229,6 @@ function MuzakkiratiPlatformContent() {
         </header>
       </div>
 
-      {/* زر الرجوع للخلف */}
       {activeTab !== 'home' && (
         <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-4">
           <button
@@ -2108,16 +2242,14 @@ function MuzakkiratiPlatformContent() {
         </div>
       )}
 
-      {/* المحتوى الرئيسي — النصف الأول */}
       <main className="flex-1">
-        {/* 1. الصفحة الرئيسية */}
         {activeTab === 'home' && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-12">
             <section className="relative overflow-hidden rounded-3xl bg-gradient-to-bl from-[#0b1938] via-[#0e224d] to-[#081229] text-white p-6 sm:p-10 lg:p-12 shadow-xl border border-slate-800">
               {settings.heroBgImage && (
                 <>
                   <img
-                    src={settings.heroBgImage}
+                    src={resolveDirectImageUrl(settings.heroBgImage)}
                     alt="خلفية الشاشة"
                     loading="lazy"
                     className="absolute inset-0 w-full h-full object-cover z-0"
@@ -2161,7 +2293,6 @@ function MuzakkiratiPlatformContent() {
                     </button>
                   </div>
 
-                  {/* شريط الإحصائيات القابل للتحكم الكامل */}
                   {settings.statsVisible !== false && safeStatsItems.length > 0 && (
                     <div
                       className={`grid gap-4 pt-6 border-t border-white/10 max-w-xl ${
@@ -2196,7 +2327,6 @@ function MuzakkiratiPlatformContent() {
                   )}
                 </div>
 
-                {/* بطاقة لماذا يثق بنا المعلمون؟ القابلة للتحكم الكامل */}
                 {settings.trustVisible !== false && (
                   <div className="lg:col-span-5">
                     <div className="rounded-3xl bg-slate-950/70 backdrop-blur-md border border-white/15 p-5 sm:p-6 shadow-2xl space-y-4">
@@ -2222,7 +2352,9 @@ function MuzakkiratiPlatformContent() {
                           >
                             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-1" />
                             <div>
-                              <div className="text-sm font-bold text-white">{safeText(feat.title)}</div>
+                              <div className="text-sm font-bold text-white">
+                                {safeText(feat.title)}
+                              </div>
                               {feat.desc && (
                                 <div className="text-xs text-slate-200 mt-0.5 leading-relaxed">
                                   {safeText(feat.desc)}
@@ -2238,7 +2370,6 @@ function MuzakkiratiPlatformContent() {
               </div>
             </section>
 
-            {/* الأقسام الدراسية */}
             <section className="space-y-5">
               <div className="flex items-center justify-between">
                 <h3 className="text-xl sm:text-2xl font-black text-slate-900">الأقسام الدراسية</h3>
@@ -2272,7 +2403,7 @@ function MuzakkiratiPlatformContent() {
                       <div className="aspect-[16/9] w-full bg-gradient-to-br from-blue-600 to-indigo-800 relative overflow-hidden">
                         {cat.coverImage ? (
                           <img
-                            src={cat.coverImage}
+                            src={resolveDirectImageUrl(cat.coverImage)}
                             alt={cat.name}
                             loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -2290,7 +2421,9 @@ function MuzakkiratiPlatformContent() {
                           <h4 className="text-base sm:text-lg font-black text-slate-900 group-hover:text-blue-600 transition">
                             {cat.name}
                           </h4>
-                          <p className="text-xs sm:text-sm text-slate-600 mt-1">{count} مذكرة متاحة</p>
+                          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                            {count} مذكرة متاحة
+                          </p>
                         </div>
                         <span className="w-10 h-10 rounded-full bg-slate-100 group-hover:bg-blue-600 group-hover:text-white text-slate-700 flex items-center justify-center transition">
                           <ChevronLeft className="w-5 h-5" />
@@ -2302,7 +2435,6 @@ function MuzakkiratiPlatformContent() {
               </div>
             </section>
 
-            {/* ركن «ما الجديد» القابل للتحكم الكامل */}
             {settings.whatsNewEnabled !== false && safeWhatsNew.length > 0 && (
               <section className="bg-white rounded-3xl border border-blue-200/80 p-6 sm:p-8 shadow-sm space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2355,11 +2487,12 @@ function MuzakkiratiPlatformContent() {
               </section>
             )}
 
-            {/* أحدث المذكرات المضافة مع دعم التثبيت والاختيار الحر */}
             <section className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-xl sm:text-2xl font-black text-slate-900">أحدث المذكرات المضافة</h3>
+                  <h3 className="text-xl sm:text-2xl font-black text-slate-900">
+                    أحدث المذكرات المضافة
+                  </h3>
                   <p className="text-xs sm:text-sm text-slate-600 mt-1">
                     اختر المذكرة لمعاينة صفحات العينة وطلبها مخصصة باسمك وشعارك
                   </p>
@@ -2393,7 +2526,7 @@ function MuzakkiratiPlatformContent() {
                       >
                         {product.coverImage ? (
                           <img
-                            src={product.coverImage}
+                            src={resolveDirectImageUrl(product.coverImage)}
                             alt={safeText(product.title)}
                             loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -2467,7 +2600,9 @@ function MuzakkiratiPlatformContent() {
 
                           <div className="flex items-center justify-between">
                             <div>
-                              <span className="text-xl font-black text-blue-600">{product.price} ج.م</span>
+                              <span className="text-xl font-black text-blue-600">
+                                {product.price} ج.م
+                              </span>
                               {Number(product.oldPrice) > Number(product.price) && (
                                 <span className="text-xs text-slate-400 line-through mr-2">
                                   {product.oldPrice} ج.م
@@ -2490,7 +2625,6 @@ function MuzakkiratiPlatformContent() {
               </div>
             </section>
 
-            {/* الإصدارات القادمة / قيد التجهيز مع إظهار/إخفاء تاريخ الإصدار */}
             {settings.upcomingVisible !== false && safeUpcoming.length > 0 && (
               <section className="bg-gradient-to-l from-slate-900 via-[#0f2347] to-slate-900 rounded-3xl p-6 sm:p-8 text-white border border-slate-800 shadow-lg space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2550,7 +2684,6 @@ function MuzakkiratiPlatformContent() {
               </section>
             )}
 
-            {/* آراء المعلمين */}
             {safeTestimonials.length > 0 && (
               <section className="space-y-5">
                 <div className="flex items-center justify-between">
@@ -2635,7 +2768,6 @@ function MuzakkiratiPlatformContent() {
         {/* 2. مكتبة المذكرات والأقسام والمراحل */}
         {activeTab === 'library' && (
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-            {/* بطاقات المراحل الدراسية تظهر بوضوح في أعلى صفحة الأقسام */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-base sm:text-lg font-black text-slate-900">اختر المرحلة الدراسية</h3>
@@ -2809,7 +2941,6 @@ function MuzakkiratiPlatformContent() {
                 ))}
               </div>
 
-              {/* عند اختيار أي قسم تظهر المراحل والصفوف التابعة له بوضوح داخل القسم */}
               {selectedCategory !== 'all' && (
                 <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2941,7 +3072,7 @@ function MuzakkiratiPlatformContent() {
                       >
                         {product.coverImage ? (
                           <img
-                            src={product.coverImage}
+                            src={resolveDirectImageUrl(product.coverImage)}
                             alt={product.title}
                             loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -3048,7 +3179,6 @@ function MuzakkiratiPlatformContent() {
               </span>
             </div>
 
-            {/* جدول توضيحي لعروض تعدد المذكرات الفعالة */}
             {settings.bulkDiscountEnabled !== false &&
               safeBulkTiers.some((t) => t && t.enabled !== false) && (
                 <div className="bg-white rounded-3xl border border-emerald-200 p-5 sm:p-6 shadow-sm space-y-4">
@@ -3137,7 +3267,7 @@ function MuzakkiratiPlatformContent() {
                               <div className="aspect-[4/3] w-full bg-slate-200 overflow-hidden relative">
                                 {prod.coverImage ? (
                                   <img
-                                    src={prod.coverImage}
+                                    src={resolveDirectImageUrl(prod.coverImage)}
                                     alt={prod.title}
                                     loading="lazy"
                                     className="w-full h-full object-cover group-hover:scale-105 transition"
@@ -3202,7 +3332,7 @@ function MuzakkiratiPlatformContent() {
           </div>
         )}
 
-        {/* 4. سجل وتتبع الطلبات (منقّى من سجلات الشعارات + بطاقات مستقلة + تمييز الطلبات الجديدة) */}
+        {/* 4. سجل وتتبع الطلبات */}
         {activeTab === 'track' && (
           <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-6">
             <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
@@ -3368,9 +3498,14 @@ function MuzakkiratiPlatformContent() {
                 { id: 'bundles', label: `الباقات (${bundles.length})`, icon: Package },
                 { id: 'taxonomy', label: 'المراحل والصفوف والأقسام', icon: Layers },
                 { id: 'coupons', label: `الكوبونات وعروض التعدد (${coupons.length})`, icon: Tag },
-                { id: 'orders', label: `الطلبات (${cleanOrders.length})`, icon: ShoppingCart, badge: newOrdersCount },
+                {
+                  id: 'orders',
+                  label: `الطلبات (${cleanOrders.length})`,
+                  icon: ShoppingCart,
+                  badge: newOrdersCount
+                },
                 { id: 'sections', label: 'الرئيسية والإحصائيات وما الجديد والآراء', icon: Sparkles },
-                { id: 'settings', label: 'الهوية والتنبيهات والتواصل', icon: Sliders },
+                { id: 'settings', label: 'الهوية والسلة والتنبيهات والتواصل', icon: Sliders },
                 { id: 'backup', label: 'النسخ الاحتياطي JSON', icon: Database }
               ].map((tab) => {
                 const Icon = tab.icon;
@@ -3590,7 +3725,10 @@ function MuzakkiratiPlatformContent() {
                         <span className="text-xs font-bold text-slate-600">
                           معاينة مباشرة للتنبيه الخاص:
                         </span>
-                        {renderProductTipBox('ملاحظة: للمراجعة المُثلى اطلبها مع بوكليت الاختبارات', false)}
+                        {renderProductTipBox(
+                          'ملاحظة: للمراجعة المُثلى اطلبها مع بوكليت الاختبارات',
+                          false
+                        )}
                         <button
                           type="button"
                           onClick={handleSaveAllAdminChanges}
@@ -3630,7 +3768,9 @@ function MuzakkiratiPlatformContent() {
                           <label className="block font-bold text-slate-700 mb-1">المرحلة</label>
                           <select
                             value={productForm.stageId}
-                            onChange={(e) => setProductForm({ ...productForm, stageId: e.target.value })}
+                            onChange={(e) =>
+                              setProductForm({ ...productForm, stageId: e.target.value })
+                            }
                             className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 outline-none"
                           >
                             {normalizedStages.map((s) => (
@@ -3645,7 +3785,9 @@ function MuzakkiratiPlatformContent() {
                           <label className="block font-bold text-slate-700 mb-1">الصف الدراسي</label>
                           <select
                             value={productForm.gradeId}
-                            onChange={(e) => setProductForm({ ...productForm, gradeId: e.target.value })}
+                            onChange={(e) =>
+                              setProductForm({ ...productForm, gradeId: e.target.value })
+                            }
                             className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 outline-none"
                           >
                             {normalizedGrades.map((g) => (
@@ -3694,7 +3836,9 @@ function MuzakkiratiPlatformContent() {
                           <input
                             type="number"
                             value={productForm.price}
-                            onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
+                            onChange={(e) =>
+                              setProductForm({ ...productForm, price: e.target.value })
+                            }
                             className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 outline-none"
                           />
                         </div>
@@ -3703,7 +3847,9 @@ function MuzakkiratiPlatformContent() {
                           <input
                             type="number"
                             value={productForm.oldPrice}
-                            onChange={(e) => setProductForm({ ...productForm, oldPrice: e.target.value })}
+                            onChange={(e) =>
+                              setProductForm({ ...productForm, oldPrice: e.target.value })
+                            }
                             className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 outline-none"
                           />
                         </div>
@@ -3714,7 +3860,9 @@ function MuzakkiratiPlatformContent() {
                         <input
                           type="text"
                           value={productForm.badgeText || ''}
-                          onChange={(e) => setProductForm({ ...productForm, badgeText: e.target.value })}
+                          onChange={(e) =>
+                            setProductForm({ ...productForm, badgeText: e.target.value })
+                          }
                           placeholder="مثال: الخيار الأفضل للمراجعة"
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 outline-none"
                         />
@@ -3725,7 +3873,9 @@ function MuzakkiratiPlatformContent() {
                         <input
                           type="text"
                           value={productForm.tipText || ''}
-                          onChange={(e) => setProductForm({ ...productForm, tipText: e.target.value })}
+                          onChange={(e) =>
+                            setProductForm({ ...productForm, tipText: e.target.value })
+                          }
                           placeholder="مثال: ملاحظة: للمراجعة المُثلى اطلبها مع البوكليت"
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 outline-none"
                         />
@@ -3776,7 +3926,7 @@ function MuzakkiratiPlatformContent() {
                           onChange={async (e) => {
                             const f = e.target.files?.[0];
                             if (!f) return;
-                            const compressed = await compressImageFile(f, 750, 0.78);
+                            const compressed = await compressImageFile(f, 700, 0.72);
                             setProductForm((prev) => ({ ...prev, coverImage: compressed }));
                           }}
                           className="block w-full text-xs"
@@ -3815,7 +3965,7 @@ function MuzakkiratiPlatformContent() {
                             const files = Array.from(e.target.files || []);
                             if (files.length === 0) return;
                             const compressedList = await Promise.all(
-                              files.map((f) => compressImageFile(f, 900, 0.76))
+                              files.map((f) => compressImageFile(f, 800, 0.68))
                             );
                             setProductForm((prev) => ({
                               ...prev,
@@ -4195,10 +4345,9 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 3: المراحل والصفوف والأقسام (إضافة، تعديل، حذف، ترتيب) */}
+            {/* تبويب 3: المراحل والصفوف والأقسام */}
             {adminSubTab === 'taxonomy' && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs sm:text-sm">
-                {/* الأقسام */}
                 <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="font-black text-base text-slate-900">الأقسام الدراسية</h3>
@@ -4308,7 +4457,6 @@ function MuzakkiratiPlatformContent() {
                   </div>
                 </div>
 
-                {/* المراحل الدراسية */}
                 <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="font-black text-base text-slate-900">المراحل الدراسية</h3>
@@ -4405,7 +4553,6 @@ function MuzakkiratiPlatformContent() {
                   </div>
                 </div>
 
-                {/* الصفوف الدراسية */}
                 <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="font-black text-base text-slate-900">الصفوف الدراسية</h3>
@@ -4500,7 +4647,6 @@ function MuzakkiratiPlatformContent() {
             {/* تبويب 4: الكوبونات وعروض تعدد المذكرات المتدرّجة */}
             {adminSubTab === 'coupons' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs sm:text-sm">
-                {/* عروض تعدد المذكرات المتدرّجة */}
                 <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                     <div>
@@ -4673,7 +4819,6 @@ function MuzakkiratiPlatformContent() {
                     ))}
                   </div>
 
-                  {/* إضافة عرض تعدد جديد */}
                   <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2.5">
                     <h4 className="font-black text-xs sm:text-sm text-blue-950">
                       + إضافة عرض تعدد جديد
@@ -4753,7 +4898,6 @@ function MuzakkiratiPlatformContent() {
                   </div>
                 </div>
 
-                {/* كوبونات الخصم */}
                 <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 space-y-4 h-fit">
                   <h3 className="text-base font-black text-slate-900">أكواد وكوبونات الخصم</h3>
                   <form
@@ -4870,7 +5014,7 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 5: الطلبات (منقّى + بطاقات مستقلة + تمييز الطلبات الجديدة) */}
+            {/* تبويب 5: الطلبات */}
             {adminSubTab === 'orders' && (
               <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 text-xs sm:text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4973,7 +5117,6 @@ function MuzakkiratiPlatformContent() {
             {/* تبويب 6: الرئيسية والإحصائيات ولماذا يثق بنا وما الجديد وقيد التجهيز والآراء */}
             {adminSubTab === 'sections' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs sm:text-sm">
-                {/* التحكم في أحدث المذكرات والتثبيت */}
                 <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
                   <h3 className="text-base font-black text-slate-900">
                     الشاشة الرئيسية وأحدث المذكرات والتثبيت
@@ -5042,7 +5185,6 @@ function MuzakkiratiPlatformContent() {
                     })}
                   </div>
 
-                  {/* التحكم في شريط الإحصائيات */}
                   <div className="pt-4 border-t border-slate-100 space-y-3">
                     <div className="flex items-center justify-between">
                       <h4 className="font-black text-slate-900">شريط الإحصائيات</h4>
@@ -5128,7 +5270,6 @@ function MuzakkiratiPlatformContent() {
                     </div>
                   </div>
 
-                  {/* بطاقة لماذا يثق بنا المعلمون؟ */}
                   <div className="pt-4 border-t border-slate-100 space-y-3">
                     <div className="flex items-center justify-between">
                       <h4 className="font-black text-slate-900">بطاقة «لماذا يثق بنا المعلمون؟»</h4>
@@ -5160,7 +5301,10 @@ function MuzakkiratiPlatformContent() {
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs"
                     />
                     {safeTrustFeatures.map((feat, idx) => (
-                      <div key={feat.id || idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                      <div
+                        key={feat.id || idx}
+                        className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5"
+                      >
                         <div className="flex items-center gap-2">
                           <input
                             type="text"
@@ -5213,7 +5357,11 @@ function MuzakkiratiPlatformContent() {
                             ...settings,
                             trustFeatures: [
                               ...safeTrustFeatures,
-                              { id: `tr_${Date.now()}`, title: newTrustForm.title.trim(), desc: newTrustForm.desc.trim() }
+                              {
+                                id: `tr_${Date.now()}`,
+                                title: newTrustForm.title.trim(),
+                                desc: newTrustForm.desc.trim()
+                              }
                             ]
                           });
                           setNewTrustForm({ title: '', desc: '' });
@@ -5226,9 +5374,7 @@ function MuzakkiratiPlatformContent() {
                   </div>
                 </div>
 
-                {/* ركن ما الجديد + المذكرات قيد التجهيز + آراء المعلمين */}
                 <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
-                  {/* ركن ما الجديد */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <h3 className="text-base font-black text-slate-900">ركن «ما الجديد»</h3>
@@ -5328,7 +5474,6 @@ function MuzakkiratiPlatformContent() {
                     </div>
                   </div>
 
-                  {/* المذكرات قيد التجهيز مع تاريخ الإصدار ومفتاح الإظهار/الإخفاء */}
                   <div className="pt-4 border-t border-slate-100 space-y-3">
                     <div className="flex items-center justify-between">
                       <h4 className="font-black text-slate-900">
@@ -5439,7 +5584,6 @@ function MuzakkiratiPlatformContent() {
                     </button>
                   </div>
 
-                  {/* آراء وتقييمات المعلمين (دعم روابط الصور المباشرة URL) */}
                   <div className="pt-4 border-t border-slate-100 space-y-3">
                     <h4 className="font-black text-slate-900">
                       آراء وتقييمات المعلمين (رابط صورة مباشر URL)
@@ -5453,7 +5597,9 @@ function MuzakkiratiPlatformContent() {
                           <div className="font-bold text-xs text-slate-900 truncate">
                             {rev.teacherName || 'تقييم معلم'}
                           </div>
-                          <div className="text-xs text-slate-600 truncate">{rev.text || rev.image}</div>
+                          <div className="text-xs text-slate-600 truncate">
+                            {rev.text || rev.image}
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -5537,12 +5683,14 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 7: الهوية والتنبيهات والتواصل ونموذج الطلب */}
+            {/* تبويب 7: الهوية والتعتيم والسلة وبيانات المعلم والتواصل */}
             {adminSubTab === 'settings' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs sm:text-sm">
                 <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-base font-black text-slate-900">الهوية والشعار وخلفية الرئيسية</h3>
+                    <h3 className="text-base font-black text-slate-900">
+                      الهوية والشعار وخلفية الرئيسية والتعتيم
+                    </h3>
                     <button
                       onClick={handleSaveAllAdminChanges}
                       className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer shadow-sm"
@@ -5551,7 +5699,7 @@ function MuzakkiratiPlatformContent() {
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                       <label className="block font-bold text-slate-700">شعار المنصة</label>
                       <img
@@ -5565,33 +5713,62 @@ function MuzakkiratiPlatformContent() {
                         onChange={async (e) => {
                           const f = e.target.files?.[0];
                           if (!f) return;
-                          const img = await compressImageFile(f, 350, 0.85);
+                          const img = await compressImageFile(f, 350, 0.8);
                           setSettings((prev) => ({ ...prev, logoImage: img }));
                           showToast('تم تجهيز الشعار — اضغط على زر "حفظ التعديلات" لاعتماده');
                         }}
                       />
                     </div>
 
-                    <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                       <label className="block font-bold text-slate-700">خلفية الشاشة الرئيسية</label>
                       {settings.heroBgImage && (
                         <img
-                          src={settings.heroBgImage}
+                          src={resolveDirectImageUrl(settings.heroBgImage)}
                           alt=""
                           className="w-full h-16 rounded-xl object-cover border"
                         />
                       )}
+                      <input
+                        type="url"
+                        value={settings.heroBgImage?.startsWith('http') ? settings.heroBgImage : ''}
+                        onChange={(e) =>
+                          setSettings((prev) => ({ ...prev, heroBgImage: e.target.value }))
+                        }
+                        placeholder="رابط خلفية مباشر (https://...)"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-left"
+                        dir="ltr"
+                      />
                       <input
                         type="file"
                         accept="image/*"
                         onChange={async (e) => {
                           const f = e.target.files?.[0];
                           if (!f) return;
-                          const img = await compressImageFile(f, 950, 0.72);
+                          const img = await compressImageFile(f, 900, 0.68);
                           setSettings((prev) => ({ ...prev, heroBgImage: img }));
                           showToast('تم تجهيز صورة الخلفية — اضغط على زر "حفظ التعديلات" لاعتمادها');
                         }}
                       />
+                      <div className="pt-1">
+                        <div className="flex justify-between text-xs font-black text-blue-900 mb-1">
+                          <span>شفافية التعتيم على الخلفية</span>
+                          <span>{settings.heroOverlayOpacity ?? 75}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={95}
+                          value={settings.heroOverlayOpacity ?? 75}
+                          onChange={(e) =>
+                            setSettings((prev) => ({
+                              ...prev,
+                              heroOverlayOpacity: Number(e.target.value)
+                            }))
+                          }
+                          className="w-full accent-blue-600 cursor-pointer"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -5643,13 +5820,15 @@ function MuzakkiratiPlatformContent() {
                     onClick={handleSaveAllAdminChanges}
                     className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow-md cursor-pointer"
                   >
-                    حفظ ونشر تعديلات الهوية والإعدادات
+                    حفظ ونشر تعديلات الهوية والتعتيم
                   </button>
                 </div>
 
                 <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
                   <div className="flex items-center justify-between">
-                    <h4 className="font-black text-slate-900">روابط التواصل ونموذج الطلب</h4>
+                    <h4 className="font-black text-slate-900">
+                      إعدادات السلة وبيانات المعلم وروابط التواصل
+                    </h4>
                     <button
                       type="button"
                       onClick={handleSaveAllAdminChanges}
@@ -5659,12 +5838,44 @@ function MuzakkiratiPlatformContent() {
                     </button>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                    <div className="font-bold text-slate-800 text-xs">
-                      خيارات التحكم في حقول نموذج الطلب بالسلة:
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div className="font-black text-slate-900 text-xs sm:text-sm">
+                      إعدادات السلة وحقول بيانات المعلم:
                     </div>
-                    <div className="flex flex-wrap gap-3 text-xs">
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <div className="grid grid-cols-2 gap-2.5 text-xs">
+                      <label className="inline-flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={settings.checkoutFormConfig?.showTeacherNameField !== false}
+                          onChange={(e) =>
+                            setSettings({
+                              ...settings,
+                              checkoutFormConfig: {
+                                ...(settings.checkoutFormConfig || {}),
+                                showTeacherNameField: e.target.checked
+                              }
+                            })
+                          }
+                        />
+                        <span>حقل اسم المعلم</span>
+                      </label>
+                      <label className="inline-flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={settings.checkoutFormConfig?.showPrimaryPhoneField !== false}
+                          onChange={(e) =>
+                            setSettings({
+                              ...settings,
+                              checkoutFormConfig: {
+                                ...(settings.checkoutFormConfig || {}),
+                                showPrimaryPhoneField: e.target.checked
+                              }
+                            })
+                          }
+                        />
+                        <span>حقل الهاتف الأساسي</span>
+                      </label>
+                      <label className="inline-flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={settings.checkoutFormConfig?.showSeriesField !== false}
@@ -5680,7 +5891,7 @@ function MuzakkiratiPlatformContent() {
                         />
                         <span>حقل اسم السلسلة</span>
                       </label>
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <label className="inline-flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={settings.checkoutFormConfig?.showSecondPhoneField !== false}
@@ -5696,7 +5907,7 @@ function MuzakkiratiPlatformContent() {
                         />
                         <span>حقل الهاتف الإضافي</span>
                       </label>
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <label className="inline-flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={settings.checkoutFormConfig?.showTextLogoField !== false}
@@ -5711,6 +5922,22 @@ function MuzakkiratiPlatformContent() {
                           }
                         />
                         <span>مربع الشعار النصي</span>
+                      </label>
+                      <label className="inline-flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={settings.checkoutFormConfig?.showNotesField !== false}
+                          onChange={(e) =>
+                            setSettings({
+                              ...settings,
+                              checkoutFormConfig: {
+                                ...(settings.checkoutFormConfig || {}),
+                                showNotesField: e.target.checked
+                              }
+                            })
+                          }
+                        />
+                        <span>حقل الملاحظات</span>
                       </label>
                     </div>
                     <textarea
@@ -5734,7 +5961,7 @@ function MuzakkiratiPlatformContent() {
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                       <input
                         type="text"
-                        placeholder="اسم الرابط"
+                        placeholder="اسم الرابط (مثلاً: صفحة الفيسبوك)"
                         value={newSocialLabel}
                         onChange={(e) => setNewSocialLabel(e.target.value)}
                         className="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
@@ -5775,7 +6002,10 @@ function MuzakkiratiPlatformContent() {
                           key={soc.id}
                           className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200"
                         >
-                          <span className="font-bold">{soc.label}</span>
+                          <span className="font-bold flex items-center gap-2">
+                            {renderSocialIcon(`${soc.label} ${soc.url}`)}
+                            <span>{soc.label}</span>
+                          </span>
                           <button
                             type="button"
                             onClick={() => {
@@ -5830,7 +6060,7 @@ function MuzakkiratiPlatformContent() {
         )}
       </main>
 
-      {/* الفوتر المنظم مع خيار التواصل مع الإدارة أو خدمة العملاء */}
+      {/* الفوتر المنظم مع خيار التواصل مع الإدارة أو خدمة العملاء وأيقونات التواصل */}
       <footer className="bg-slate-950 text-slate-300 py-8 px-4 sm:px-6 lg:px-8 mt-12 border-t border-slate-900">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-5">
           <div className="flex items-center gap-3.5">
@@ -5866,9 +6096,10 @@ function MuzakkiratiPlatformContent() {
                 href={soc.url}
                 target="_blank"
                 rel="noreferrer"
-                className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-amber-400 border border-slate-800 transition"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-amber-400 border border-slate-800 transition"
               >
-                {safeText(soc.label)}
+                {renderSocialIcon(`${soc.label} ${soc.url}`)}
+                <span>{safeText(soc.label)}</span>
               </a>
             ))}
           </div>
@@ -5882,7 +6113,10 @@ function MuzakkiratiPlatformContent() {
             <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <ShoppingCart className="w-5 h-5 text-amber-400" />
-                <h3 className="font-black text-base">سلة الطلبات والتخصيص ({cart.length})</h3>
+                <h3 className="font-black text-base">
+                  {safeText(settings.checkoutFormConfig?.cartTitle, 'سلة الطلبات والتخصيص')} (
+                  {cart.length})
+                </h3>
               </div>
               <button
                 onClick={() => setIsCartOpen(false)}
@@ -5920,7 +6154,6 @@ function MuzakkiratiPlatformContent() {
                     ))}
                   </div>
 
-                  {/* توضيح عرض التعدد المطبق تلقائياً */}
                   {cartCalculations.activeTier && cartCalculations.bulkDiscount > 0 && (
                     <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-1">
                       <div className="font-black flex items-center gap-1.5">
@@ -5940,42 +6173,53 @@ function MuzakkiratiPlatformContent() {
                     </div>
                   )}
 
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={couponInput}
-                      onChange={(e) => setCouponInput(e.target.value)}
-                      placeholder="لديك كود خصم؟ (مثال: M20)"
-                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 uppercase"
-                    />
-                    <button
-                      onClick={handleApplyCoupon}
-                      className="px-4 py-2.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer"
-                    >
-                      تطبيق
-                    </button>
-                  </div>
+                  {settings.checkoutFormConfig?.couponSectionEnabled !== false && (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value)}
+                        placeholder="لديك كود خصم؟ (مثال: M20)"
+                        className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 uppercase"
+                      />
+                      <button
+                        onClick={handleApplyCoupon}
+                        className="px-4 py-2.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer"
+                      >
+                        تطبيق
+                      </button>
+                    </div>
+                  )}
 
                   <div className="space-y-3 pt-3 border-t border-slate-200">
                     <h4 className="font-black text-sm text-slate-900">
-                      بيانات المعلم التي ستُطبع على المذكرة:
+                      {safeText(
+                        settings.checkoutFormConfig?.teacherSectionTitle,
+                        'بيانات المعلم التي ستُطبع على المذكرة:'
+                      )}
                     </h4>
-                    <input
-                      type="text"
-                      placeholder="اسم المعلم بالكامل *"
-                      value={customerForm.teacherName}
-                      onChange={(e) =>
-                        setCustomerForm({ ...customerForm, teacherName: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
-                    />
-                    <input
-                      type="text"
-                      placeholder="رقم الهاتف الأساسي (واتساب) *"
-                      value={customerForm.phone1}
-                      onChange={(e) => setCustomerForm({ ...customerForm, phone1: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
-                    />
+                    {settings.checkoutFormConfig?.showTeacherNameField !== false && (
+                      <input
+                        type="text"
+                        placeholder="اسم المعلم بالكامل *"
+                        value={customerForm.teacherName}
+                        onChange={(e) =>
+                          setCustomerForm({ ...customerForm, teacherName: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                      />
+                    )}
+                    {settings.checkoutFormConfig?.showPrimaryPhoneField !== false && (
+                      <input
+                        type="text"
+                        placeholder="رقم الهاتف الأساسي (واتساب) *"
+                        value={customerForm.phone1}
+                        onChange={(e) =>
+                          setCustomerForm({ ...customerForm, phone1: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                      />
+                    )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {settings.checkoutFormConfig?.showSeriesField !== false && (
                         <input
@@ -6143,7 +6387,7 @@ function MuzakkiratiPlatformContent() {
                 className="w-full p-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center justify-between shadow-sm transition"
               >
                 <span className="flex items-center gap-2.5">
-                  <Phone className="w-4 h-4" />
+                  <MessageCircle className="w-4 h-4" />
                   <span>محادثة واتساب مباشرة ({settings.vodafoneCashNumber})</span>
                 </span>
                 <ExternalLink className="w-4 h-4" />
@@ -6157,7 +6401,10 @@ function MuzakkiratiPlatformContent() {
                   rel="noreferrer"
                   className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-slate-800 hover:text-blue-700 font-bold text-xs sm:text-sm flex items-center justify-between transition"
                 >
-                  <span>{safeText(soc.label)}</span>
+                  <span className="flex items-center gap-2.5">
+                    {renderSocialIcon(`${soc.label} ${soc.url}`)}
+                    <span>{safeText(soc.label)}</span>
+                  </span>
                   <ExternalLink className="w-4 h-4 text-slate-500" />
                 </a>
               ))}
@@ -6287,7 +6534,7 @@ function MuzakkiratiPlatformContent() {
                         touchStartXRef.current = null;
                         if (startX === null || endX === null || allGallery.length <= 1) return;
                         const diff = endX - startX;
-                        if (Math.abs(diff) > 40) {
+                        if (Math.abs(diff) > 35) {
                           if (diff > 0) {
                             setActiveSampleIndex((prev) =>
                               prev > 0 ? prev - 1 : allGallery.length - 1
@@ -6299,13 +6546,13 @@ function MuzakkiratiPlatformContent() {
                           }
                         }
                       }}
-                      className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center select-none"
+                      className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center select-none touch-pan-y"
                     >
                       <img
                         src={allGallery[activeSampleIndex] || allGallery[0]}
                         alt={safeText(previewProduct.title)}
                         loading="lazy"
-                        className={`w-full object-contain mx-auto transition-all ${
+                        className={`w-full object-contain mx-auto transition-all pointer-events-none ${
                           isSampleFullscreen ? 'max-h-[72vh]' : 'max-h-80 sm:max-h-96'
                         }`}
                       />
@@ -6320,7 +6567,7 @@ function MuzakkiratiPlatformContent() {
                                 prev > 0 ? prev - 1 : allGallery.length - 1
                               )
                             }
-                            className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
                           >
                             <ChevronRight className="w-5 h-5" />
                           </button>
@@ -6331,11 +6578,11 @@ function MuzakkiratiPlatformContent() {
                                 prev < allGallery.length - 1 ? prev + 1 : 0
                               )
                             }
-                            className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation"
+                            className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
                           >
                             <ChevronLeft className="w-5 h-5" />
                           </button>
-                          <span className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-slate-900/85 text-white text-xs font-black">
+                          <span className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-slate-900/85 text-white text-xs font-black z-10">
                             صفحة {activeSampleIndex + 1} من {allGallery.length}
                           </span>
                         </>
@@ -6354,7 +6601,12 @@ function MuzakkiratiPlatformContent() {
                                 : 'border-transparent opacity-70'
                             }`}
                           >
-                            <img src={img} alt="" loading="lazy" className="w-full h-full object-cover" />
+                            <img
+                              src={img}
+                              alt=""
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                            />
                           </button>
                         ))}
                       </div>
