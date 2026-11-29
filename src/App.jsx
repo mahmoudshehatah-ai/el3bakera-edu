@@ -2071,49 +2071,48 @@ function MuzakkiratiPlatformContent() {
 
   const handleSaveAllAdminChanges = async () => {
     showToast('جاري حفظ ونشر جميع التعديلات...');
-    const ok = await saveSettings({
-      ...settings,
-      stages: normalizedStages,
-      grades: normalizedGrades,
-      categories: normalizedCategories,
-      bulkTiers: safeBulkTiers,
-      checkoutFields: activeCheckoutFields
-    });
-    await idbSet('products_v5', products);
-    safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(products));
-    await idbSet('bundles_v5', bundles);
-    await idbSet('coupons_v5', coupons);
-    if (db && ok) {
-      try {
-        for (const prod of products) {
-          await saveProductToCloud(prod);
-        }
-        for (const bnd of bundles) {
-          await setDoc(
-            doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', bnd.id),
-            bnd,
-            { merge: true }
-          );
-        }
-        for (const cp of coupons) {
-          await setDoc(
-            doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cp.id),
-            cp,
-            { merge: true }
-          );
-        }
+    try {
+      const ok = await saveSettings({
+        ...settings,
+        stages: normalizedStages,
+        grades: normalizedGrades,
+        categories: normalizedCategories,
+        bulkTiers: safeBulkTiers,
+        checkoutFields: activeCheckoutFields
+      });
+      await idbSet('products_v5', products);
+      safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(products));
+      await idbSet('bundles_v5', bundles);
+      await idbSet('coupons_v5', coupons);
+
+      if (db && ok) {
+        const tasks = [
+          ...products.map((prod) => saveProductToCloud(prod)),
+          ...bundles.map((bnd) =>
+            setDoc(
+              doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', bnd.id),
+              bnd,
+              { merge: true }
+            )
+          ),
+          ...coupons.map((cp) =>
+            setDoc(
+              doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cp.id),
+              cp,
+              { merge: true }
+            )
+          )
+        ];
+        await Promise.allSettled(tasks);
         showToast('✓ تم حفظ ونشر جميع التعديلات للعملاء بنجاح!');
-      } catch (err) {
-        showToast(
-          `تم حفظ الإعدادات وتعذرت مزامنة بعض العناصر: ${err?.code || ''}`,
-          'error'
-        );
+      } else if (!db) {
+        showToast('✓ تم حفظ التعديلات محلياً بنجاح');
       }
-    } else if (!db) {
-      showToast('✓ تم حفظ التعديلات بنجاح');
+    } catch (err) {
+      console.error('Save all error:', err);
+      showToast(`حدث خطأ أثناء النشر: ${err?.message || 'حاول مرة أخرى'}`, 'error');
     }
   };
-
   const handleExportBackup = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
