@@ -4478,7 +4478,7 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 3: المراحل والصفوف والأقسام */}
+            {/* تبويب 3: المراحل والصفوف والأقسام (مع إضافة غلاف لكل قسم) */}
             {adminSubTab === 'taxonomy' && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs sm:text-sm">
                 <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
@@ -4532,58 +4532,104 @@ function MuzakkiratiPlatformContent() {
                     </button>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     {normalizedCategories.map((cat, idx) => (
                       <div
                         key={cat.id}
-                        className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
+                        className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5"
                       >
-                        <input
-                          type="text"
-                          value={cat.name}
-                          onChange={(e) => {
-                            const next = normalizedCategories.map((c) =>
-                              c.id === cat.id ? { ...c, name: e.target.value } : c
-                            );
-                            setSettings({ ...settings, categories: next });
-                          }}
-                          className="flex-1 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-xs"
-                        />
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => {
-                              const copy = [...normalizedCategories];
-                              [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
-                              setSettings({ ...settings, categories: copy });
-                            }}
-                            className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
-                          >
-                            <ArrowUp className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === normalizedCategories.length - 1}
-                            onClick={() => {
-                              const copy = [...normalizedCategories];
-                              [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
-                              setSettings({ ...settings, categories: copy });
-                            }}
-                            className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = normalizedCategories.filter((c) => c.id !== cat.id);
+                        <div className="flex items-center justify-between gap-2">
+                          <input
+                            type="text"
+                            value={cat.name}
+                            onChange={(e) => {
+                              const next = normalizedCategories.map((c) =>
+                                c.id === cat.id ? { ...c, name: e.target.value } : c
+                              );
                               setSettings({ ...settings, categories: next });
                             }}
-                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                            className="flex-1 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-xs"
+                          />
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => {
+                                const copy = [...normalizedCategories];
+                                [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                                setSettings({ ...settings, categories: copy });
+                              }}
+                              className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === normalizedCategories.length - 1}
+                              onClick={() => {
+                                const copy = [...normalizedCategories];
+                                [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
+                                setSettings({ ...settings, categories: copy });
+                              }}
+                              className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = normalizedCategories.filter((c) => c.id !== cat.id);
+                                setSettings({ ...settings, categories: next });
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* إعداد غلاف القسم (رابط صورة مباشر أو رفع من الجهاز) */}
+                        <div className="w-full space-y-2 pt-2 border-t border-slate-200/80">
+                          <div className="text-[11px] font-bold text-blue-900">غلاف القسم:</div>
+                          <input
+                            type="url"
+                            value={cat.coverImage?.startsWith('http') ? cat.coverImage : ''}
+                            onChange={(e) => {
+                              const next = normalizedCategories.map((c) =>
+                                c.id === cat.id
+                                  ? { ...c, coverImage: resolveDirectImageUrl(e.target.value) }
+                                  : c
+                              );
+                              setSettings({ ...settings, categories: next });
+                            }}
+                            placeholder="رابط صورة غلاف القسم (https://...)"
+                            className="w-full bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left"
+                            dir="ltr"
+                          />
+                          <div className="flex items-center justify-between gap-2">
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) return;
+                                const compressed = await compressImageFile(f, 700, 0.72);
+                                const next = normalizedCategories.map((c) =>
+                                  c.id === cat.id ? { ...c, coverImage: compressed } : c
+                                );
+                                setSettings({ ...settings, categories: next });
+                                showToast('تم تجهيز غلاف القسم — اضغط حفظ ونشر');
+                              }}
+                              className="block w-full text-xs"
+                            />
+                            {cat.coverImage && (
+                              <img
+                                src={resolveDirectImageUrl(cat.coverImage)}
+                                alt={cat.name}
+                                className="w-12 h-9 rounded-lg object-cover border border-slate-300 shrink-0"
+                              />
+                            )}
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -5815,7 +5861,7 @@ function MuzakkiratiPlatformContent() {
                 </div>
               </div>
             )}
-{/* تبويب 7: الهوية والتعتيم والسلة وبيانات المعلم والتواصل */}
+            {/* تبويب 7: الهوية والتعتيم والسلة وبيانات المعلم والتواصل */}
             {adminSubTab === 'settings' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs sm:text-sm">
                 <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
