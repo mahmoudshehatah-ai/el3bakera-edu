@@ -40,7 +40,8 @@ import {
   ArrowUp,
   ArrowDown,
   Pin,
-  Send
+  Send,
+  CreditCard
 } from 'lucide-react';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
@@ -257,6 +258,38 @@ const DEFAULT_CHECKOUT_FIELDS = [
   }
 ];
 
+const DEFAULT_PAYMENT_METHODS = [
+  {
+    id: 'pm_vf',
+    label: 'فودافون كاش',
+    value: '01068481536',
+    visible: true
+  },
+  {
+    id: 'pm_instapay',
+    label: 'إنستا باي (InstaPay)',
+    value: '',
+    visible: false
+  },
+  {
+    id: 'pm_wepay',
+    label: 'وي باي (WE Pay)',
+    value: '',
+    visible: false
+  }
+];
+
+const DEFAULT_WHATSAPP_TEMPLATE = `السلام عليكم، أرغب في طلب المذكرات التالية مخصصة باسمي من *{platformName}*:
+
+*رقم الطلب:* {orderId}
+{fieldsSummary}
+*المذكرات المطلوبة:*
+{items}
+
+*الإجمالي قبل الخصم:* {subtotal} ج.م
+{discountLine}*الصافي المطلوب:* {total} ج.م
+{paymentSummary}`;
+
 const DEFAULT_SETTINGS = {
   platformName: 'منصة العباقرة للمذكرات التعليمية',
   platformTagline: 'مذكرات دراسية احترافية مخصصة باسمك وبياناتك الخاصة',
@@ -303,6 +336,11 @@ const DEFAULT_SETTINGS = {
   supportWhatsappNumber: '201068481536',
   supportLabel: 'التواصل مع الإدارة / خدمة العملاء',
   vodafoneCashNumber: '01068481536',
+  paymentMethods: DEFAULT_PAYMENT_METHODS,
+  paymentNoteEnabled: true,
+  paymentNoteText:
+    'يرجى إرسال صورة إيصال التحويل أو الشعار الخاص بك على الواتساب مباشرة بعد تأكيد الطلب.',
+  whatsappMessageTemplate: DEFAULT_WHATSAPP_TEMPLATE,
   adminPin: '7906',
   bulkDiscountEnabled: true,
   bulkDiscountMinItems: 2,
@@ -927,6 +965,33 @@ function MuzakkiratiPlatformContent() {
     return DEFAULT_CHECKOUT_FIELDS;
   }, [settings.checkoutFields]);
 
+  const effectivePaymentMethods = useMemo(() => {
+    const rawList =
+      Array.isArray(settings.paymentMethods) && settings.paymentMethods.length > 0
+        ? settings.paymentMethods
+        : DEFAULT_PAYMENT_METHODS;
+    return rawList.map((pm, idx) => {
+      if (idx === 0 && !String(pm.value || '').trim() && settings.vodafoneCashNumber) {
+        return { ...pm, value: String(settings.vodafoneCashNumber).trim() };
+      }
+      return pm;
+    });
+  }, [settings.paymentMethods, settings.vodafoneCashNumber]);
+
+  const visiblePaymentMethods = useMemo(
+    () =>
+      effectivePaymentMethods.filter(
+        (pm) => pm && pm.visible !== false && String(pm.value || '').trim()
+      ),
+    [effectivePaymentMethods]
+  );
+
+  const paymentNoteTextValue = safeText(
+    settings.paymentNoteText,
+    'يرجى إرسال صورة إيصال التحويل أو الشعار الخاص بك على الواتساب مباشرة بعد تأكيد الطلب.'
+  ).trim();
+  const showPaymentNote = settings.paymentNoteEnabled !== false && Boolean(paymentNoteTextValue);
+
   const cleanOrders = useMemo(() => {
     const filtered = (Array.isArray(orders) ? orders : []).filter((o) => !isLogoRecordOrder(o));
     filtered.sort((a, b) => {
@@ -1081,6 +1146,12 @@ function MuzakkiratiPlatformContent() {
     discountValue: 15,
     maxDiscount: 150,
     enabled: true
+  });
+
+  const [newPaymentForm, setNewPaymentForm] = useState({
+    label: '',
+    value: '',
+    visible: true
   });
 
   const [newStageName, setNewStageName] = useState('');
@@ -1394,6 +1465,10 @@ function MuzakkiratiPlatformContent() {
                 cloudHeroImg ||
                 (isDirectOrLocalAssetUrl(prev.heroImage) ? prev.heroImage : ''),
               categories: mergedCategories,
+              paymentMethods:
+                Array.isArray(cloudData.paymentMethods) && cloudData.paymentMethods.length > 0
+                  ? cloudData.paymentMethods
+                  : prev.paymentMethods || DEFAULT_PAYMENT_METHODS,
               checkoutFields:
                 Array.isArray(cloudData.checkoutFields) && cloudData.checkoutFields.length > 0
                   ? cloudData.checkoutFields
@@ -1892,18 +1967,20 @@ function MuzakkiratiPlatformContent() {
 
   const getFieldValue = (fld) => {
     if (!fld) return '';
+    if (fld.id && Object.prototype.hasOwnProperty.call(dynamicFieldValues, fld.id)) {
+      return dynamicFieldValues[fld.id] || '';
+    }
     if (fld.key && Object.prototype.hasOwnProperty.call(customerForm, fld.key)) {
       return customerForm[fld.key] || '';
     }
-    return dynamicFieldValues[fld.id] || '';
+    return '';
   };
 
   const setFieldValue = (fld, val) => {
     if (!fld) return;
+    setDynamicFieldValues((prev) => ({ ...prev, [fld.id]: val }));
     if (fld.key && Object.prototype.hasOwnProperty.call(customerForm, fld.key)) {
       setCustomerForm((prev) => ({ ...prev, [fld.key]: val }));
-    } else {
-      setDynamicFieldValues((prev) => ({ ...prev, [fld.id]: val }));
     }
   };
 
@@ -1919,19 +1996,41 @@ function MuzakkiratiPlatformContent() {
     }
     if (cart.length === 0) return;
 
-    const teacherNameVal = String(customerForm.teacherName || '').trim() || 'معلم';
-    const phone1Val = String(customerForm.phone1 || '').trim();
-    const seriesNameVal = String(customerForm.seriesName || '').trim();
-    const phone2Val = String(customerForm.phone2 || '').trim();
-    const textLogoVal = String(customerForm.textLogo || '').trim();
-    const notesVal = String(customerForm.notes || '').trim();
+    const fieldLines = activeCheckoutFields.map((fld) => {
+      const rawVal = String(getFieldValue(fld) || '').trim();
+      const emptyFallback = fld.type === 'textarea' ? 'لا يوجد' : 'غير محدد';
+      return `*${safeText(fld.label)}:* ${rawVal || emptyFallback}`;
+    });
 
-    const extraLines = activeCheckoutFields
-      .filter(
-        (f) =>
-          !['teacherName', 'phone1', 'seriesName', 'phone2', 'textLogo', 'notes'].includes(f.key)
-      )
-      .map((f) => `*${safeText(f.label)}:* ${String(getFieldValue(f) || '').trim() || 'لا يوجد'}`);
+    const primaryTeacherField = activeCheckoutFields.find(
+      (f) => f.key === 'teacherName' || safeText(f.label).includes('اسم المعلم')
+    );
+    const primaryPhoneField = activeCheckoutFields.find(
+      (f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف')
+    );
+    const primarySeriesField = activeCheckoutFields.find(
+      (f) => f.key === 'seriesName' || safeText(f.label).includes('اسم السلسلة')
+    );
+    const primaryLogoField = activeCheckoutFields.find(
+      (f) =>
+        f.key === 'textLogo' ||
+        safeText(f.label).toLowerCase().includes('شعار') ||
+        safeText(f.label).toLowerCase().includes('logo')
+    );
+
+    const teacherNameVal =
+      (primaryTeacherField ? String(getFieldValue(primaryTeacherField) || '').trim() : '') ||
+      String(customerForm.teacherName || '').trim() ||
+      'غير محدد';
+    const phone1Val =
+      (primaryPhoneField ? String(getFieldValue(primaryPhoneField) || '').trim() : '') ||
+      String(customerForm.phone1 || '').trim();
+    const seriesNameVal =
+      (primarySeriesField ? String(getFieldValue(primarySeriesField) || '').trim() : '') ||
+      String(customerForm.seriesName || '').trim();
+    const textLogoVal =
+      (primaryLogoField ? String(getFieldValue(primaryLogoField) || '').trim() : '') ||
+      String(customerForm.textLogo || '').trim();
 
     const orderId = `ORD-${Date.now().toString().slice(-6)}`;
     const newOrder = {
@@ -1940,9 +2039,7 @@ function MuzakkiratiPlatformContent() {
       teacherName: teacherNameVal,
       phone1: phone1Val,
       seriesName: seriesNameVal,
-      phone2: phone2Val,
       textLogo: textLogoVal,
-      notes: notesVal,
       extraFields: dynamicFieldValues,
       items: cart.map((i) => ({ id: i.id, title: i.title, price: i.price })),
       subtotal: cartCalculations.subtotal,
@@ -1965,23 +2062,40 @@ function MuzakkiratiPlatformContent() {
     const itemsLines = cart
       .map((i, idx) => `${idx + 1}. ${i.title} (${i.price} ج.م)`)
       .join('\n');
-    const msg =
-      `السلام عليكم، أرغب في طلب المذكرات التالية مخصصة باسمي من *${settings.platformName}*:\n\n` +
-      `*رقم الطلب:* ${orderId}\n` +
-      `*اسم المعلم:* ${teacherNameVal}\n` +
-      `*اسم السلسلة:* ${seriesNameVal || 'غير محدد'}\n` +
-      `*الشعار النصي:* ${textLogoVal || 'سيتم إرسال الشعار المصور على الواتساب'}\n` +
-      `*رقم الهاتف (1):* ${phone1Val || 'غير محدد'}\n` +
-      `*رقم الهاتف (2):* ${phone2Val || 'لا يوجد'}\n` +
-      (extraLines.length > 0 ? `${extraLines.join('\n')}\n` : '') +
-      `*ملاحظات:* ${notesVal || 'لا توجد'}\n\n` +
-      `*المذكرات المطلوبة:*\n${itemsLines}\n\n` +
-      `*الإجمالي قبل الخصم:* ${cartCalculations.subtotal} ج.م\n` +
-      (cartCalculations.activeDiscount > 0
+
+    const paymentLines = visiblePaymentMethods.map(
+      (pm) => `*${safeText(pm.label)}:* ${safeText(pm.value)}`
+    );
+    if (showPaymentNote) {
+      paymentLines.push(`*ملحوظة الدفع:* ${paymentNoteTextValue}`);
+    }
+    const paymentSummaryStr = paymentLines.join('\n');
+
+    const discountLineStr =
+      cartCalculations.activeDiscount > 0
         ? `*الخصم (${cartCalculations.discountLabel}):* -${cartCalculations.activeDiscount} ج.م\n`
-        : '') +
-      `*الصافي المطلوب:* ${cartCalculations.total} ج.م\n` +
-      `*رقم التحويل (فودافون كاش / إنستاباي):* ${settings.vodafoneCashNumber}`;
+        : '';
+
+    const template =
+      safeText(settings.whatsappMessageTemplate, DEFAULT_WHATSAPP_TEMPLATE).trim() ||
+      DEFAULT_WHATSAPP_TEMPLATE;
+
+    const msg = template
+      .replace(/\{platformName\}/g, safeText(settings.platformName))
+      .replace(/\{orderId\}/g, orderId)
+      .replace(/\{fieldsSummary\}/g, fieldLines.join('\n'))
+      .replace(/\{teacherName\}/g, teacherNameVal)
+      .replace(/\{phone1\}/g, phone1Val || 'غير محدد')
+      .replace(/\{seriesName\}/g, seriesNameVal || 'غير محدد')
+      .replace(/\{textLogo\}/g, textLogoVal || 'غير محدد')
+      .replace(/\{items\}/g, itemsLines)
+      .replace(/\{subtotal\}/g, String(cartCalculations.subtotal))
+      .replace(/\{discountLine\}/g, discountLineStr)
+      .replace(/\{discount\}/g, String(cartCalculations.activeDiscount))
+      .replace(/\{total\}/g, String(cartCalculations.total))
+      .replace(/\{paymentSummary\}/g, paymentSummaryStr)
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
 
     const waPhone = String(settings.whatsappNumber || '').replace(/\D/g, '');
     const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
@@ -1993,7 +2107,6 @@ function MuzakkiratiPlatformContent() {
     setIsCartOpen(false);
     showToast('تم تسجيل طلبك وتحويلك إلى واتساب الإدارة لإرسال الشعار وتأكيد الطلب');
   };
-
   const handleAdminLogin = (e) => {
     e.preventDefault();
     const entered = adminPinInput.trim();
@@ -2110,8 +2223,19 @@ function MuzakkiratiPlatformContent() {
   const handleSaveAllAdminChanges = async () => {
     showToast('جاري حفظ ونشر جميع التعديلات...');
     try {
+      const firstVisiblePayment = effectivePaymentMethods.find(
+        (pm) => pm && pm.visible !== false && String(pm.value || '').trim()
+      );
+      const syncedVodafone =
+        firstVisiblePayment?.value ||
+        effectivePaymentMethods[0]?.value ||
+        settings.vodafoneCashNumber ||
+        '';
+
       const ok = await saveSettings({
         ...settings,
+        vodafoneCashNumber: syncedVodafone,
+        paymentMethods: effectivePaymentMethods,
         stages: normalizedStages,
         grades: normalizedGrades,
         categories: normalizedCategories,
@@ -2165,6 +2289,7 @@ function MuzakkiratiPlatformContent() {
       showToast(`حدث خطأ أثناء النشر: ${err?.message || 'حاول مرة أخرى'}`, 'error');
     }
   };
+
   const handleExportBackup = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -4693,7 +4818,7 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 3: المراحل والصفوف والأقسام (مع إضافة غلاف لكل قسم) */}
+            {/* تبويب 3: المراحل والصفوف والأقسام */}
             {adminSubTab === 'taxonomy' && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs sm:text-sm">
                 <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
@@ -6100,7 +6225,7 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 7: الهوية والتعتيم والسلة وبيانات المعلم والتواصل */}
+            {/* تبويب 7: الهوية والتعتيم ووسائل الدفع ورسالة الواتساب والسلة والتواصل */}
             {adminSubTab === 'settings' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs sm:text-sm">
                 <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
@@ -6211,7 +6336,7 @@ function MuzakkiratiPlatformContent() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">رقم الواتساب</label>
                       <input
@@ -6222,26 +6347,221 @@ function MuzakkiratiPlatformContent() {
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1">رقم فودافون كاش</label>
+                      <label className="block font-bold text-slate-700 mb-1">رمز مرور الإدارة</label>
                       <input
                         type="text"
-                        value={settings.vodafoneCashNumber}
-                        onChange={(e) =>
-                          setSettings({ ...settings, vodafoneCashNumber: e.target.value })
-                        }
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50"
+                        value={settings.adminPin || '7906'}
+                        onChange={(e) => setSettings({ ...settings, adminPin: e.target.value })}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
                       />
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">رمز مرور الإدارة</label>
-                    <input
-                      type="text"
-                      value={settings.adminPin || '7906'}
-                      onChange={(e) => setSettings({ ...settings, adminPin: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                  {/* إدارة وسائل الدفع (إضافة، إظهار/إخفاء، حذف) وملحوظة التحويل */}
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-slate-900 flex items-center gap-1.5">
+                        <CreditCard className="w-4 h-4 text-blue-600" />
+                        <span>وسائل الدفع (فودافون كاش / إنستا باي / وي باي...)</span>
+                      </span>
+                    </div>
+
+                    <div className="space-y-2">
+                      {effectivePaymentMethods.map((pm, idx) => (
+                        <div
+                          key={pm.id || idx}
+                          className={`p-2.5 rounded-xl border flex flex-wrap items-center gap-2 ${
+                            pm.visible !== false
+                              ? 'bg-white border-slate-200'
+                              : 'bg-slate-100 border-slate-200 opacity-75'
+                          }`}
+                        >
+                          <input
+                            type="text"
+                            value={pm.label || ''}
+                            onChange={(e) => {
+                              const next = effectivePaymentMethods.map((item, i) =>
+                                i === idx ? { ...item, label: e.target.value } : item
+                              );
+                              setSettings({ ...settings, paymentMethods: next });
+                            }}
+                            placeholder="اسم الوسيلة (مثلاً: إنستا باي)"
+                            className="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-bold text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={pm.value || ''}
+                            onChange={(e) => {
+                              const next = effectivePaymentMethods.map((item, i) => {
+                                if (i !== idx) return item;
+                                const updated = { ...item, value: e.target.value };
+                                return updated;
+                              });
+                              const firstVal = next[0]?.value || settings.vodafoneCashNumber;
+                              setSettings({
+                                ...settings,
+                                paymentMethods: next,
+                                vodafoneCashNumber: firstVal
+                              });
+                            }}
+                            placeholder="الرقم أو العنوان أو الحساب"
+                            className="flex-1 min-w-[130px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-bold text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = effectivePaymentMethods.map((item, i) =>
+                                i === idx ? { ...item, visible: item.visible === false } : item
+                              );
+                              setSettings({ ...settings, paymentMethods: next });
+                            }}
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-black inline-flex items-center gap-1 cursor-pointer ${
+                              pm.visible !== false
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {pm.visible !== false ? (
+                              <>
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>ظاهر</span>
+                              </>
+                            ) : (
+                              <>
+                                <EyeOff className="w-3.5 h-3.5" />
+                                <span>مخفي</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = effectivePaymentMethods.filter((_, i) => i !== idx);
+                              setSettings({ ...settings, paymentMethods: next });
+                            }}
+                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
+                            title="حذف وسيلة الدفع"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
+                      <input
+                        type="text"
+                        placeholder="اسم الوسيلة (مثال: وي باي)"
+                        value={newPaymentForm.label}
+                        onChange={(e) =>
+                          setNewPaymentForm({ ...newPaymentForm, label: e.target.value })
+                        }
+                        className="sm:col-span-4 px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                      />
+                      <input
+                        type="text"
+                        placeholder="الرقم أو رابط / حساب الدفع"
+                        value={newPaymentForm.value}
+                        onChange={(e) =>
+                          setNewPaymentForm({ ...newPaymentForm, value: e.target.value })
+                        }
+                        className="sm:col-span-5 px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!newPaymentForm.label.trim() || !newPaymentForm.value.trim()) {
+                            showToast('أدخل اسم وسيلة الدفع والرقم/الحساب أولاً', 'error');
+                            return;
+                          }
+                          const next = [
+                            ...effectivePaymentMethods,
+                            {
+                              id: `pm_${Date.now()}`,
+                              label: newPaymentForm.label.trim(),
+                              value: newPaymentForm.value.trim(),
+                              visible: true
+                            }
+                          ];
+                          setSettings({ ...settings, paymentMethods: next });
+                          setNewPaymentForm({ label: '', value: '', visible: true });
+                          showToast('تمت إضافة وسيلة الدفع — اضغط حفظ التعديلات');
+                        }}
+                        className="sm:col-span-3 py-2 rounded-xl bg-slate-900 text-white font-black text-xs cursor-pointer"
+                      >
+                        + إضافة وسيلة
+                      </button>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-200/80 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="font-bold text-slate-800">
+                          ملحوظة وسائل الدفع (تظهر في السلة وتأكيد الطلب ورسالة الواتساب):
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 font-bold text-xs text-blue-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={settings.paymentNoteEnabled !== false}
+                            onChange={(e) =>
+                              setSettings({ ...settings, paymentNoteEnabled: e.target.checked })
+                            }
+                          />
+                          <span>
+                            {settings.paymentNoteEnabled !== false
+                              ? 'إظهار الملحوظة'
+                              : 'إخفاء الملحوظة'}
+                          </span>
+                        </label>
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={settings.paymentNoteText ?? ''}
+                        onChange={(e) =>
+                          setSettings({ ...settings, paymentNoteText: e.target.value })
+                        }
+                        placeholder="اكتب ملحوظة الدفع أو التحويل هنا..."
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* التحكم الكامل في مضمون رسالة الواتساب */}
+                  <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="font-black text-emerald-950">
+                        مضمون وقالب رسالة الواتساب عند تأكيد الطلب:
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSettings({
+                            ...settings,
+                            whatsappMessageTemplate: DEFAULT_WHATSAPP_TEMPLATE
+                          });
+                          showToast('تم استعادة القالب الافتراضي لرسالة الواتساب');
+                        }}
+                        className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
+                      >
+                        استعادة القالب الافتراضي
+                      </button>
+                    </div>
+                    <textarea
+                      rows={9}
+                      value={settings.whatsappMessageTemplate ?? DEFAULT_WHATSAPP_TEMPLATE}
+                      onChange={(e) =>
+                        setSettings({ ...settings, whatsappMessageTemplate: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl border border-emerald-200 bg-white text-xs leading-relaxed"
                     />
+                    <div className="text-[11px] text-slate-600 leading-relaxed bg-white p-2.5 rounded-xl border border-slate-200">
+                      <span className="font-black text-slate-800">المتغيرات المتاحة: </span>
+                      <code>{'{orderId}'}</code>، <code>{'{fieldsSummary}'}</code>،{' '}
+                      <code>{'{teacherName}'}</code>، <code>{'{phone1}'}</code>،{' '}
+                      <code>{'{seriesName}'}</code>، <code>{'{textLogo}'}</code>،{' '}
+                      <code>{'{items}'}</code>، <code>{'{subtotal}'}</code>،{' '}
+                      <code>{'{discountLine}'}</code>، <code>{'{total}'}</code>،{' '}
+                      <code>{'{paymentSummary}'}</code>، <code>{'{platformName}'}</code>
+                    </div>
                   </div>
 
                   <button
@@ -6249,7 +6569,7 @@ function MuzakkiratiPlatformContent() {
                     onClick={handleSaveAllAdminChanges}
                     className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow-md cursor-pointer"
                   >
-                    حفظ ونشر تعديلات الهوية والتعتيم
+                    حفظ ونشر تعديلات الهوية والدفع والواتساب
                   </button>
                 </div>
 
@@ -6550,7 +6870,7 @@ function MuzakkiratiPlatformContent() {
         </div>
       </footer>
 
-      {/* سلة الطلبات بالحقول الديناميكية وتطبيق الكوبون الفوري */}
+      {/* سلة الطلبات بالحقول الديناميكية وتطبيق الكوبون الفوري ووسائل الدفع */}
       {isCartOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex justify-end">
           <div className="bg-white w-full max-w-lg h-full flex flex-col shadow-2xl">
@@ -6696,6 +7016,31 @@ function MuzakkiratiPlatformContent() {
                     </div>
                   </div>
 
+                  {(visiblePaymentMethods.length > 0 || showPaymentNote) && (
+                    <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2.5">
+                      <div className="font-black text-xs sm:text-sm text-blue-950 flex items-center gap-1.5">
+                        <CreditCard className="w-4 h-4 text-blue-600" />
+                        <span>وسائل الدفع المتاحة:</span>
+                      </div>
+                      {visiblePaymentMethods.map((pm) => (
+                        <div
+                          key={pm.id}
+                          className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-blue-100 text-xs"
+                        >
+                          <span className="font-bold text-slate-800">{safeText(pm.label)}</span>
+                          <span className="font-black text-blue-700" dir="ltr">
+                            {safeText(pm.value)}
+                          </span>
+                        </div>
+                      ))}
+                      {showPaymentNote && (
+                        <p className="text-xs text-slate-700 font-semibold leading-relaxed pt-1">
+                          {paymentNoteTextValue}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                     <div className="flex justify-between">
                       <span>الإجمالي قبل الخصم:</span>
@@ -6735,10 +7080,10 @@ function MuzakkiratiPlatformContent() {
         </div>
       )}
 
-      {/* نافذة تأكيد الطلب وزر التحويل الاحتياطي للواتساب */}
+      {/* نافذة تأكيد الطلب مع وسائل الدفع والملحوظة وزر التحويل للواتساب */}
       {lastSubmittedOrder && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 text-center space-y-5">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 text-center space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-9 h-9" />
             </div>
@@ -6751,7 +7096,33 @@ function MuzakkiratiPlatformContent() {
                 <span className="font-black text-slate-900">{lastSubmittedOrder.total} ج.م</span>
               </p>
             </div>
-            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 font-bold leading-relaxed">
+
+            {(visiblePaymentMethods.length > 0 || showPaymentNote) && (
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-right space-y-2 text-xs">
+                <div className="font-black text-slate-900 flex items-center gap-1.5">
+                  <CreditCard className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span>وسائل الدفع والتحويل:</span>
+                </div>
+                {visiblePaymentMethods.map((pm) => (
+                  <div
+                    key={pm.id}
+                    className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200"
+                  >
+                    <span className="font-bold text-slate-800">{safeText(pm.label)}</span>
+                    <span className="font-black text-blue-700" dir="ltr">
+                      {safeText(pm.value)}
+                    </span>
+                  </div>
+                ))}
+                {showPaymentNote && (
+                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-bold leading-relaxed">
+                    {paymentNoteTextValue}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-950 font-bold leading-relaxed">
               إذا لم يفتح تطبيق الواتساب تلقائياً، اضغط على الزر الأخضر بالأسفل لإرسال تفاصيل طلبك والشعار الخاص بك فوراً:
             </div>
             <a
