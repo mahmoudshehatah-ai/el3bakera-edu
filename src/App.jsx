@@ -721,21 +721,19 @@ async function saveMediaAssetToCloud(dbInstance, appId, assetId, dataUrl) {
   if (!dbInstance) return;
   const mediaCol = collection(dbInstance, 'artifacts', appId, 'public', 'data', 'config');
   const docId = `media_${assetId}`;
-  if (!dataUrl) {
+  const cleanVal = String(dataUrl || '').trim();
+  if (!cleanVal || isDirectOrLocalAssetUrl(cleanVal)) {
     try {
       await deleteDoc(doc(mediaCol, docId));
     } catch {}
     return;
   }
-  if (typeof dataUrl === 'string' && isDirectOrLocalAssetUrl(dataUrl)) {
-    return;
-  }
-  if (dataUrl.length > 750000) {
+  if (cleanVal.length > 750000) {
     throw new Error('حجم الصورة كبير جداً، يُفضّل استخدام رابط صورة مباشر URL أو ضغطها');
   }
   await setDoc(doc(mediaCol, docId), {
     assetId,
-    dataUrl,
+    dataUrl: cleanVal,
     updatedAt: Date.now()
   });
 }
@@ -1018,7 +1016,7 @@ function MuzakkiratiPlatformContent() {
         idbGet('bundles_v5'),
         idbGet('coupons_v5')
       ]);
-      if (!mounted) return;
+      if (!mounted || isSavingRef.current) return;
       if (idbSettings) setSettings((prev) => ({ ...prev, ...idbSettings }));
       if (Array.isArray(idbProducts) && idbProducts.length > 0) setProducts(idbProducts);
       if (Array.isArray(idbBundles) && idbBundles.length > 0) setBundles(idbBundles);
@@ -1336,14 +1334,66 @@ function MuzakkiratiPlatformContent() {
     const settingsRef = doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main');
     const unsubSettings = onSnapshot(
       settingsRef,
-      (snap) => {
+      async (snap) => {
         setCloudSyncStatus('connected');
         if (snap.exists() && !isSavingRef.current) {
           const cloudData = snap.data();
+          let mediaMap = {};
+          try {
+            const mediaSnap = await getDocs(
+              collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config')
+            );
+            mediaSnap.forEach((mDoc) => {
+              if (mDoc.id.startsWith('media_')) {
+                const mData = mDoc.data();
+                if (mData?.dataUrl) {
+                  mediaMap[mDoc.id] = mData.dataUrl;
+                }
+              }
+            });
+          } catch {}
+
           setSettings((prev) => {
+            const mergedCategories = (
+              Array.isArray(cloudData.categories) && cloudData.categories.length > 0
+                ? cloudData.categories
+                : prev.categories || []
+            ).map((cat) => {
+              const existingCat = (prev.categories || []).find((c) => c.id === cat.id);
+              const cloudCatCover =
+                String(cat.coverImage || '').trim() ||
+                String(mediaMap[`media_cat_${cat.id}`] || '').trim();
+              return {
+                ...cat,
+                coverImage:
+                  cloudCatCover ||
+                  (isDirectOrLocalAssetUrl(existingCat?.coverImage) ? existingCat.coverImage : '')
+              };
+            });
+
+            const cloudLogo =
+              String(cloudData.logoImage || '').trim() ||
+              String(mediaMap['media_logoImage'] || '').trim();
+            const cloudHeroBg =
+              String(cloudData.heroBgImage || '').trim() ||
+              String(mediaMap['media_heroBgImage'] || '').trim();
+            const cloudHeroImg =
+              String(cloudData.heroImage || '').trim() ||
+              String(mediaMap['media_heroImage'] || '').trim();
+
             const merged = {
               ...prev,
               ...cloudData,
+              logoImage:
+                cloudLogo ||
+                (isDirectOrLocalAssetUrl(prev.logoImage) ? prev.logoImage : ''),
+              heroBgImage:
+                cloudHeroBg ||
+                (isDirectOrLocalAssetUrl(prev.heroBgImage) ? prev.heroBgImage : ''),
+              heroImage:
+                cloudHeroImg ||
+                (isDirectOrLocalAssetUrl(prev.heroImage) ? prev.heroImage : ''),
+              categories: mergedCategories,
               checkoutFields:
                 Array.isArray(cloudData.checkoutFields) && cloudData.checkoutFields.length > 0
                   ? cloudData.checkoutFields
@@ -1388,27 +1438,31 @@ function MuzakkiratiPlatformContent() {
             const merged = cloudList.map((item) => {
               const existing = prev.find((p) => p.id === item.id);
               const cloudCover = item.coverImage || mediaMap[`media_prod_cover_${item.id}`] || '';
-              const cloudSamplesFromDoc = Array.isArray(item.sampleImages)
+              const hasExplicitSamplesField = Array.isArray(item.sampleImages);
+              const cloudSamplesFromDoc = hasExplicitSamplesField
                 ? item.sampleImages.filter(Boolean)
                 : [];
               const cloudSamplesFromMedia = [];
-              for (let i = 0; i < 12; i++) {
-                const mSample = mediaMap[`media_prod_sample_${item.id}_${i}`];
-                if (mSample) cloudSamplesFromMedia.push(mSample);
+              if (!hasExplicitSamplesField) {
+                for (let i = 0; i < 12; i++) {
+                  const mSample = mediaMap[`media_prod_sample_${item.id}_${i}`];
+                  if (mSample) cloudSamplesFromMedia.push(mSample);
+                }
               }
-              const mergedCloudSamples =
-                cloudSamplesFromDoc.length > 0
-                  ? cloudSamplesFromDoc
-                  : cloudSamplesFromMedia.length > 0
-                  ? cloudSamplesFromMedia
-                  : Array.isArray(existing?.sampleImages)
-                  ? existing.sampleImages
-                  : [];
+              const mergedCloudSamples = hasExplicitSamplesField
+                ? cloudSamplesFromDoc
+                : cloudSamplesFromMedia.length > 0
+                ? cloudSamplesFromMedia
+                : Array.isArray(existing?.sampleImages)
+                ? existing.sampleImages
+                : [];
 
               return {
                 ...item,
                 samplePdfUrl: item.samplePdfUrl || existing?.samplePdfUrl || '',
-                coverImage: cloudCover || existing?.coverImage || '',
+                coverImage:
+                  cloudCover ||
+                  (isDirectOrLocalAssetUrl(existing?.coverImage) ? existing.coverImage : ''),
                 sampleImages: mergedCloudSamples
               };
             });
@@ -1474,11 +1528,18 @@ function MuzakkiratiPlatformContent() {
 
   const saveSettings = async (updatedSettings) => {
     isSavingRef.current = true;
+    const cleanCategories = (updatedSettings.categories || normalizedCategories).map((cat) => ({
+      ...cat,
+      coverImage: String(cat.coverImage || '').trim()
+    }));
     const cleanSettings = {
       ...updatedSettings,
+      logoImage: String(updatedSettings.logoImage || '').trim(),
+      heroImage: String(updatedSettings.heroImage || '').trim(),
+      heroBgImage: String(updatedSettings.heroBgImage || '').trim(),
       stages: updatedSettings.stages || normalizedStages,
       grades: updatedSettings.grades || normalizedGrades,
-      categories: updatedSettings.categories || normalizedCategories
+      categories: cleanCategories
     };
     setSettings(cleanSettings);
     await idbSet('settings_v5', cleanSettings);
@@ -1486,11 +1547,15 @@ function MuzakkiratiPlatformContent() {
     let cloudSaved = false;
     if (db) {
       try {
-        const lightCategories = (cleanSettings.categories || []).map(
-          ({ coverImage, ...rest }) => rest
-        );
+        const lightCategories = cleanCategories.map(({ coverImage, ...rest }) => ({
+          ...rest,
+          coverImage: isDirectOrLocalAssetUrl(coverImage) ? coverImage : ''
+        }));
         const { logoImage, heroImage, heroBgImage, ...lightSettings } = cleanSettings;
         lightSettings.categories = lightCategories;
+        lightSettings.logoImage = isDirectOrLocalAssetUrl(logoImage) ? logoImage : '';
+        lightSettings.heroImage = isDirectOrLocalAssetUrl(heroImage) ? heroImage : '';
+        lightSettings.heroBgImage = isDirectOrLocalAssetUrl(heroBgImage) ? heroBgImage : '';
 
         await setDoc(
           doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main'),
@@ -1498,11 +1563,31 @@ function MuzakkiratiPlatformContent() {
           { merge: true }
         );
 
-        await saveMediaAssetToCloud(db, PRIMARY_APP_ID, 'logoImage', logoImage || '');
-        await saveMediaAssetToCloud(db, PRIMARY_APP_ID, 'heroImage', heroImage || '');
-        await saveMediaAssetToCloud(db, PRIMARY_APP_ID, 'heroBgImage', heroBgImage || '');
-        for (const cat of cleanSettings.categories || []) {
-          await saveMediaAssetToCloud(db, PRIMARY_APP_ID, `cat_${cat.id}`, cat.coverImage || '');
+        await saveMediaAssetToCloud(
+          db,
+          PRIMARY_APP_ID,
+          'logoImage',
+          isDirectOrLocalAssetUrl(logoImage) ? '' : logoImage
+        );
+        await saveMediaAssetToCloud(
+          db,
+          PRIMARY_APP_ID,
+          'heroImage',
+          isDirectOrLocalAssetUrl(heroImage) ? '' : heroImage
+        );
+        await saveMediaAssetToCloud(
+          db,
+          PRIMARY_APP_ID,
+          'heroBgImage',
+          isDirectOrLocalAssetUrl(heroBgImage) ? '' : heroBgImage
+        );
+        for (const cat of cleanCategories) {
+          await saveMediaAssetToCloud(
+            db,
+            PRIMARY_APP_ID,
+            `cat_${cat.id}`,
+            isDirectOrLocalAssetUrl(cat.coverImage) ? '' : cat.coverImage
+          );
         }
 
         setCloudSyncStatus('connected');
@@ -1529,7 +1614,8 @@ function MuzakkiratiPlatformContent() {
     isSavingRef.current = true;
     try {
       const { sampleImages, coverImage, ...lightProduct } = productObj;
-      const isDirectCoverUrl = isDirectOrLocalAssetUrl(coverImage);
+      const cleanCover = String(coverImage || '').trim();
+      const isDirectCoverUrl = isDirectOrLocalAssetUrl(cleanCover);
       const allResolvedSamples = Array.isArray(sampleImages)
         ? sampleImages.map((s) => resolveDirectImageUrl(s)).filter(Boolean)
         : [];
@@ -1543,19 +1629,19 @@ function MuzakkiratiPlatformContent() {
         {
           ...lightProduct,
           samplePdfUrl: String(productObj.samplePdfUrl || '').trim(),
-          coverImage: isDirectCoverUrl ? coverImage : '',
+          coverImage: isDirectCoverUrl ? cleanCover : '',
           sampleImages: directSamples
         },
         { merge: true }
       );
-      if (!isDirectCoverUrl) {
-        await saveMediaAssetToCloud(
-          db,
-          PRIMARY_APP_ID,
-          `prod_cover_${productObj.id}`,
-          coverImage || ''
-        );
-      }
+
+      await saveMediaAssetToCloud(
+        db,
+        PRIMARY_APP_ID,
+        `prod_cover_${productObj.id}`,
+        isDirectCoverUrl ? '' : cleanCover
+      );
+
       for (let i = 0; i < uploadedSamples.length; i++) {
         await saveMediaAssetToCloud(
           db,
@@ -1563,6 +1649,22 @@ function MuzakkiratiPlatformContent() {
           `prod_sample_${productObj.id}_${i}`,
           uploadedSamples[i]
         );
+      }
+
+      for (let j = uploadedSamples.length; j < 12; j++) {
+        try {
+          await deleteDoc(
+            doc(
+              db,
+              'artifacts',
+              PRIMARY_APP_ID,
+              'public',
+              'data',
+              'config',
+              `media_prod_sample_${productObj.id}_${j}`
+            )
+          );
+        } catch {}
       }
     } catch (e) {
       console.error('Product cloud save error:', e);
@@ -4067,7 +4169,7 @@ function MuzakkiratiPlatformContent() {
 
                       <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
                         <label className="block font-black text-blue-900">
-                          صورة غلاف المذكرة (مسار مثل /images/cat-term1.jpg أو رابط مباشر URL أو رفع من الجهاز)
+                          صورة غلاف المذكرة (مسار مثل /images/cover-bn-p3.jpg أو رابط مباشر URL أو رفع من الجهاز)
                         </label>
                         <input
                           type="text"
@@ -4075,7 +4177,7 @@ function MuzakkiratiPlatformContent() {
                           onChange={(e) =>
                             setProductForm({ ...productForm, coverImageUrlInput: e.target.value })
                           }
-                          placeholder="/images/cat-term1.jpg أو https://..."
+                          placeholder="/images/cover-bn-p3.jpg أو https://..."
                           className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white text-xs text-left"
                           dir="ltr"
                         />
@@ -4791,99 +4893,7 @@ function MuzakkiratiPlatformContent() {
                       </div>
                     ))}
                   </div>
-                </div>
-
-                <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-black text-base text-slate-900">الصفوف الدراسية</h3>
-                    <button
-                      type="button"
-                      onClick={handleSaveAllAdminChanges}
-                      className="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer"
-                    >
-                      حفظ
-                    </button>
-                  </div>
-
-                  <div className="space-y-2">
-                    <select
-                      value={newGradeStageId}
-                      onChange={(e) => setNewGradeStageId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold text-xs"
-                    >
-                      {normalizedStages.map((st) => (
-                        <option key={st.id} value={st.id}>
-                          {st.name}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="اسم صف دراسي جديد..."
-                        value={newGradeName}
-                        onChange={(e) => setNewGradeName(e.target.value)}
-                        className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!newGradeName.trim()) return;
-                          const next = [
-                            ...normalizedGrades,
-                            {
-                              id: `grd_${Date.now()}`,
-                              stageId: newGradeStageId || normalizedStages[0]?.id || 'stg_prep',
-                              name: newGradeName.trim()
-                            }
-                          ];
-                          setSettings({ ...settings, grades: next });
-                          setNewGradeName('');
-                          showToast('تمت إضافة الصف — اضغط حفظ للنشر');
-                        }}
-                        className="px-4 py-2 rounded-xl bg-slate-900 text-white font-black cursor-pointer"
-                      >
-                        + إضافة
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 max-h-96 overflow-y-auto">
-                    {normalizedGrades.map((gr) => (
-                      <div
-                        key={gr.id}
-                        className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
-                      >
-                        <div className="flex-1 min-w-0">
-                          <input
-                            type="text"
-                            value={gr.name}
-                            onChange={(e) => {
-                              const next = normalizedGrades.map((g) =>
-                                g.id === gr.id ? { ...g, name: e.target.value } : g
-                              );
-                              setSettings({ ...settings, grades: next });
-                            }}
-                            className="w-full bg-white px-2.5 py-1 rounded-lg border border-slate-200 font-bold text-xs"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = normalizedGrades.filter((g) => g.id !== gr.id);
-                            setSettings({ ...settings, grades: next });
-                          }}
-                          className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer shrink-0"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-            {/* تبويب 4: الكوبونات وعروض تعدد المذكرات المتدرّجة */}
+                  {/* تبويب 4: الكوبونات وعروض تعدد المذكرات المتدرّجة */}
             {adminSubTab === 'coupons' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs sm:text-sm">
                 <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
@@ -5825,7 +5835,7 @@ function MuzakkiratiPlatformContent() {
 
                   <div className="pt-4 border-t border-slate-100 space-y-3">
                     <h4 className="font-black text-slate-900">
-                      آراء وتقييمات المعلمين (رابط صورة مباشر URL)
+                      آراء وتقييمات المعلمين (رابط صورة مباشر URL أو مسار)
                     </h4>
                     {safeTestimonials.map((rev, idx) => (
                       <div
@@ -5866,8 +5876,8 @@ function MuzakkiratiPlatformContent() {
                         className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs"
                       />
                       <input
-                        type="url"
-                        placeholder="رابط صورة الاسكرين المباشر (https://...)"
+                        type="text"
+                        placeholder="/images/... أو رابط صورة مباشر"
                         value={newTestimonialForm.image}
                         onChange={(e) =>
                           setNewTestimonialForm({ ...newTestimonialForm, image: e.target.value })
@@ -5945,6 +5955,16 @@ function MuzakkiratiPlatformContent() {
                         src={resolvedLogo}
                         alt=""
                         className="w-16 h-16 rounded-xl object-cover border"
+                      />
+                      <input
+                        type="text"
+                        value={isDirectOrLocalAssetUrl(settings.logoImage) ? settings.logoImage : ''}
+                        onChange={(e) =>
+                          setSettings((prev) => ({ ...prev, logoImage: e.target.value }))
+                        }
+                        placeholder="/images/logo.png أو رابط"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-left"
+                        dir="ltr"
                       />
                       <input
                         type="file"
