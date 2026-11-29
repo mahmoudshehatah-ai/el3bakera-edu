@@ -2508,9 +2508,9 @@ function MuzakkiratiPlatformContent() {
           </div>
         )}
 
-        {/* هيدر مطور واحترافي مع تنسيق متوازن للشعار واسم المنصة والروابط */}
-        <header className="w-full bg-white/98 backdrop-blur-md border-b border-slate-200/90 shadow-2xs">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2.5">
+        {/* هيدر احترافي متوازن يبرز اسم المنصة وهويتها */}
+        <header className="w-full bg-gradient-to-l from-white via-white to-slate-50/90 backdrop-blur border-b border-slate-200/90">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
             <div
               onClick={handleLogoSecretTap}
               className="flex items-center gap-3 cursor-pointer select-none min-w-0 flex-1 group"
@@ -2520,58 +2520,61 @@ function MuzakkiratiPlatformContent() {
                   src={resolvedLogo}
                   alt={safeText(settings.platformName)}
                   loading="lazy"
-                  className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl object-cover shadow-sm border-2 border-slate-200/90 group-hover:border-blue-500 transition"
+                  className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl object-cover shadow-sm border border-amber-400/50 group-hover:scale-105 transition"
                 />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="text-sm sm:text-lg lg:text-xl font-black tracking-tight bg-gradient-to-l from-slate-950 via-blue-950 to-blue-700 bg-clip-text text-transparent leading-tight truncate">
+                  <h1 className="text-sm sm:text-lg lg:text-xl font-black bg-gradient-to-l from-slate-950 via-[#0b1f4a] to-blue-800 bg-clip-text text-transparent leading-tight truncate">
                     {safeText(settings.platformName)}
                   </h1>
+                  <span className="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300/60 text-[11px] font-black shrink-0">
+                    تخصيص احترافي
+                  </span>
                 </div>
-                <p className="text-[11px] sm:text-xs text-slate-500 font-semibold hidden sm:block truncate mt-0.5">
+                <p className="text-[11px] sm:text-xs text-slate-600 font-semibold hidden sm:block truncate mt-0.5">
                   {safeText(settings.platformTagline)}
                 </p>
               </div>
             </div>
 
-            <nav className="hidden md:flex items-center gap-1.5 shrink-0 bg-slate-100/80 p-1 rounded-2xl border border-slate-200/70">
+            <nav className="hidden md:flex items-center gap-1 shrink-0">
               <button
                 onClick={() => navigateToTabWithHistory('home')}
-                className={`px-3.5 py-2 rounded-xl text-xs lg:text-sm font-black transition cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
                   activeTab === 'home'
                     ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-white hover:text-slate-950'
+                    : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 الرئيسية
               </button>
               <button
                 onClick={() => navigateToTabWithHistory('library')}
-                className={`px-3.5 py-2 rounded-xl text-xs lg:text-sm font-black transition cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
                   activeTab === 'library'
                     ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-white hover:text-slate-950'
+                    : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 المذكرات
               </button>
               <button
                 onClick={() => navigateToTabWithHistory('bundles')}
-                className={`px-3.5 py-2 rounded-xl text-xs lg:text-sm font-black transition cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
                   activeTab === 'bundles'
                     ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-white hover:text-slate-950'
+                    : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 العروض
               </button>
               <button
                 onClick={() => navigateToTabWithHistory('track')}
-                className={`relative px-3.5 py-2 rounded-xl text-xs lg:text-sm font-black transition cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`relative px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
                   activeTab === 'track'
                     ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-white hover:text-slate-950'
+                    : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 <span>الطلبات</span>
@@ -2584,10 +2587,10 @@ function MuzakkiratiPlatformContent() {
               {isAdminAuthenticated && (
                 <button
                   onClick={() => navigateToTabWithHistory('admin')}
-                  className={`px-3.5 py-2 rounded-xl text-xs lg:text-sm font-black transition cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
                     activeTab === 'admin'
                       ? 'bg-slate-900 text-amber-400 shadow-sm'
-                      : 'bg-amber-200/80 text-amber-950 hover:bg-amber-200'
+                      : 'bg-amber-100 text-amber-950'
                   }`}
                 >
                   لوحة الإدارة
@@ -2603,7 +2606,7 @@ function MuzakkiratiPlatformContent() {
                   target="_blank"
                   rel="noreferrer"
                   title={safeText(soc.label)}
-                  className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200/90 transition"
+                  className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 transition"
                 >
                   {renderSocialIcon(`${soc.label} ${soc.url}`)}
                 </a>
@@ -2611,7 +2614,7 @@ function MuzakkiratiPlatformContent() {
 
               <button
                 onClick={() => setIsContactModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black shadow-sm transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
                 title="تواصل معنا"
               >
                 <Phone className="w-4 h-4 shrink-0" />
@@ -2620,7 +2623,7 @@ function MuzakkiratiPlatformContent() {
 
               <button
                 onClick={() => setIsCartOpen(true)}
-                className="relative inline-flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-black shadow-sm transition cursor-pointer"
+                className="relative inline-flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
               >
                 <ShoppingCart className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>السلة</span>
@@ -3309,6 +3312,45 @@ function MuzakkiratiPlatformContent() {
                   );
                 })}
               </div>
+
+              {/* شريط اختيار الصف الدراسي المباشر */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black text-slate-800 ml-1">الصف الدراسي:</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedGrade('all')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                    selectedGrade === 'all'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  كل الصفوف
+                </button>
+                {normalizedGrades
+                  .filter((g) => selectedStage === 'all' || g.stageId === selectedStage)
+                  .map((gr) => {
+                    const grCount = visibleProducts.filter(
+                      (p) =>
+                        p.gradeId === gr.id &&
+                        (selectedCategory === 'all' || p.categoryId === selectedCategory)
+                    ).length;
+                    return (
+                      <button
+                        type="button"
+                        key={gr.id}
+                        onClick={() => setSelectedGrade(gr.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                          selectedGrade === gr.id
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'bg-slate-100 text-slate-800 hover:bg-emerald-50 border border-slate-200'
+                        }`}
+                      >
+                        {gr.name} ({grCount})
+                      </button>
+                    );
+                  })}
+              </div>
             </div>
 
             <div className="bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4">
@@ -3370,66 +3412,6 @@ function MuzakkiratiPlatformContent() {
                 </div>
               </div>
 
-              {/* شريط اختيار الصف الدراسي السريع لعرض المذكرات الخاصة به */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black text-slate-800">
-                    اختر الصف الدراسي لعرض المذكرات الخاصة به:
-                  </span>
-                  {selectedGrade !== 'all' && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedGrade('all')}
-                      className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
-                    >
-                      إظهار كل الصفوف
-                    </button>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedGrade('all')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
-                      selectedGrade === 'all'
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-white text-slate-700 border border-slate-200 hover:border-blue-300'
-                    }`}
-                  >
-                    كل الصفوف
-                  </button>
-                  {normalizedGrades
-                    .filter((g) => selectedStage === 'all' || g.stageId === selectedStage)
-                    .map((gr) => {
-                      const grCount = visibleProducts.filter(
-                        (p) =>
-                          p.gradeId === gr.id &&
-                          (selectedCategory === 'all' || p.categoryId === selectedCategory)
-                      ).length;
-                      const isGrSelected = selectedGrade === gr.id;
-                      return (
-                        <button
-                          key={gr.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedGrade(gr.id);
-                            if (selectedStage === 'all' && gr.stageId) {
-                              setSelectedStage(gr.stageId);
-                            }
-                          }}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
-                            isGrSelected
-                              ? 'bg-blue-600 text-white shadow-xs'
-                              : 'bg-white text-slate-800 border border-slate-200 hover:bg-blue-50'
-                          }`}
-                        >
-                          {gr.name} ({grCount})
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   onClick={() => setSelectedCategory('all')}
@@ -3447,9 +3429,6 @@ function MuzakkiratiPlatformContent() {
                     key={cat.id}
                     onClick={() => {
                       setSelectedCategory(cat.id);
-                      if (selectedStage === 'all' && normalizedStages[0]?.id) {
-                        setSelectedStage(normalizedStages[0].id);
-                      }
                     }}
                     className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
                       selectedCategory === cat.id
@@ -3462,99 +3441,6 @@ function MuzakkiratiPlatformContent() {
                   </button>
                 ))}
               </div>
-
-              {selectedCategory !== 'all' && (
-                <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs sm:text-sm font-black text-blue-950">
-                      مراحل القسم:{' '}
-                      {normalizedCategories.find((c) => c.id === selectedCategory)?.name || 'القسم'}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedStage('all');
-                        setSelectedGrade('all');
-                      }}
-                      className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
-                    >
-                      عرض كل المراحل داخل القسم
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedStage('all');
-                        setSelectedGrade('all');
-                      }}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
-                        selectedStage === 'all'
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-white text-slate-700 border border-slate-200'
-                      }`}
-                    >
-                      كل المراحل
-                    </button>
-                    {normalizedStages.map((st) => {
-                      const cnt = visibleProducts.filter(
-                        (p) => p.categoryId === selectedCategory && p.stageId === st.id
-                      ).length;
-                      return (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedStage(st.id);
-                            setSelectedGrade('all');
-                          }}
-                          className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
-                            selectedStage === st.id
-                              ? 'bg-blue-600 text-white shadow-xs'
-                              : 'bg-white text-slate-800 border border-blue-200 hover:bg-blue-100/60'
-                          }`}
-                        >
-                          {st.name} ({cnt})
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {selectedStage !== 'all' && (
-                    <div className="pt-2 border-t border-blue-200/70 flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-blue-900">الصفوف:</span>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedGrade('all')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                          selectedGrade === 'all'
-                            ? 'bg-blue-900 text-white'
-                            : 'bg-white text-slate-700 border border-slate-200'
-                        }`}
-                      >
-                        كل الصفوف
-                      </button>
-                      {normalizedGrades
-                        .filter((g) => g.stageId === selectedStage)
-                        .map((gr) => (
-                          <button
-                            key={gr.id}
-                            type="button"
-                            onClick={() => setSelectedGrade(gr.id)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                              selectedGrade === gr.id
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-white text-slate-700 border border-slate-200'
-                            }`}
-                          >
-                            {gr.name}
-                          </button>
-                        ))}
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
 
             {filteredProducts.length === 0 ? (
@@ -4907,7 +4793,7 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 3: المراحل والصفوف والأقسام وتحديد الصفوف الخاصة بكل مرحلة */}
+            {/* تبويب 3: المراحل والصفوف والأقسام (مع تحديد الصفوف الخاصة بكل مرحلة بدقة) */}
             {adminSubTab === 'taxonomy' && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs sm:text-sm">
                 <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
@@ -5172,17 +5058,14 @@ function MuzakkiratiPlatformContent() {
                     </button>
                   </div>
 
-                  <div className="space-y-2 p-3 rounded-2xl bg-blue-50/60 border border-blue-200/80">
-                    <label className="block text-xs font-black text-blue-950">
-                      إضافة صف جديد إلى مرحلة محددة:
+                  <div className="space-y-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                    <label className="block text-xs font-bold text-slate-700">
+                      إضافة صف جديد وتحديد مرحلته:
                     </label>
                     <select
                       value={newGradeStageId}
-                      onChange={(e) => {
-                        setNewGradeStageId(e.target.value);
-                        setAdminGradeFilterStage(e.target.value);
-                      }}
-                      className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white font-bold text-xs"
+                      onChange={(e) => setNewGradeStageId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
                     >
                       {normalizedStages.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -5196,22 +5079,19 @@ function MuzakkiratiPlatformContent() {
                         placeholder="اسم صف دراسي جديد..."
                         value={newGradeName}
                         onChange={(e) => setNewGradeName(e.target.value)}
-                        className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                        className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white"
                       />
                       <button
                         type="button"
                         onClick={() => {
                           if (!newGradeName.trim()) return;
-                          const targetStg =
-                            newGradeStageId ||
-                            (adminGradeFilterStage !== 'all' ? adminGradeFilterStage : '') ||
-                            normalizedStages[0]?.id ||
-                            'stg_prep';
+                          const targetStage =
+                            newGradeStageId || normalizedStages[0]?.id || 'stg_prep';
                           const next = [
                             ...normalizedGrades,
                             {
                               id: `grd_${Date.now()}`,
-                              stageId: targetStg,
+                              stageId: targetStage,
                               name: newGradeName.trim()
                             }
                           ];
@@ -5219,7 +5099,7 @@ function MuzakkiratiPlatformContent() {
                           setNewGradeName('');
                           showToast('تمت إضافة الصف الدراسي — اضغط حفظ للنشر');
                         }}
-                        className="px-4 py-2 rounded-xl bg-slate-900 text-white font-black text-xs cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-slate-900 text-white font-black cursor-pointer"
                       >
                         + إضافة
                       </button>
@@ -5227,113 +5107,116 @@ function MuzakkiratiPlatformContent() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-black text-slate-700">
-                      تصفية الصفوف المعروضة حسب المرحلة:
+                    <label className="block text-xs font-bold text-blue-900">
+                      تصفية الصفوف حسب المرحلة لعرض وتعديل صفوف مرحلة محددة:
                     </label>
                     <select
                       value={adminGradeFilterStage}
                       onChange={(e) => setAdminGradeFilterStage(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold text-xs"
+                      className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-blue-50/60 font-black text-blue-950"
                     >
-                      <option value="all">جميع المراحل ({normalizedGrades.length} صف)</option>
-                      {normalizedStages.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} (
-                          {normalizedGrades.filter((g) => g.stageId === s.id).length} صف)
+                      <option value="all">عرض صفوف جميع المراحل</option>
+                      {normalizedStages.map((st) => (
+                        <option key={st.id} value={st.id}>
+                          صفوف {st.name} فقط
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  <div className="space-y-2 max-h-[420px] overflow-y-auto">
+                  <div className="space-y-2 max-h-[380px] overflow-y-auto">
                     {normalizedGrades
-                      .map((gr, origIdx) => ({ gr, origIdx }))
                       .filter(
-                        ({ gr }) =>
+                        (gr) =>
                           adminGradeFilterStage === 'all' || gr.stageId === adminGradeFilterStage
                       )
-                      .map(({ gr, origIdx }) => (
-                        <div
-                          key={gr.id}
-                          className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <input
-                              type="text"
-                              value={gr.name}
-                              onChange={(e) => {
-                                const next = normalizedGrades.map((g) =>
-                                  g.id === gr.id ? { ...g, name: e.target.value } : g
-                                );
-                                setSettings({ ...settings, grades: next });
-                              }}
-                              className="flex-1 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-xs"
-                            />
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                disabled={origIdx === 0}
-                                onClick={() => {
-                                  const copy = [...normalizedGrades];
-                                  [copy[origIdx - 1], copy[origIdx]] = [
-                                    copy[origIdx],
-                                    copy[origIdx - 1]
-                                  ];
-                                  setSettings({ ...settings, grades: copy });
-                                }}
-                                className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
-                              >
-                                <ArrowUp className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={origIdx === normalizedGrades.length - 1}
-                                onClick={() => {
-                                  const copy = [...normalizedGrades];
-                                  [copy[origIdx + 1], copy[origIdx]] = [
-                                    copy[origIdx],
-                                    copy[origIdx + 1]
-                                  ];
-                                  setSettings({ ...settings, grades: copy });
-                                }}
-                                className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
-                              >
-                                <ArrowDown className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const next = normalizedGrades.filter((g) => g.id !== gr.id);
+                      .map((gr) => {
+                        const realIdx = normalizedGrades.findIndex((item) => item.id === gr.id);
+                        return (
+                          <div
+                            key={gr.id}
+                            className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <input
+                                type="text"
+                                value={gr.name}
+                                onChange={(e) => {
+                                  const next = normalizedGrades.map((g) =>
+                                    g.id === gr.id ? { ...g, name: e.target.value } : g
+                                  );
                                   setSettings({ ...settings, grades: next });
                                 }}
-                                className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
+                                className="flex-1 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-xs"
+                              />
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={realIdx <= 0}
+                                  onClick={() => {
+                                    if (realIdx <= 0) return;
+                                    const copy = [...normalizedGrades];
+                                    [copy[realIdx - 1], copy[realIdx]] = [
+                                      copy[realIdx],
+                                      copy[realIdx - 1]
+                                    ];
+                                    setSettings({ ...settings, grades: copy });
+                                  }}
+                                  className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
+                                >
+                                  <ArrowUp className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={realIdx >= normalizedGrades.length - 1}
+                                  onClick={() => {
+                                    if (realIdx >= normalizedGrades.length - 1) return;
+                                    const copy = [...normalizedGrades];
+                                    [copy[realIdx + 1], copy[realIdx]] = [
+                                      copy[realIdx],
+                                      copy[realIdx + 1]
+                                    ];
+                                    setSettings({ ...settings, grades: copy });
+                                  }}
+                                  className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
+                                >
+                                  <ArrowDown className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = normalizedGrades.filter((g) => g.id !== gr.id);
+                                    setSettings({ ...settings, grades: next });
+                                  }}
+                                  className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="text-slate-600 font-bold">المرحلة التابعة:</span>
+                              <select
+                                value={gr.stageId || normalizedStages[0]?.id || 'stg_prep'}
+                                onChange={(e) => {
+                                  const next = normalizedGrades.map((g) =>
+                                    g.id === gr.id ? { ...g, stageId: e.target.value } : g
+                                  );
+                                  setSettings({ ...settings, grades: next });
+                                }}
+                                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold text-xs text-blue-900"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                                {normalizedStages.map((st) => (
+                                  <option key={st.id} value={st.id}>
+                                    {st.name}
+                                  </option>
+                                ))}
+                              </select>
                             </div>
                           </div>
-
-                          <div className="flex items-center justify-between gap-2 text-[11px]">
-                            <span className="font-bold text-slate-600">المرحلة التابعة:</span>
-                            <select
-                              value={gr.stageId || normalizedStages[0]?.id || 'stg_prep'}
-                              onChange={(e) => {
-                                const next = normalizedGrades.map((g) =>
-                                  g.id === gr.id ? { ...g, stageId: e.target.value } : g
-                                );
-                                setSettings({ ...settings, grades: next });
-                              }}
-                              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold text-blue-900"
-                            >
-                              {normalizedStages.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                  {s.name}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                   </div>
                 </div>
               </div>
@@ -5349,7 +5232,7 @@ function MuzakkiratiPlatformContent() {
                         عروض تعدد المذكرات التلقائية المتدرّجة
                       </h3>
                       <p className="text-xs text-slate-600">
-                        تحكم مستقل في كل عرض (2، 3، 4 مذكرات أو أكثر) وآلية الاحتساب مع الكوبونات
+                        تحكم مستقل في كل عرض (2، 3، 4 مذكرات أو أكثر) وآلية الدمج مع الكوبونات
                       </p>
                     </div>
                     <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 font-black text-emerald-900 cursor-pointer">
@@ -5364,24 +5247,30 @@ function MuzakkiratiPlatformContent() {
                     </label>
                   </div>
 
-                  {/* التحكم في احتساب الكوبون مع عروض المذكرات المجمعة */}
+                  {/* التحكم في احتساب الكوبون مع عروض التعدد */}
                   <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
                     <label className="block font-black text-amber-950 text-xs sm:text-sm">
-                      عند اجتماع كوبون الخصم مع عرض تعدد المذكرات:
+                      قاعدة احتساب الخصم عند اجتماع كوبون الخصم مع عروض تعدد المذكرات:
                     </label>
                     <select
                       value={settings.couponAndBulkMode || 'highest_only'}
                       onChange={(e) =>
                         setSettings({ ...settings, couponAndBulkMode: e.target.value })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-white font-bold text-xs sm:text-sm text-slate-900"
+                      className="w-full px-3 py-2.5 rounded-xl border border-amber-300 bg-white font-black text-xs sm:text-sm text-slate-900"
                     >
                       <option value="highest_only">
-                        احتساب القيمة الأعلى فقط (الأعلى بين الكوبون وعرض التعدد)
+                        احتساب القيمة الأعلى فقط (الأكبر بين الكوبون وعرض التعدد)
                       </option>
-                      <option value="coupon_only">احتساب الكوبون فقط (إلغاء عرض التعدد)</option>
-                      <option value="bulk_only">احتساب عرض التعدد فقط (إلغاء خصم الكوبون)</option>
-                      <option value="combine">الجمع بين خصم الكوبون وخصم عرض التعدد معاً</option>
+                      <option value="combine">
+                        الجمع بينهما (احتساب خصم الكوبون + خصم عرض التعدد معاً)
+                      </option>
+                      <option value="coupon_only">
+                        اعتماد خصم الكوبون فقط وإلغاء عرض التعدد عند وجود كوبون
+                      </option>
+                      <option value="bulk_only">
+                        اعتماد عرض التعدد فقط وإلغاء خصم الكوبون عند وجود عرض تعدد
+                      </option>
                     </select>
                   </div>
 
@@ -6566,10 +6455,9 @@ function MuzakkiratiPlatformContent() {
                             type="text"
                             value={pm.value || ''}
                             onChange={(e) => {
-                              const next = effectivePaymentMethods.map((item, i) => {
-                                if (i !== idx) return item;
-                                return { ...item, value: e.target.value };
-                              });
+                              const next = effectivePaymentMethods.map((item, i) =>
+                                i === idx ? { ...item, value: e.target.value } : item
+                              );
                               const firstVal = next[0]?.value || settings.vodafoneCashNumber;
                               setSettings({
                                 ...settings,
@@ -7043,7 +6931,7 @@ function MuzakkiratiPlatformContent() {
         </div>
       </footer>
 
-      {/* سلة الطلبات بالحقول الديناميكية وتطبيق الكوبون الفوري ونسخ وسائل الدفع */}
+      {/* سلة الطلبات بالحقول الديناميكية وتطبيق الكوبون الفوري ووسائل الدفع */}
       {isCartOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex justify-end">
           <div className="bg-white w-full max-w-lg h-full flex flex-col shadow-2xl">
@@ -7191,7 +7079,7 @@ function MuzakkiratiPlatformContent() {
 
                   {(visiblePaymentMethods.length > 0 || showPaymentNote) && (
                     <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2.5">
-                      <div className="font-black text-xs sm:text-sm text-blue-950 flex items-center justify-between gap-1.5">
+                      <div className="font-black text-xs sm:text-sm text-blue-950 flex items-center justify-between">
                         <span className="flex items-center gap-1.5">
                           <CreditCard className="w-4 h-4 text-blue-600" />
                           <span>وسائل الدفع المتاحة (اضغط على الرقم للنسخ):</span>
@@ -7199,18 +7087,16 @@ function MuzakkiratiPlatformContent() {
                       </div>
                       {visiblePaymentMethods.map((pm) => (
                         <button
-                          key={pm.id}
                           type="button"
-                          onClick={() =>
-                            copyTextToClipboard(pm.value, `تم نسخ ${safeText(pm.label)}`)
-                          }
-                          title="اضغط لنسخ رقم أو حساب الدفع"
-                          className="w-full flex items-center justify-between gap-2 bg-white hover:bg-blue-50 px-3 py-2 rounded-xl border border-blue-200/80 text-xs transition cursor-pointer text-right"
+                          key={pm.id}
+                          onClick={() => copyTextToClipboard(pm.value, `تم نسخ ${pm.label}`)}
+                          title="اضغط لنسخ الرقم أو الحساب"
+                          className="w-full flex items-center justify-between gap-2 bg-white hover:bg-blue-50 px-3 py-2 rounded-xl border border-blue-100 text-xs transition cursor-pointer"
                         >
                           <span className="font-bold text-slate-800">{safeText(pm.label)}</span>
                           <span className="font-black text-blue-700 inline-flex items-center gap-1.5" dir="ltr">
-                            <span>{safeText(pm.value)}</span>
                             <Copy className="w-3.5 h-3.5 text-slate-500" />
+                            <span>{safeText(pm.value)}</span>
                           </span>
                         </button>
                       ))}
@@ -7261,7 +7147,7 @@ function MuzakkiratiPlatformContent() {
         </div>
       )}
 
-      {/* نافذة تأكيد الطلب مع نسخ وسائل الدفع والملحوظة وزر التحويل للواتساب */}
+      {/* نافذة تأكيد الطلب مع وسائل الدفع والملحوظة وزر التحويل للواتساب */}
       {lastSubmittedOrder && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 text-center space-y-4 max-h-[92vh] overflow-y-auto">
@@ -7286,18 +7172,16 @@ function MuzakkiratiPlatformContent() {
                 </div>
                 {visiblePaymentMethods.map((pm) => (
                   <button
-                    key={pm.id}
                     type="button"
-                    onClick={() =>
-                      copyTextToClipboard(pm.value, `تم نسخ ${safeText(pm.label)}`)
-                    }
-                    title="اضغط لنسخ رقم أو حساب الدفع"
-                    className="w-full flex items-center justify-between gap-2 bg-white hover:bg-blue-50 px-3 py-2 rounded-xl border border-slate-200 transition cursor-pointer text-right"
+                    key={pm.id}
+                    onClick={() => copyTextToClipboard(pm.value, `تم نسخ ${pm.label}`)}
+                    title="اضغط لنسخ الرقم أو الحساب"
+                    className="w-full flex items-center justify-between gap-2 bg-white hover:bg-blue-50 px-3 py-2 rounded-xl border border-slate-200 transition cursor-pointer"
                   >
                     <span className="font-bold text-slate-800">{safeText(pm.label)}</span>
                     <span className="font-black text-blue-700 inline-flex items-center gap-1.5" dir="ltr">
-                      <span>{safeText(pm.value)}</span>
                       <Copy className="w-3.5 h-3.5 text-slate-500" />
+                      <span>{safeText(pm.value)}</span>
                     </span>
                   </button>
                 ))}
@@ -7343,3 +7227,405 @@ function MuzakkiratiPlatformContent() {
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900">
+                    تواصل مع {settings.platformName}
+                  </h3>
+                  <p className="text-xs text-slate-600">اختر وسيلة التواصل المناسبة لك</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsContactModalOpen(false)}
+                className="p-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <a
+                href={`https://wa.me/${String(settings.whatsappNumber || '').replace(/\D/g, '')}`}
+                target="_blank"
+                rel="noreferrer"
+                className="w-full p-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center justify-between shadow-sm transition"
+              >
+                <span className="flex items-center gap-2.5">
+                  <MessageCircle className="w-4 h-4" />
+                  <span>محادثة واتساب مباشرة ({settings.vodafoneCashNumber})</span>
+                </span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+
+              {safeSocialLinks.map((soc) => (
+                <a
+                  key={soc.id}
+                  href={soc.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full p-3.5 rounded-2xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-slate-800 hover:text-blue-700 font-bold text-xs sm:text-sm flex items-center justify-between transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {renderSocialIcon(`${soc.label} ${soc.url}`)}
+                    <span>{safeText(soc.label)}</span>
+                  </span>
+                  <ExternalLink className="w-4 h-4 text-slate-500" />
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* نافذة تسجيل دخول الإدارة الآمنة مع زر إظهار الرقم السري */}
+      {isAdminModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center">
+                  <Lock className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900">دخول لوحة الإدارة</h3>
+                  <p className="text-xs text-slate-600">مخصص لمدير المنصة فقط</p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setIsAdminModalOpen(false);
+                  setShowAdminPin(false);
+                }}
+                className="p-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGoogleAdminSignIn}
+              className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>تسجيل الدخول بحساب جوجل للمدير (موصى به)</span>
+            </button>
+
+            <form onSubmit={handleAdminLogin} className="space-y-4">
+              <div className="relative">
+                <input
+                  type={showAdminPin ? 'text' : 'password'}
+                  required
+                  value={adminPinInput}
+                  onChange={(e) => setAdminPinInput(e.target.value)}
+                  placeholder="أدخل رمز المرور الخاص بالإدارة..."
+                  className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm outline-none focus:border-blue-600"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPin((prev) => !prev)}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1 cursor-pointer"
+                  title={showAdminPin ? 'إخفاء رمز المرور' : 'إظهار رمز المرور'}
+                >
+                  {showAdminPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow cursor-pointer"
+              >
+                دخول لوحة التحكم
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* معاينة المذكرة وعارض العينات المزدوج (PDF + صور بالسحب وملء الشاشة) */}
+      {previewProduct && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+          <div
+            className={`bg-white overflow-hidden shadow-2xl border border-slate-200 flex flex-col ${
+              isSampleFullscreen
+                ? 'fixed inset-0 w-full h-full rounded-none z-[60]'
+                : 'rounded-3xl max-w-3xl w-full my-auto max-h-[92vh]'
+            }`}
+          >
+            <div className="bg-slate-900 text-white px-4 sm:px-6 py-3.5 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Eye className="w-5 h-5 text-amber-400 shrink-0" />
+                <h3 className="font-black text-xs sm:text-base truncate">
+                  {safeText(previewProduct.title)}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsSampleFullscreen((prev) => !prev)}
+                  className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 hover:bg-amber-300 text-xs font-black cursor-pointer touch-manipulation"
+                >
+                  {isSampleFullscreen ? 'تصغير العرض' : 'ملء الشاشة'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewProduct(null);
+                    setIsSampleFullscreen(false);
+                    setPreviewMode('auto');
+                  }}
+                  className="p-1.5 rounded-xl bg-white/15 text-white cursor-pointer touch-manipulation"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1">
+              {(() => {
+                const allGallery = [
+                  ...(previewProduct.coverImage ? [previewProduct.coverImage] : []),
+                  ...(Array.isArray(previewProduct.sampleImages) ? previewProduct.sampleImages : [])
+                ].map((u) => resolveDirectImageUrl(u));
+
+                const pdfUrl = String(previewProduct.samplePdfUrl || '').trim();
+                const hasImages = allGallery.length > 0;
+                const hasPdf = Boolean(pdfUrl);
+                const activeView =
+                  previewMode === 'pdf' && hasPdf
+                    ? 'pdf'
+                    : previewMode === 'images' && hasImages
+                    ? 'images'
+                    : hasPdf && (previewProduct.sampleImages || []).length === 0
+                    ? 'pdf'
+                    : hasImages
+                    ? 'images'
+                    : hasPdf
+                    ? 'pdf'
+                    : 'none';
+
+                return (
+                  <div className="space-y-3">
+                    {hasImages && hasPdf && (
+                      <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-slate-100 border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode('pdf')}
+                          className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                            activeView === 'pdf'
+                              ? 'bg-rose-600 text-white shadow-sm'
+                              : 'text-slate-700 hover:bg-white'
+                          }`}
+                        >
+                          <FileText className="w-4 h-4" />
+                          <span>معاينة العينة PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode('images')}
+                          className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                            activeView === 'images'
+                              ? 'bg-blue-600 text-white shadow-sm'
+                              : 'text-slate-700 hover:bg-white'
+                          }`}
+                        >
+                          <ImageIcon className="w-4 h-4" />
+                          <span>صور المعاينة ({allGallery.length})</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {activeView === 'pdf' && hasPdf && (
+                      <div className="space-y-2.5">
+                        <div className="rounded-2xl overflow-hidden border border-slate-300 bg-slate-100">
+                          <iframe
+                            src={`${pdfUrl}#toolbar=1&view=FitH`}
+                            title={`عينة ${safeText(previewProduct.title)}`}
+                            className={`w-full border-0 ${
+                              isSampleFullscreen ? 'h-[72vh]' : 'h-[420px] sm:h-[500px]'
+                            }`}
+                          />
+                        </div>
+                        <a
+                          href={pdfUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="w-full py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition"
+                        >
+                          <FileText className="w-4 h-4" />
+                          <span>فتح ملف العينة PDF في صفحة كاملة (للموبايل)</span>
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                      </div>
+                    )}
+
+                    {activeView === 'images' && hasImages && (
+                      <>
+                        <div
+                          onTouchStart={(e) => {
+                            touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+                          }}
+                          onTouchEnd={(e) => {
+                            const startX = touchStartXRef.current;
+                            const endX = e.changedTouches?.[0]?.clientX ?? null;
+                            touchStartXRef.current = null;
+                            if (startX === null || endX === null || allGallery.length <= 1) return;
+                            const diff = endX - startX;
+                            if (Math.abs(diff) > 35) {
+                              if (diff > 0) {
+                                setActiveSampleIndex((prev) =>
+                                  prev > 0 ? prev - 1 : allGallery.length - 1
+                                );
+                              } else {
+                                setActiveSampleIndex((prev) =>
+                                  prev < allGallery.length - 1 ? prev + 1 : 0
+                                );
+                              }
+                            }
+                          }}
+                          className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center select-none touch-pan-y"
+                        >
+                          <img
+                            src={allGallery[activeSampleIndex] || allGallery[0]}
+                            alt={safeText(previewProduct.title)}
+                            loading="lazy"
+                            className={`w-full object-contain mx-auto transition-all pointer-events-none ${
+                              isSampleFullscreen ? 'max-h-[72vh]' : 'max-h-80 sm:max-h-96'
+                            }`}
+                          />
+                          {renderDiscountBadge(previewProduct)}
+
+                          {allGallery.length > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveSampleIndex((prev) =>
+                                    prev > 0 ? prev - 1 : allGallery.length - 1
+                                  )
+                                }
+                                className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
+                              >
+                                <ChevronRight className="w-5 h-5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveSampleIndex((prev) =>
+                                    prev < allGallery.length - 1 ? prev + 1 : 0
+                                  )
+                                }
+                                className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
+                              >
+                                <ChevronLeft className="w-5 h-5" />
+                              </button>
+                              <span className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-slate-900/85 text-white text-xs font-black z-10">
+                                صفحة {activeSampleIndex + 1} من {allGallery.length}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        {allGallery.length > 1 && (
+                          <div className="flex gap-2 overflow-x-auto pb-1">
+                            {allGallery.map((img, idx) => (
+                              <button
+                                type="button"
+                                key={idx}
+                                onClick={() => setActiveSampleIndex(idx)}
+                                className={`w-16 h-20 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer touch-manipulation ${
+                                  activeSampleIndex === idx
+                                    ? 'border-blue-600'
+                                    : 'border-transparent opacity-70'
+                                }`}
+                              >
+                                <img
+                                  src={img}
+                                  alt=""
+                                  loading="lazy"
+                                  className="w-full h-full object-cover"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {activeView === 'none' && (
+                      <div className="p-6 rounded-2xl bg-slate-100 border border-slate-200 text-center text-xs text-slate-700 font-bold">
+                        لا توجد عينات مرفوعة حالياً — يمكنك معاينة الملف عبر رابط Google Drive بالأسفل.
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {settings.generalNoticePosition === 'top' && renderGeneralNoticeBox()}
+              {settings.tipNoticePosition === 'above-desc' &&
+                renderProductTipBox(previewProduct.tipText, false)}
+
+              <div className="space-y-2">
+                <h4 className="text-lg sm:text-xl font-black text-slate-900">
+                  {safeText(previewProduct.title)}
+                </h4>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  {safeText(previewProduct.description)}
+                </p>
+              </div>
+
+              {(settings.tipNoticePosition === 'below-desc' || !settings.tipNoticePosition) &&
+                renderProductTipBox(previewProduct.tipText, false)}
+
+              {(settings.generalNoticePosition === 'bottom' || !settings.generalNoticePosition) &&
+                renderGeneralNoticeBox()}
+
+              {settings.tipNoticePosition === 'before-actions' &&
+                renderProductTipBox(previewProduct.tipText, false)}
+
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100">
+                <div>
+                  <span className="text-2xl font-black text-blue-600">{previewProduct.price} ج.م</span>
+                  {Number(previewProduct.oldPrice) > Number(previewProduct.price) && (
+                    <span className="text-sm text-slate-500 line-through mr-2">
+                      {previewProduct.oldPrice} ج.م
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {previewProduct.driveSampleUrl && (
+                    <a
+                      href={previewProduct.driveSampleUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-4 py-3 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-black inline-flex items-center gap-1.5 hover:bg-emerald-100"
+                    >
+                      <span>معاينة Google Drive</span>
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addToCart(previewProduct, 'product');
+                      setPreviewProduct(null);
+                      setIsSampleFullscreen(false);
+                      setPreviewMode('auto');
+                    }}
+                    className="px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow cursor-pointer"
+                  >
+                    اطلبها مخصصة باسمك
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <PlatformErrorBoundary>
+      <MuzakkiratiPlatformContent />
+    </PlatformErrorBoundary>
+  );
+}
