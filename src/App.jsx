@@ -463,6 +463,7 @@ const DEFAULT_PRODUCTS = [
     description:
       'بنك المراجعة يشمل: تدريبات مكثفة تحاكي أسئلة الامتحان بعدد صفحات 109 صفحة، ويضم أسئلة الكتاب المدرسي وكتاب التقييمات منسقة بشكل احترافي، المذكرة مجابة بالكامل.',
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep3',
+    samplePdfUrl: '',
     coverImage: '',
     sampleImages: [],
     hidden: false
@@ -482,6 +483,7 @@ const DEFAULT_PRODUCTS = [
     description:
       'بنك المراجعة يشمل: تدريبات مكثفة تحاكي أسئلة الامتحان بعدد صفحات 106 صفحة، ويضم أسئلة الكتاب المدرسي وكتاب التقييمات منسقة بشكل احترافي، المذكرة مجابة بالكامل.',
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep2',
+    samplePdfUrl: '',
     coverImage: '',
     sampleImages: [],
     hidden: false
@@ -501,6 +503,7 @@ const DEFAULT_PRODUCTS = [
     description:
       'البوكليت يشمل: 16 امتحانًا شاملًا بعدد صفحات 48 صفحة، تضم النماذج الاسترشادية منسقة بشكل احترافي، المذكرة مجابة بالكامل.',
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep2-booklet',
+    samplePdfUrl: '',
     coverImage: '',
     sampleImages: [],
     hidden: false
@@ -520,6 +523,7 @@ const DEFAULT_PRODUCTS = [
     description:
       'بنك المراجعة يشمل: تدريبات مكثفة تحاكي أسئلة الامتحان بعدد صفحات 98 صفحة، ويضم أسئلة الكتاب المدرسي وكتاب التقييمات منسقة بشكل احترافي.',
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep1',
+    samplePdfUrl: '',
     coverImage: '',
     sampleImages: [],
     hidden: false
@@ -539,6 +543,7 @@ const DEFAULT_PRODUCTS = [
     description:
       'بوكليت الامتحانات النهائية للصف الثالث الإعدادي: يضم 18 امتحانًا شاملًا وفق أحدث مواصفات الورقة الامتحانية مجابة بالكامل.',
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep3-booklet',
+    samplePdfUrl: '',
     coverImage: '',
     sampleImages: [],
     hidden: false
@@ -558,6 +563,7 @@ const DEFAULT_PRODUCTS = [
     description:
       'مذكرة الشرح والتدريبات المتكاملة للصف الثالث الثانوي: تشمل شرحًا مبسطًا وتدريبات متدرجة على كافة فروع المادة وفق أحدث مواصفات الثانوية العامة.',
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-sec3',
+    samplePdfUrl: '',
     coverImage: '',
     sampleImages: [],
     hidden: false
@@ -691,9 +697,15 @@ function compressImageFile(file, maxWidth = 650, quality = 0.72) {
   });
 }
 
+function isDirectOrLocalAssetUrl(url) {
+  const trimmed = String(url || '').trim();
+  return trimmed.startsWith('http') || trimmed.startsWith('/');
+}
+
 function resolveDirectImageUrl(url) {
   const trimmed = String(url || '').trim();
   if (!trimmed) return '';
+  if (trimmed.startsWith('/')) return trimmed;
   const driveMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
   if (driveMatch && driveMatch[1]) {
     return `https://lh3.googleusercontent.com/d/${driveMatch[1]}`;
@@ -715,7 +727,7 @@ async function saveMediaAssetToCloud(dbInstance, appId, assetId, dataUrl) {
     } catch {}
     return;
   }
-  if (typeof dataUrl === 'string' && dataUrl.startsWith('http')) {
+  if (typeof dataUrl === 'string' && isDirectOrLocalAssetUrl(dataUrl)) {
     return;
   }
   if (dataUrl.length > 750000) {
@@ -786,11 +798,11 @@ function stripHeavyProductMedia(list) {
   return list.map(({ sampleImages, ...rest }) => ({
     ...rest,
     sampleImages: Array.isArray(sampleImages)
-      ? sampleImages.filter((s) => typeof s === 'string' && s.startsWith('http'))
+      ? sampleImages.filter((s) => typeof s === 'string' && isDirectOrLocalAssetUrl(s))
       : [],
     coverImage:
       typeof rest.coverImage === 'string' &&
-      (rest.coverImage.startsWith('http') || rest.coverImage.length < 150000)
+      (isDirectOrLocalAssetUrl(rest.coverImage) || rest.coverImage.length < 150000)
         ? rest.coverImage
         : ''
   }));
@@ -872,6 +884,7 @@ function MuzakkiratiPlatformContent() {
   const [previewProduct, setPreviewProduct] = useState(null);
   const [activeSampleIndex, setActiveSampleIndex] = useState(0);
   const [isSampleFullscreen, setIsSampleFullscreen] = useState(false);
+  const [previewMode, setPreviewMode] = useState('auto');
   const touchStartXRef = useRef(null);
 
   const [cart, setCart] = useState([]);
@@ -1030,6 +1043,7 @@ function MuzakkiratiPlatformContent() {
     tipText: '',
     description: '',
     driveSampleUrl: 'https://drive.google.com/',
+    samplePdfUrl: '',
     coverImage: '',
     coverImageUrlInput: '',
     sampleImages: [],
@@ -1393,6 +1407,7 @@ function MuzakkiratiPlatformContent() {
 
               return {
                 ...item,
+                samplePdfUrl: item.samplePdfUrl || existing?.samplePdfUrl || '',
                 coverImage: cloudCover || existing?.coverImage || '',
                 sampleImages: mergedCloudSamples
               };
@@ -1514,19 +1529,20 @@ function MuzakkiratiPlatformContent() {
     isSavingRef.current = true;
     try {
       const { sampleImages, coverImage, ...lightProduct } = productObj;
-      const isDirectCoverUrl = typeof coverImage === 'string' && coverImage.startsWith('http');
+      const isDirectCoverUrl = isDirectOrLocalAssetUrl(coverImage);
       const allResolvedSamples = Array.isArray(sampleImages)
         ? sampleImages.map((s) => resolveDirectImageUrl(s)).filter(Boolean)
         : [];
-      const directSamples = allResolvedSamples.filter((s) => s.startsWith('http'));
+      const directSamples = allResolvedSamples.filter((s) => isDirectOrLocalAssetUrl(s));
       const uploadedSamples = allResolvedSamples
-        .filter((s) => !s.startsWith('http'))
+        .filter((s) => !isDirectOrLocalAssetUrl(s))
         .slice(0, 8);
 
       await setDoc(
         doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks', productObj.id),
         {
           ...lightProduct,
+          samplePdfUrl: String(productObj.samplePdfUrl || '').trim(),
           coverImage: isDirectCoverUrl ? coverImage : '',
           sampleImages: directSamples
         },
@@ -1883,6 +1899,7 @@ function MuzakkiratiPlatformContent() {
 
     const productObj = {
       ...productForm,
+      samplePdfUrl: String(productForm.samplePdfUrl || '').trim(),
       coverImage: finalCover,
       sampleImages: mergedSamples,
       coverImageUrlInput: '',
@@ -1917,6 +1934,7 @@ function MuzakkiratiPlatformContent() {
       tipText: '',
       description: '',
       driveSampleUrl: 'https://drive.google.com/',
+      samplePdfUrl: '',
       coverImage: '',
       coverImageUrlInput: '',
       sampleImages: [],
@@ -2654,6 +2672,7 @@ function MuzakkiratiPlatformContent() {
                           setPreviewProduct(product);
                           setActiveSampleIndex(0);
                           setIsSampleFullscreen(false);
+                          setPreviewMode('auto');
                         }}
                         className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group"
                       >
@@ -2700,6 +2719,7 @@ function MuzakkiratiPlatformContent() {
                               setPreviewProduct(product);
                               setActiveSampleIndex(0);
                               setIsSampleFullscreen(false);
+                              setPreviewMode('auto');
                             }}
                             className="text-lg font-black text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1"
                           >
@@ -2723,6 +2743,7 @@ function MuzakkiratiPlatformContent() {
                                 setPreviewProduct(product);
                                 setActiveSampleIndex(0);
                                 setIsSampleFullscreen(false);
+                                setPreviewMode('auto');
                               }}
                               className="text-blue-600 font-bold hover:underline flex items-center gap-1 cursor-pointer touch-manipulation py-1 px-2"
                             >
@@ -2898,6 +2919,7 @@ function MuzakkiratiPlatformContent() {
             )}
           </div>
         )}
+
         {/* 2. مكتبة المذكرات والأقسام والمراحل */}
         {activeTab === 'library' && (
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -3200,6 +3222,7 @@ function MuzakkiratiPlatformContent() {
                           setPreviewProduct(product);
                           setActiveSampleIndex(0);
                           setIsSampleFullscreen(false);
+                          setPreviewMode('auto');
                         }}
                         className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group"
                       >
@@ -3239,6 +3262,7 @@ function MuzakkiratiPlatformContent() {
                               setPreviewProduct(product);
                               setActiveSampleIndex(0);
                               setIsSampleFullscreen(false);
+                              setPreviewMode('auto');
                             }}
                             className="text-lg font-black text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1"
                           >
@@ -3262,6 +3286,7 @@ function MuzakkiratiPlatformContent() {
                                 setPreviewProduct(product);
                                 setActiveSampleIndex(0);
                                 setIsSampleFullscreen(false);
+                                setPreviewMode('auto');
                               }}
                               className="text-blue-600 font-bold hover:underline flex items-center gap-1 cursor-pointer touch-manipulation py-1 px-2"
                             >
@@ -3394,6 +3419,7 @@ function MuzakkiratiPlatformContent() {
                                 setPreviewProduct(prod);
                                 setActiveSampleIndex(0);
                                 setIsSampleFullscreen(false);
+                                setPreviewMode('auto');
                               }}
                               className="group rounded-2xl border border-slate-200 bg-slate-50 hover:border-blue-400 hover:bg-blue-50/40 overflow-hidden cursor-pointer transition flex flex-col"
                             >
@@ -4041,15 +4067,15 @@ function MuzakkiratiPlatformContent() {
 
                       <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
                         <label className="block font-black text-blue-900">
-                          صورة غلاف المذكرة (رابط مباشر URL لتوفير Firebase أو رفع من الجهاز)
+                          صورة غلاف المذكرة (مسار مثل /images/cat-term1.jpg أو رابط مباشر URL أو رفع من الجهاز)
                         </label>
                         <input
-                          type="url"
+                          type="text"
                           value={productForm.coverImageUrlInput || ''}
                           onChange={(e) =>
                             setProductForm({ ...productForm, coverImageUrlInput: e.target.value })
                           }
-                          placeholder="الصق رابط الصورة المباشر هنا (https://...)"
+                          placeholder="/images/cat-term1.jpg أو https://..."
                           className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white text-xs text-left"
                           dir="ltr"
                         />
@@ -4076,9 +4102,40 @@ function MuzakkiratiPlatformContent() {
                         )}
                       </div>
 
+                      <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2">
+                        <label className="block font-black text-rose-950">
+                          ملف عينة PDF (مسار GitHub مثل /samples/exam-p1.pdf أو رابط مباشر)
+                        </label>
+                        <input
+                          type="text"
+                          value={productForm.samplePdfUrl || ''}
+                          onChange={(e) =>
+                            setProductForm({ ...productForm, samplePdfUrl: e.target.value })
+                          }
+                          placeholder="/samples/exam-p1.pdf"
+                          className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white text-xs font-bold text-left"
+                          dir="ltr"
+                        />
+                        {String(productForm.samplePdfUrl || '').trim() && (
+                          <div className="flex items-center justify-between text-xs text-rose-900 bg-white px-3 py-1.5 rounded-lg border border-rose-200">
+                            <span className="truncate font-bold" dir="ltr">
+                              {productForm.samplePdfUrl}
+                            </span>
+                            <a
+                              href={String(productForm.samplePdfUrl).trim()}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-blue-600 font-black hover:underline shrink-0 mr-2"
+                            >
+                              اختبار فتح الملف ↗
+                            </a>
+                          </div>
+                        )}
+                      </div>
+
                       <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
                         <label className="block font-black text-emerald-900">
-                          صور صفحات العينة الداخلية (روابط مباشرة URL أو رفع صور)
+                          صور صفحات العينة الداخلية (مسارات مثل /images/... أو روابط URL أو رفع صور)
                         </label>
                         <textarea
                           rows={2}
@@ -4086,7 +4143,7 @@ function MuzakkiratiPlatformContent() {
                           onChange={(e) =>
                             setProductForm({ ...productForm, sampleImageUrlsText: e.target.value })
                           }
-                          placeholder="الصق روابط صور العينات المباشرة (كل رابط في سطر منفصل https://...)"
+                          placeholder="الصق مسارات أو روابط صور العينات (كل مسار في سطر منفصل)"
                           className="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs text-left"
                           dir="ltr"
                         />
@@ -4160,6 +4217,7 @@ function MuzakkiratiPlatformContent() {
                                 tipText: '',
                                 description: '',
                                 driveSampleUrl: 'https://drive.google.com/',
+                                samplePdfUrl: '',
                                 coverImage: '',
                                 coverImageUrlInput: '',
                                 sampleImages: [],
@@ -4205,6 +4263,9 @@ function MuzakkiratiPlatformContent() {
                               <span className="text-emerald-700 font-bold">
                                 {(prod.sampleImages || []).length} عينة
                               </span>
+                              {prod.samplePdfUrl && (
+                                <span className="text-rose-700 font-bold mr-2">• PDF مرفق</span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -4228,7 +4289,8 @@ function MuzakkiratiPlatformContent() {
                                 ...prod,
                                 badgeText: prod.badgeText || '',
                                 tipText: prod.tipText || '',
-                                coverImageUrlInput: prod.coverImage?.startsWith('http')
+                                samplePdfUrl: prod.samplePdfUrl || '',
+                                coverImageUrlInput: isDirectOrLocalAssetUrl(prod.coverImage)
                                   ? prod.coverImage
                                   : '',
                                 sampleImages: prod.sampleImages || [],
@@ -4588,12 +4650,11 @@ function MuzakkiratiPlatformContent() {
                           </div>
                         </div>
 
-                        {/* إعداد غلاف القسم (رابط صورة مباشر أو رفع من الجهاز) */}
                         <div className="w-full space-y-2 pt-2 border-t border-slate-200/80">
                           <div className="text-[11px] font-bold text-blue-900">غلاف القسم:</div>
                           <input
-                            type="url"
-                            value={cat.coverImage?.startsWith('http') ? cat.coverImage : ''}
+                            type="text"
+                            value={isDirectOrLocalAssetUrl(cat.coverImage) ? cat.coverImage : ''}
                             onChange={(e) => {
                               const next = normalizedCategories.map((c) =>
                                 c.id === cat.id
@@ -4602,7 +4663,7 @@ function MuzakkiratiPlatformContent() {
                               );
                               setSettings({ ...settings, categories: next });
                             }}
-                            placeholder="رابط صورة غلاف القسم (https://...)"
+                            placeholder="/images/cat-term1.jpg أو https://..."
                             className="w-full bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left"
                             dir="ltr"
                           />
@@ -4822,7 +4883,6 @@ function MuzakkiratiPlatformContent() {
                 </div>
               </div>
             )}
-
             {/* تبويب 4: الكوبونات وعروض تعدد المذكرات المتدرّجة */}
             {adminSubTab === 'coupons' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs sm:text-sm">
@@ -5861,6 +5921,7 @@ function MuzakkiratiPlatformContent() {
                 </div>
               </div>
             )}
+
             {/* تبويب 7: الهوية والتعتيم والسلة وبيانات المعلم والتواصل */}
             {adminSubTab === 'settings' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs sm:text-sm">
@@ -5908,12 +5969,14 @@ function MuzakkiratiPlatformContent() {
                         />
                       )}
                       <input
-                        type="url"
-                        value={settings.heroBgImage?.startsWith('http') ? settings.heroBgImage : ''}
+                        type="text"
+                        value={
+                          isDirectOrLocalAssetUrl(settings.heroBgImage) ? settings.heroBgImage : ''
+                        }
                         onChange={(e) =>
                           setSettings((prev) => ({ ...prev, heroBgImage: e.target.value }))
                         }
-                        placeholder="رابط خلفية مباشر (https://...)"
+                        placeholder="/images/hero-bg.png أو https://..."
                         className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-left"
                         dir="ltr"
                       />
@@ -6016,7 +6079,6 @@ function MuzakkiratiPlatformContent() {
                     </button>
                   </div>
 
-                  {/* تحكم كامل في إضافة/حذف/ترتيب/إلزامية حقول السلة */}
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-black text-slate-900 text-xs sm:text-sm">
@@ -6646,7 +6708,7 @@ function MuzakkiratiPlatformContent() {
         </div>
       )}
 
-      {/* معاينة المذكرة وعارض العينات بالسحب يميناً ويساراً وملء الشاشة */}
+      {/* معاينة المذكرة وعارض العينات المزدوج (PDF + صور بالسحب وملء الشاشة) */}
       {previewProduct && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
           <div
@@ -6676,6 +6738,7 @@ function MuzakkiratiPlatformContent() {
                   onClick={() => {
                     setPreviewProduct(null);
                     setIsSampleFullscreen(false);
+                    setPreviewMode('auto');
                   }}
                   className="p-1.5 rounded-xl bg-white/15 text-white cursor-pointer touch-manipulation"
                 >
@@ -6691,99 +6754,174 @@ function MuzakkiratiPlatformContent() {
                   ...(Array.isArray(previewProduct.sampleImages) ? previewProduct.sampleImages : [])
                 ].map((u) => resolveDirectImageUrl(u));
 
-                return allGallery.length > 0 ? (
-                  <div className="space-y-3">
-                    <div
-                      onTouchStart={(e) => {
-                        touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
-                      }}
-                      onTouchEnd={(e) => {
-                        const startX = touchStartXRef.current;
-                        const endX = e.changedTouches?.[0]?.clientX ?? null;
-                        touchStartXRef.current = null;
-                        if (startX === null || endX === null || allGallery.length <= 1) return;
-                        const diff = endX - startX;
-                        if (Math.abs(diff) > 35) {
-                          if (diff > 0) {
-                            setActiveSampleIndex((prev) =>
-                              prev > 0 ? prev - 1 : allGallery.length - 1
-                            );
-                          } else {
-                            setActiveSampleIndex((prev) =>
-                              prev < allGallery.length - 1 ? prev + 1 : 0
-                            );
-                          }
-                        }
-                      }}
-                      className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center select-none touch-pan-y"
-                    >
-                      <img
-                        src={allGallery[activeSampleIndex] || allGallery[0]}
-                        alt={safeText(previewProduct.title)}
-                        loading="lazy"
-                        className={`w-full object-contain mx-auto transition-all pointer-events-none ${
-                          isSampleFullscreen ? 'max-h-[72vh]' : 'max-h-80 sm:max-h-96'
-                        }`}
-                      />
-                      {renderDiscountBadge(previewProduct)}
+                const pdfUrl = String(previewProduct.samplePdfUrl || '').trim();
+                const hasImages = allGallery.length > 0;
+                const hasPdf = Boolean(pdfUrl);
+                const activeView =
+                  previewMode === 'pdf' && hasPdf
+                    ? 'pdf'
+                    : previewMode === 'images' && hasImages
+                    ? 'images'
+                    : hasPdf && (previewProduct.sampleImages || []).length === 0
+                    ? 'pdf'
+                    : hasImages
+                    ? 'images'
+                    : hasPdf
+                    ? 'pdf'
+                    : 'none';
 
-                      {allGallery.length > 1 && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setActiveSampleIndex((prev) =>
-                                prev > 0 ? prev - 1 : allGallery.length - 1
-                              )
-                            }
-                            className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
-                          >
-                            <ChevronRight className="w-5 h-5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setActiveSampleIndex((prev) =>
-                                prev < allGallery.length - 1 ? prev + 1 : 0
-                              )
-                            }
-                            className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
-                          >
-                            <ChevronLeft className="w-5 h-5" />
-                          </button>
-                          <span className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-slate-900/85 text-white text-xs font-black z-10">
-                            صفحة {activeSampleIndex + 1} من {allGallery.length}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    {allGallery.length > 1 && (
-                      <div className="flex gap-2 overflow-x-auto pb-1">
-                        {allGallery.map((img, idx) => (
-                          <button
-                            type="button"
-                            key={idx}
-                            onClick={() => setActiveSampleIndex(idx)}
-                            className={`w-16 h-20 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer touch-manipulation ${
-                              activeSampleIndex === idx
-                                ? 'border-blue-600'
-                                : 'border-transparent opacity-70'
-                            }`}
-                          >
-                            <img
-                              src={img}
-                              alt=""
-                              loading="lazy"
-                              className="w-full h-full object-cover"
-                            />
-                          </button>
-                        ))}
+                return (
+                  <div className="space-y-3">
+                    {hasImages && hasPdf && (
+                      <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-slate-100 border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode('pdf')}
+                          className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                            activeView === 'pdf'
+                              ? 'bg-rose-600 text-white shadow-sm'
+                              : 'text-slate-700 hover:bg-white'
+                          }`}
+                        >
+                          <FileText className="w-4 h-4" />
+                          <span>معاينة العينة PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode('images')}
+                          className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                            activeView === 'images'
+                              ? 'bg-blue-600 text-white shadow-sm'
+                              : 'text-slate-700 hover:bg-white'
+                          }`}
+                        >
+                          <ImageIcon className="w-4 h-4" />
+                          <span>صور المعاينة ({allGallery.length})</span>
+                        </button>
                       </div>
                     )}
-                  </div>
-                ) : (
-                  <div className="p-6 rounded-2xl bg-slate-100 border border-slate-200 text-center text-xs text-slate-700 font-bold">
-                    لا توجد صور عينات مرفوعة حالياً — يمكنك معاينة الملف الكامل عبر رابط Google Drive بالأسفل.
+
+                    {activeView === 'pdf' && hasPdf && (
+                      <div className="space-y-2.5">
+                        <div className="rounded-2xl overflow-hidden border border-slate-300 bg-slate-100">
+                          <iframe
+                            src={`${pdfUrl}#toolbar=1&view=FitH`}
+                            title={`عينة ${safeText(previewProduct.title)}`}
+                            className={`w-full border-0 ${
+                              isSampleFullscreen ? 'h-[72vh]' : 'h-[420px] sm:h-[500px]'
+                            }`}
+                          />
+                        </div>
+                        <a
+                          href={pdfUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="w-full py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition"
+                        >
+                          <FileText className="w-4 h-4" />
+                          <span>فتح ملف العينة PDF في صفحة كاملة (للموبايل)</span>
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                      </div>
+                    )}
+
+                    {activeView === 'images' && hasImages && (
+                      <>
+                        <div
+                          onTouchStart={(e) => {
+                            touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+                          }}
+                          onTouchEnd={(e) => {
+                            const startX = touchStartXRef.current;
+                            const endX = e.changedTouches?.[0]?.clientX ?? null;
+                            touchStartXRef.current = null;
+                            if (startX === null || endX === null || allGallery.length <= 1) return;
+                            const diff = endX - startX;
+                            if (Math.abs(diff) > 35) {
+                              if (diff > 0) {
+                                setActiveSampleIndex((prev) =>
+                                  prev > 0 ? prev - 1 : allGallery.length - 1
+                                );
+                              } else {
+                                setActiveSampleIndex((prev) =>
+                                  prev < allGallery.length - 1 ? prev + 1 : 0
+                                );
+                              }
+                            }
+                          }}
+                          className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center select-none touch-pan-y"
+                        >
+                          <img
+                            src={allGallery[activeSampleIndex] || allGallery[0]}
+                            alt={safeText(previewProduct.title)}
+                            loading="lazy"
+                            className={`w-full object-contain mx-auto transition-all pointer-events-none ${
+                              isSampleFullscreen ? 'max-h-[72vh]' : 'max-h-80 sm:max-h-96'
+                            }`}
+                          />
+                          {renderDiscountBadge(previewProduct)}
+
+                          {allGallery.length > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveSampleIndex((prev) =>
+                                    prev > 0 ? prev - 1 : allGallery.length - 1
+                                  )
+                                }
+                                className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
+                              >
+                                <ChevronRight className="w-5 h-5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveSampleIndex((prev) =>
+                                    prev < allGallery.length - 1 ? prev + 1 : 0
+                                  )
+                                }
+                                className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
+                              >
+                                <ChevronLeft className="w-5 h-5" />
+                              </button>
+                              <span className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-slate-900/85 text-white text-xs font-black z-10">
+                                صفحة {activeSampleIndex + 1} من {allGallery.length}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        {allGallery.length > 1 && (
+                          <div className="flex gap-2 overflow-x-auto pb-1">
+                            {allGallery.map((img, idx) => (
+                              <button
+                                type="button"
+                                key={idx}
+                                onClick={() => setActiveSampleIndex(idx)}
+                                className={`w-16 h-20 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer touch-manipulation ${
+                                  activeSampleIndex === idx
+                                    ? 'border-blue-600'
+                                    : 'border-transparent opacity-70'
+                                }`}
+                              >
+                                <img
+                                  src={img}
+                                  alt=""
+                                  loading="lazy"
+                                  className="w-full h-full object-cover"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {activeView === 'none' && (
+                      <div className="p-6 rounded-2xl bg-slate-100 border border-slate-200 text-center text-xs text-slate-700 font-bold">
+                        لا توجد عينات مرفوعة حالياً — يمكنك معاينة الملف عبر رابط Google Drive بالأسفل.
+                      </div>
+                    )}
                   </div>
                 );
               })()}
@@ -6838,6 +6976,7 @@ function MuzakkiratiPlatformContent() {
                       addToCart(previewProduct, 'product');
                       setPreviewProduct(null);
                       setIsSampleFullscreen(false);
+                      setPreviewMode('auto');
                     }}
                     className="px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow cursor-pointer"
                   >
