@@ -176,6 +176,7 @@ const DEFAULT_BULK_TIERS = [
     discountType: 'percent',
     discountValue: 15,
     maxDiscount: 150,
+    couponAndBulkMode: 'highest_only',
     enabled: true
   },
   {
@@ -187,6 +188,7 @@ const DEFAULT_BULK_TIERS = [
     discountType: 'percent',
     discountValue: 20,
     maxDiscount: 220,
+    couponAndBulkMode: 'highest_only',
     enabled: true
   },
   {
@@ -198,6 +200,7 @@ const DEFAULT_BULK_TIERS = [
     discountType: 'fixed',
     discountValue: 120,
     maxDiscount: 0,
+    couponAndBulkMode: 'highest_only',
     enabled: false
   }
 ];
@@ -343,8 +346,11 @@ const DEFAULT_SETTINGS = {
   paymentNoteText:
     'يرجى إرسال صورة إيصال التحويل أو الشعار الخاص بك على الواتساب مباشرة بعد تأكيد الطلب.',
   whatsappMessageTemplate: DEFAULT_WHATSAPP_TEMPLATE,
+  deliveredRevenueRecorded: 0,
   deliveredRevenueOffset: 0,
+  deliveredCountRecorded: 0,
   nextOrderCouponEnabled: true,
+  nextOrderCouponMinItems: 1,
   nextOrderCouponDiscountType: 'percent',
   nextOrderCouponValue: 10,
   nextOrderCouponMaxDiscount: 150,
@@ -1017,9 +1023,16 @@ function MuzakkiratiPlatformContent() {
   );
 
   const deliveredRevenueTotal = useMemo(() => {
-    const rawSum = deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-    return Math.max(0, rawSum - Number(settings.deliveredRevenueOffset || 0));
-  }, [deliveredOrders, settings.deliveredRevenueOffset]);
+    const recorded = Number(settings.deliveredRevenueRecorded || 0);
+    const currentVisibleSum = deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+    const baseAmount = Math.max(recorded, currentVisibleSum);
+    return Math.max(0, baseAmount - Number(settings.deliveredRevenueOffset || 0));
+  }, [deliveredOrders, settings.deliveredRevenueRecorded, settings.deliveredRevenueOffset]);
+
+  const deliveredOrdersDisplayCount = useMemo(() => {
+    const recordedCount = Number(settings.deliveredCountRecorded || 0);
+    return Math.max(recordedCount, deliveredOrders.length);
+  }, [deliveredOrders.length, settings.deliveredCountRecorded]);
 
   const isOrderNew = (ord) => {
     if (!ord || !ord.id) return false;
@@ -1164,6 +1177,7 @@ function MuzakkiratiPlatformContent() {
     discountType: 'percent',
     discountValue: 15,
     maxDiscount: 150,
+    couponAndBulkMode: 'highest_only',
     enabled: true
   });
 
@@ -1895,7 +1909,8 @@ function MuzakkiratiPlatformContent() {
           description: 'خصم تلقائي عند تعدد المذكرات',
           conditionsText: `يتطلب ${settings.bulkDiscountMinItems} مذكرات أو أكثر`,
           discountType: 'percent',
-          discountValue: Number(settings.bulkDiscountPercent || 15)
+          discountValue: Number(settings.bulkDiscountPercent || 15),
+          couponAndBulkMode: settings.couponAndBulkMode || 'highest_only'
         };
       }
     }
@@ -1928,7 +1943,7 @@ function MuzakkiratiPlatformContent() {
       }
     }
 
-    const mode = settings.couponAndBulkMode || 'highest_only';
+    const mode = activeTier?.couponAndBulkMode || settings.couponAndBulkMode || 'highest_only';
     let activeDiscount = 0;
     let discountLabel = '';
     const tierTitle = activeTier?.title || 'عرض تعدد المذكرات التلقائي';
@@ -1968,6 +1983,10 @@ function MuzakkiratiPlatformContent() {
       discountLabel = tierTitle;
     }
 
+    const qualifiesForNextCoupon =
+      settings.nextOrderCouponEnabled !== false &&
+      cart.length >= Math.max(1, Number(settings.nextOrderCouponMinItems || 1));
+
     return {
       subtotal,
       bulkDiscount,
@@ -1977,6 +1996,7 @@ function MuzakkiratiPlatformContent() {
       activeDiscount,
       discountLabel,
       couponNotice,
+      qualifiesForNextCoupon,
       total: Math.max(0, subtotal - activeDiscount)
     };
   }, [cart, appliedCoupon, settings, safeBulkTiers]);
@@ -2107,7 +2127,7 @@ function MuzakkiratiPlatformContent() {
     }
 
     let generatedNextCouponCode = '';
-    if (settings.nextOrderCouponEnabled !== false) {
+    if (cartCalculations.qualifiesForNextCoupon) {
       const randSuffix = Math.floor(1000 + Math.random() * 9000);
       const phoneDigits = String(phone1Val || '').replace(/\D/g, '').slice(-3) || 'EDU';
       generatedNextCouponCode = `NEXT-${phoneDigits}${randSuffix}`;
@@ -2436,8 +2456,24 @@ function MuzakkiratiPlatformContent() {
       return;
     }
     const idsToDelete = deliveredOrders.map((o) => o.id);
+    const deletedAmount = deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+    const nextRecordedRevenue = Math.max(
+      Number(settings.deliveredRevenueRecorded || 0),
+      deletedAmount
+    );
+    const nextRecordedCount = Math.max(
+      Number(settings.deliveredCountRecorded || 0),
+      deliveredOrders.length
+    );
+
     const remaining = orders.filter((o) => !idsToDelete.includes(o.id));
     setOrders(remaining);
+    await saveSettings({
+      ...settings,
+      deliveredRevenueRecorded: nextRecordedRevenue,
+      deliveredCountRecorded: nextRecordedCount
+    });
+
     if (db) {
       await Promise.allSettled(
         idsToDelete.map((id) =>
@@ -2449,11 +2485,14 @@ function MuzakkiratiPlatformContent() {
         )
       );
     }
-    showToast(`✓ تم حذف ${idsToDelete.length} طلب مكتمل بنجاح`);
+    showToast(`✓ تم حذف ${idsToDelete.length} طلب مكتمل مع الإبقاء على عدّاد الحسابات`);
   };
 
   const handleResetDeliveredCounter = async () => {
-    const currentRawSum = deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+    const currentRawSum = Math.max(
+      Number(settings.deliveredRevenueRecorded || 0),
+      deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0)
+    );
     await saveSettings({ ...settings, deliveredRevenueOffset: currentRawSum });
     showToast('✓ تم تصفير عدّاد مبلغ الطلبات المسلمة');
   };
@@ -5372,7 +5411,7 @@ function MuzakkiratiPlatformContent() {
                         عروض تعدد المذكرات التلقائية المتدرّجة
                       </h3>
                       <p className="text-xs text-slate-600">
-                        تحكم مستقل في كل عرض وآلية الدمج مع الكوبونات وكوبون الطلب القادم
+                        تحكم مستقل في كل عرض وقاعدة احتسابه مع الكوبونات وكوبون الطلب القادم
                       </p>
                     </div>
                     <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-black text-emerald-900 cursor-pointer">
@@ -5387,39 +5426,9 @@ function MuzakkiratiPlatformContent() {
                     </label>
                   </div>
 
-                  {/* قاعدة احتساب الكوبون مع عروض التعدد */}
-                  <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
-                    <label className="block font-black text-amber-950 text-xs sm:text-sm">
-                      قاعدة احتساب الخصم عند اجتماع كوبون الخصم مع عروض تعدد المذكرات:
-                    </label>
-                    <select
-                      value={settings.couponAndBulkMode || 'highest_only'}
-                      onChange={(e) =>
-                        setSettings({ ...settings, couponAndBulkMode: e.target.value })
-                      }
-                      className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white font-black text-xs text-slate-900"
-                    >
-                      <option value="per_note">
-                        لكل مذكرة من العروض المجمعة (احتساب خصم الكوبون + التعدد لكل مذكرة)
-                      </option>
-                      <option value="highest_only">
-                        احتساب القيمة الأعلى فقط (الأكبر بين الكوبون وعرض التعدد)
-                      </option>
-                      <option value="combine">
-                        الجمع بينهما (احتساب خصم الكوبون + خصم عرض التعدد معاً)
-                      </option>
-                      <option value="coupon_only">
-                        اعتماد خصم الكوبون فقط وإلغاء عرض التعدد عند وجود كوبون
-                      </option>
-                      <option value="bulk_only">
-                        اعتماد عرض التعدد فقط وإلغاء خصم الكوبون عند وجود عرض تعدد
-                      </option>
-                    </select>
-                  </div>
-
-                  {/* إعدادات كوبون الخصم على الطلب القادم لكل معلم لمرة واحدة */}
+                  {/* إعدادات كوبون الخصم على الطلب القادم لكل معلم لمرة واحدة + عدد المذكرات */}
                   <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-black text-indigo-950 text-xs sm:text-sm">
                         كوبون خصم للطلب القادم لكل معلم (كود مختلف لمرة واحدة)
                       </span>
@@ -5437,7 +5446,24 @@ function MuzakkiratiPlatformContent() {
                       </label>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          عدد المذكرات المطلوبة
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={settings.nextOrderCouponMinItems ?? 1}
+                          onChange={(e) =>
+                            setSettings({
+                              ...settings,
+                              nextOrderCouponMinItems: Math.max(1, Number(e.target.value || 1))
+                            })
+                          }
+                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
+                        />
+                      </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
                           نوع الخصم القادم
@@ -5450,7 +5476,7 @@ function MuzakkiratiPlatformContent() {
                               nextOrderCouponDiscountType: e.target.value
                             })
                           }
-                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
+                          className="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
                         >
                           <option value="percent">نسبة مئوية (%)</option>
                           <option value="fixed">مبلغ ثابت (ج.م)</option>
@@ -5474,7 +5500,7 @@ function MuzakkiratiPlatformContent() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          حد أقصى للخصم (ج.م)
+                          حد أقصى (ج.م)
                         </label>
                         <input
                           type="number"
@@ -5547,6 +5573,35 @@ function MuzakkiratiPlatformContent() {
                           </div>
                         </div>
 
+                        {/* قاعدة احتساب الخصم مع الكوبون مستقلة لكل عرض */}
+                        <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1">
+                          <label className="block text-xs font-black text-amber-950">
+                            قاعدة احتساب الخصم مع الكوبون (لهذا العرض):
+                          </label>
+                          <select
+                            value={
+                              tier.couponAndBulkMode || settings.couponAndBulkMode || 'highest_only'
+                            }
+                            onChange={(e) => {
+                              const next = safeBulkTiers.map((t, i) =>
+                                i === idx ? { ...t, couponAndBulkMode: e.target.value } : t
+                              );
+                              setSettings({ ...settings, bulkTiers: next });
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-bold text-xs text-slate-900"
+                          >
+                            <option value="per_note">
+                              لكل مذكرة من العروض المجمعة (خصم الكوبون + التعدد لكل مذكرة)
+                            </option>
+                            <option value="highest_only">
+                              احتساب القيمة الأعلى فقط (الأكبر بين الكوبون وعرض التعدد)
+                            </option>
+                            <option value="combine">الجمع بينهما (الكوبون + عرض التعدد معاً)</option>
+                            <option value="coupon_only">الكوبون فقط عند اجتماع الكوبون مع العرض</option>
+                            <option value="bulk_only">عرض التعدد فقط عند اجتماع الكوبون مع العرض</option>
+                          </select>
+                        </div>
+
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                           <div>
                             <label className="block text-xs font-bold text-slate-600 mb-1">
@@ -5562,7 +5617,7 @@ function MuzakkiratiPlatformContent() {
                                 );
                                 setSettings({ ...settings, bulkTiers: next });
                               }}
-                              className="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
+                              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
                             />
                           </div>
                           <div>
@@ -5577,7 +5632,7 @@ function MuzakkiratiPlatformContent() {
                                 );
                                 setSettings({ ...settings, bulkTiers: next });
                               }}
-                              className="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
+                              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
                             >
                               <option value="percent">نسبة مئوية (%)</option>
                               <option value="fixed">مبلغ ثابت (ج.م)</option>
@@ -5598,7 +5653,7 @@ function MuzakkiratiPlatformContent() {
                                 );
                                 setSettings({ ...settings, bulkTiers: next });
                               }}
-                              className="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
+                              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
                             />
                           </div>
                           <div>
@@ -5616,7 +5671,7 @@ function MuzakkiratiPlatformContent() {
                                 );
                                 setSettings({ ...settings, bulkTiers: next });
                               }}
-                              className="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
+                              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
                             />
                           </div>
                         </div>
@@ -5719,6 +5774,7 @@ function MuzakkiratiPlatformContent() {
                           discountType: 'percent',
                           discountValue: 15,
                           maxDiscount: 150,
+                          couponAndBulkMode: 'highest_only',
                           enabled: true
                         });
                         showToast('تمت إضافة عرض التعدد — اضغط حفظ ونشر');
@@ -5915,7 +5971,7 @@ function MuzakkiratiPlatformContent() {
 
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 font-black text-xs flex items-center gap-2">
-                      <span>إجمالي الطلبات المسلمة ({deliveredOrders.length}):</span>
+                      <span>إجمالي الطلبات المسلمة ({deliveredOrdersDisplayCount}):</span>
                       <span className="text-emerald-700">{deliveredRevenueTotal} ج.م</span>
                       <button
                         type="button"
@@ -5998,6 +6054,22 @@ function MuzakkiratiPlatformContent() {
                               onChange={async (e) => {
                                 const newStatus = e.target.value;
                                 markOrderAsReviewed(ord.id);
+                                const prevStatus = String(ord.status || '');
+                                const wasDelivered = prevStatus.includes('تم التسليم');
+                                const nowDelivered = newStatus.includes('تم التسليم');
+
+                                let nextRecordedRevenue = Number(settings.deliveredRevenueRecorded || 0);
+                                let nextRecordedCount = Number(settings.deliveredCountRecorded || 0);
+                                if (!wasDelivered && nowDelivered) {
+                                  nextRecordedRevenue += Number(ord.total || 0);
+                                  nextRecordedCount += 1;
+                                  await saveSettings({
+                                    ...settings,
+                                    deliveredRevenueRecorded: nextRecordedRevenue,
+                                    deliveredCountRecorded: nextRecordedCount
+                                  });
+                                }
+
                                 const updated = orders.map((o) =>
                                   o.id === ord.id ? { ...o, status: newStatus } : o
                                 );
