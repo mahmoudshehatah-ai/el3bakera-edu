@@ -891,6 +891,11 @@ function MuzakkiratiPlatformContent() {
     }
   });
 
+  useEffect(() => {
+    const name = safeText(settings.platformName, 'العباقرة للمذكرات التعليمية').trim();
+    document.title = `${name} — مذكرات دراسية احترافية باسمك وشعارك`;
+  }, [settings.platformName]);
+
   const [products, setProducts] = useState(() => {
     try {
       const saved = localStorage.getItem('el3bakera_products_v5');
@@ -2291,6 +2296,32 @@ function MuzakkiratiPlatformContent() {
     showToast('تم تسجيل الدخول إلى لوحة الإدارة بنجاح');
   };
 
+  const resolveGithubSamplePdfUrl = (rawPdfUrl) => {
+    const trimmed = String(rawPdfUrl || '').trim();
+    if (!trimmed) return '';
+    if (trimmed.startsWith('/')) {
+      return `${trimmed}#toolbar=1&view=FitH`;
+    }
+    if (trimmed.includes('github.com') && trimmed.includes('/blob/')) {
+      return `${trimmed.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/')}#toolbar=1&view=FitH`;
+    }
+    if (trimmed.toLowerCase().includes('.pdf')) {
+      return `${trimmed}#toolbar=1&view=FitH`;
+    }
+    return trimmed;
+  };
+
+  const matchesSelectedCategorySafe = (item, catId) => {
+    if (catId === 'all') return true;
+    const itemCat = String(item?.categoryId || '').trim();
+    const targetCat = String(catId || '').trim();
+    if (!itemCat) return false;
+    if (itemCat === targetCat) return true;
+    const catObj = normalizedCategories.find((c) => c.id === targetCat);
+    if (catObj && safeText(catObj.name).trim() === itemCat) return true;
+    return false;
+  };
+
   const handleSaveProduct = async (e) => {
     e.preventDefault();
     if (!productForm.title.trim()) {
@@ -2310,8 +2341,18 @@ function MuzakkiratiPlatformContent() {
       : [];
     const mergedSamples = [...existingSamples, ...directSampleUrls];
 
+    const resolvedStageId =
+      String(productForm.stageId || '').trim() || normalizedStages[0]?.id || 'stg_prep';
+    const resolvedGradeId =
+      String(productForm.gradeId || '').trim() || normalizedGrades[0]?.id || 'grd_1795789580003';
+    const resolvedCategoryId =
+      String(productForm.categoryId || '').trim() || normalizedCategories[0]?.id || 'cat_term1';
+
     const productObj = {
       ...productForm,
+      stageId: resolvedStageId,
+      gradeId: resolvedGradeId,
+      categoryId: resolvedCategoryId,
       samplePdfUrl: String(productForm.samplePdfUrl || '').trim(),
       coverImage: finalCover,
       sampleImages: mergedSamples,
@@ -2648,6 +2689,23 @@ function MuzakkiratiPlatformContent() {
       </div>
     );
   };
+
+  const libraryDisplayProducts = useMemo(() => {
+    return visibleProducts.filter((item) => {
+      const matchesCategory = matchesSelectedCategorySafe(item, selectedCategory);
+      const matchesStage =
+        selectedStage === 'all' || String(item.stageId || '').trim() === selectedStage;
+      const matchesGrade =
+        selectedGrade === 'all' || String(item.gradeId || '').trim() === selectedGrade;
+      const q = searchQuery.trim().toLowerCase();
+      const matchesQuery =
+        !q ||
+        safeText(item.title).toLowerCase().includes(q) ||
+        safeText(item.description).toLowerCase().includes(q) ||
+        safeText(item.subject).toLowerCase().includes(q);
+      return matchesCategory && matchesStage && matchesGrade && matchesQuery;
+    });
+  }, [visibleProducts, selectedCategory, selectedStage, selectedGrade, searchQuery, normalizedCategories]);
 
   return (
     <div
@@ -3031,7 +3089,9 @@ function MuzakkiratiPlatformContent() {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
                 {normalizedCategories.map((cat) => {
-                  const count = visibleProducts.filter((p) => p.categoryId === cat.id).length;
+                  const count = visibleProducts.filter((p) =>
+                    matchesSelectedCategorySafe(p, cat.id)
+                  ).length;
                   return (
                     <div
                       key={cat.id}
@@ -3458,8 +3518,8 @@ function MuzakkiratiPlatformContent() {
                 {normalizedStages.map((st) => {
                   const stageCount = visibleProducts.filter(
                     (p) =>
-                      p.stageId === st.id &&
-                      (selectedCategory === 'all' || p.categoryId === selectedCategory)
+                      String(p.stageId || '').trim() === st.id &&
+                      matchesSelectedCategorySafe(p, selectedCategory)
                   ).length;
                   const isSelected = selectedStage === st.id;
                   return (
@@ -3513,8 +3573,8 @@ function MuzakkiratiPlatformContent() {
                   .map((gr) => {
                     const grCount = visibleProducts.filter(
                       (p) =>
-                        p.gradeId === gr.id &&
-                        (selectedCategory === 'all' || p.categoryId === selectedCategory)
+                        String(p.gradeId || '').trim() === gr.id &&
+                        matchesSelectedCategorySafe(p, selectedCategory)
                     ).length;
                     return (
                       <button
@@ -3605,26 +3665,33 @@ function MuzakkiratiPlatformContent() {
                   <Layers className="w-3.5 h-3.5" />
                   <span>جميع الأقسام ({visibleProducts.length})</span>
                 </button>
-                {normalizedCategories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    onClick={() => {
-                      setSelectedCategory(cat.id);
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
-                      selectedCategory === cat.id
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>{cat.name}</span>
-                  </button>
-                ))}
+                {normalizedCategories.map((cat) => {
+                  const catCount = visibleProducts.filter((p) =>
+                    matchesSelectedCategorySafe(p, cat.id)
+                  ).length;
+                  return (
+                    <button
+                      key={cat.id}
+                      onClick={() => {
+                        setSelectedCategory(cat.id);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                        selectedCategory === cat.id
+                          ? 'bg-blue-600 text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>
+                        {cat.name} ({catCount})
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {filteredProducts.length === 0 ? (
+            {libraryDisplayProducts.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
                 <BookOpen className="w-10 h-10 text-slate-300 mx-auto" />
                 <h3 className="text-base sm:text-lg font-black text-slate-800">
@@ -3644,7 +3711,7 @@ function MuzakkiratiPlatformContent() {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                {filteredProducts.map((product) => {
+                {libraryDisplayProducts.map((product) => {
                   const gradeObj = normalizedGrades.find((g) => g.id === product.gradeId);
                   const catObj = normalizedCategories.find((c) => c.id === product.categoryId);
 
@@ -4548,7 +4615,7 @@ function MuzakkiratiPlatformContent() {
 
                       <div className="p-2.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2">
                         <label className="block font-black text-rose-950">
-                          ملف عينة PDF (مسار مثل /samples/exam-p1.pdf أو رابط مباشر)
+                          ملف عينة PDF على GitHub (مسار مثل /samples/exam-p1.pdf أو رابط GitHub)
                         </label>
                         <input
                           type="text"
@@ -5573,7 +5640,6 @@ function MuzakkiratiPlatformContent() {
                           </div>
                         </div>
 
-                        {/* قاعدة احتساب الخصم مع الكوبون مستقلة لكل عرض */}
                         <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1">
                           <label className="block text-xs font-black text-amber-950">
                             قاعدة احتساب الخصم مع الكوبون (لهذا العرض):
@@ -7641,406 +7707,3 @@ function MuzakkiratiPlatformContent() {
                 <div>
                   <h3 className="text-sm sm:text-base font-black text-slate-900">
                     تواصل مع {settings.platformName}
-                  </h3>
-                  <p className="text-xs text-slate-600">اختر وسيلة التواصل المناسبة لك</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsContactModalOpen(false)}
-                className="p-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <a
-                href={`https://wa.me/${String(settings.whatsappNumber || '').replace(/\D/g, '')}`}
-                target="_blank"
-                rel="noreferrer"
-                className="w-full p-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm flex items-center justify-between shadow-sm transition"
-              >
-                <span className="flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4" />
-                  <span>محادثة واتساب مباشرة ({settings.vodafoneCashNumber})</span>
-                </span>
-                <ExternalLink className="w-4 h-4" />
-              </a>
-
-              {safeSocialLinks.map((soc) => (
-                <a
-                  key={soc.id}
-                  href={soc.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full p-3 rounded-2xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-slate-800 hover:text-blue-700 font-bold text-xs sm:text-sm flex items-center justify-between transition"
-                >
-                  <span className="flex items-center gap-2">
-                    {renderSocialIcon(`${soc.label} ${soc.url}`)}
-                    <span>{safeText(soc.label)}</span>
-                  </span>
-                  <ExternalLink className="w-4 h-4 text-slate-500" />
-                </a>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* نافذة تسجيل دخول الإدارة الآمنة مع زر إظهار الرقم السري */}
-      {isAdminModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full p-5 sm:p-8 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">دخول لوحة الإدارة</h3>
-                  <p className="text-xs text-slate-600">مخصص لمدير المنصة فقط</p>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  setIsAdminModalOpen(false);
-                  setShowAdminPin(false);
-                }}
-                className="p-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleGoogleAdminSignIn}
-              className="w-full py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow cursor-pointer"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              <span>تسجيل الدخول بحساب جوجل للمدير (موصى به)</span>
-            </button>
-
-            <form onSubmit={handleAdminLogin} className="space-y-3">
-              <div className="relative">
-                <input
-                  type={showAdminPin ? 'text' : 'password'}
-                  required
-                  value={adminPinInput}
-                  onChange={(e) => setAdminPinInput(e.target.value)}
-                  placeholder="أدخل رمز المرور الخاص بالإدارة..."
-                  className="w-full pl-11 pr-3.5 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-600"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowAdminPin((prev) => !prev)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1 cursor-pointer"
-                  title={showAdminPin ? 'إخفاء رمز المرور' : 'إظهار رمز المرور'}
-                >
-                  {showAdminPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-              <button
-                type="submit"
-                className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow cursor-pointer"
-              >
-                دخول لوحة التحكم
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* معاينة المذكرة وعارض العينات المزدوج (PDF + صور بالسحب وملء الشاشة) */}
-      {previewProduct && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-          <div
-            className={`bg-white overflow-hidden shadow-2xl border border-slate-200 flex flex-col ${
-              isSampleFullscreen
-                ? 'fixed inset-0 w-full h-full rounded-none z-[60]'
-                : 'rounded-2xl sm:rounded-3xl max-w-3xl w-full my-auto max-h-[92vh]'
-            }`}
-          >
-            <div className="bg-slate-900 text-white px-4 sm:px-6 py-3 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <Eye className="w-4 h-4 text-amber-400 shrink-0" />
-                <h3 className="font-black text-xs sm:text-base truncate">
-                  {safeText(previewProduct.title)}
-                </h3>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsSampleFullscreen((prev) => !prev)}
-                  className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 hover:bg-amber-300 text-xs font-black cursor-pointer touch-manipulation"
-                >
-                  {isSampleFullscreen ? 'تصغير العرض' : 'ملء الشاشة'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPreviewProduct(null);
-                    setIsSampleFullscreen(false);
-                    setPreviewMode('auto');
-                  }}
-                  className="p-1.5 rounded-xl bg-white/15 text-white cursor-pointer touch-manipulation"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="p-3.5 sm:p-6 space-y-4 overflow-y-auto flex-1">
-              {(() => {
-                const allGallery = [
-                  ...(previewProduct.coverImage ? [previewProduct.coverImage] : []),
-                  ...(Array.isArray(previewProduct.sampleImages) ? previewProduct.sampleImages : [])
-                ].map((u) => resolveDirectImageUrl(u));
-
-                const pdfUrl = String(previewProduct.samplePdfUrl || '').trim();
-                const hasImages = allGallery.length > 0;
-                const hasPdf = Boolean(pdfUrl);
-                const activeView =
-                  previewMode === 'pdf' && hasPdf
-                    ? 'pdf'
-                    : previewMode === 'images' && hasImages
-                    ? 'images'
-                    : hasPdf && (previewProduct.sampleImages || []).length === 0
-                    ? 'pdf'
-                    : hasImages
-                    ? 'images'
-                    : hasPdf
-                    ? 'pdf'
-                    : 'none';
-
-                return (
-                  <div className="space-y-2.5">
-                    {hasImages && hasPdf && (
-                      <div className="flex items-center gap-2 p-1 rounded-2xl bg-slate-100 border border-slate-200">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewMode('pdf')}
-                          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                            activeView === 'pdf'
-                              ? 'bg-rose-600 text-white shadow-sm'
-                              : 'text-slate-700 hover:bg-white'
-                          }`}
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>معاينة العينة PDF</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewMode('images')}
-                          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                            activeView === 'images'
-                              ? 'bg-blue-600 text-white shadow-sm'
-                              : 'text-slate-700 hover:bg-white'
-                          }`}
-                        >
-                          <ImageIcon className="w-3.5 h-3.5" />
-                          <span>صور المعاينة ({allGallery.length})</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {activeView === 'pdf' && hasPdf && (
-                      <div className="space-y-2">
-                        <div className="rounded-2xl overflow-hidden border border-slate-300 bg-slate-100">
-                          <iframe
-                            src={`${pdfUrl}#toolbar=1&view=FitH`}
-                            title={`عينة ${safeText(previewProduct.title)}`}
-                            className={`w-full border-0 ${
-                              isSampleFullscreen ? 'h-[72vh]' : 'h-[360px] sm:h-[480px]'
-                            }`}
-                          />
-                        </div>
-                        <a
-                          href={pdfUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="w-full py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm transition"
-                        >
-                          <FileText className="w-4 h-4" />
-                          <span>فتح ملف العينة PDF في صفحة كاملة (للموبايل)</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
-                    )}
-
-                    {activeView === 'images' && hasImages && (
-                      <>
-                        <div
-                          onTouchStart={(e) => {
-                            touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
-                          }}
-                          onTouchEnd={(e) => {
-                            const startX = touchStartXRef.current;
-                            const endX = e.changedTouches?.[0]?.clientX ?? null;
-                            touchStartXRef.current = null;
-                            if (startX === null || endX === null || allGallery.length <= 1) return;
-                            const diff = endX - startX;
-                            if (Math.abs(diff) > 35) {
-                              if (diff > 0) {
-                                setActiveSampleIndex((prev) =>
-                                  prev > 0 ? prev - 1 : allGallery.length - 1
-                                );
-                              } else {
-                                setActiveSampleIndex((prev) =>
-                                  prev < allGallery.length - 1 ? prev + 1 : 0
-                                );
-                              }
-                            }
-                          }}
-                          className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center select-none touch-pan-y"
-                        >
-                          <img
-                            src={allGallery[activeSampleIndex] || allGallery[0]}
-                            alt={safeText(previewProduct.title)}
-                            loading="lazy"
-                            className={`w-full object-contain mx-auto transition-all pointer-events-none ${
-                              isSampleFullscreen ? 'max-h-[72vh]' : 'max-h-72 sm:max-h-96'
-                            }`}
-                          />
-                          {renderDiscountBadge(previewProduct)}
-
-                          {allGallery.length > 1 && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setActiveSampleIndex((prev) =>
-                                    prev > 0 ? prev - 1 : allGallery.length - 1
-                                  )
-                                }
-                                className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
-                              >
-                                <ChevronRight className="w-5 h-5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setActiveSampleIndex((prev) =>
-                                    prev < allGallery.length - 1 ? prev + 1 : 0
-                                  )
-                                }
-                                className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
-                              >
-                                <ChevronLeft className="w-5 h-5" />
-                              </button>
-                              <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-slate-900/85 text-white text-xs font-black z-10">
-                                صفحة {activeSampleIndex + 1} من {allGallery.length}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                        {allGallery.length > 1 && (
-                          <div className="flex gap-2 overflow-x-auto pb-1">
-                            {allGallery.map((img, idx) => (
-                              <button
-                                type="button"
-                                key={idx}
-                                onClick={() => setActiveSampleIndex(idx)}
-                                className={`w-14 h-16 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer touch-manipulation ${
-                                  activeSampleIndex === idx
-                                    ? 'border-blue-600'
-                                    : 'border-transparent opacity-70'
-                                }`}
-                              >
-                                <img
-                                  src={img}
-                                  alt=""
-                                  loading="lazy"
-                                  className="w-full h-full object-cover"
-                                />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </>
-                    )}
-
-                    {activeView === 'none' && (
-                      <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 text-center text-xs text-slate-700 font-bold">
-                        لا توجد عينات مرفوعة حالياً — يمكنك معاينة الملف عبر رابط Google Drive بالأسفل.
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {settings.generalNoticePosition === 'top' && renderGeneralNoticeBox()}
-              {settings.tipNoticePosition === 'above-desc' &&
-                renderProductTipBox(previewProduct.tipText, false)}
-
-              <div className="space-y-1.5">
-                <h4 className="text-base sm:text-xl font-black text-slate-900">
-                  {safeText(previewProduct.title)}
-                </h4>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  {safeText(previewProduct.description)}
-                </p>
-              </div>
-
-              {(settings.tipNoticePosition === 'below-desc' || !settings.tipNoticePosition) &&
-                renderProductTipBox(previewProduct.tipText, false)}
-
-              {(settings.generalNoticePosition === 'bottom' || !settings.generalNoticePosition) &&
-                renderGeneralNoticeBox()}
-
-              {settings.tipNoticePosition === 'before-actions' &&
-                renderProductTipBox(previewProduct.tipText, false)}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
-                <div>
-                  <span className="text-xl sm:text-2xl font-black text-blue-600">
-                    {previewProduct.price} ج.م
-                  </span>
-                  {Number(previewProduct.oldPrice) > Number(previewProduct.price) && (
-                    <span className="text-xs sm:text-sm text-slate-500 line-through mr-2">
-                      {previewProduct.oldPrice} ج.م
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {previewProduct.driveSampleUrl && (
-                    <a
-                      href={previewProduct.driveSampleUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-black inline-flex items-center gap-1 hover:bg-emerald-100"
-                    >
-                      <span>معاينة Google Drive</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      addToCart(previewProduct, 'product');
-                      setPreviewProduct(null);
-                      setIsSampleFullscreen(false);
-                      setPreviewMode('auto');
-                    }}
-                    className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow cursor-pointer"
-                  >
-                    اطلبها مخصصة باسمك
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default function App() {
-  return (
-    <PlatformErrorBoundary>
-      <MuzakkiratiPlatformContent />
-    </PlatformErrorBoundary>
-  );
-}
