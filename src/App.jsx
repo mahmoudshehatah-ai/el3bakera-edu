@@ -287,8 +287,11 @@ const DEFAULT_WHATSAPP_TEMPLATE = `السلام عليكم، أرغب في طل�
 
 *رقم الطلب:* {orderId}
 {fieldsSummary}
-*المذكرات المطلوبة:*
+
+*━━━━━━━━━━━━━━━━━━━━*
+*📚 المذكرات المطلوبة:*
 {items}
+*━━━━━━━━━━━━━━━━━━━━*
 
 *الإجمالي قبل الخصم:* {subtotal} ج.م
 {discountLine}*الصافي المطلوب:* {total} ج.م
@@ -1892,7 +1895,7 @@ function MuzakkiratiPlatformContent() {
       isSavingRef.current = false;
     }, 2000);
   };
-  const filteredProducts = useMemo(() => {
+const filteredProducts = useMemo(() => {
     return visibleProducts.filter((item) => {
       const matchesCategory = selectedCategory === 'all' || item.categoryId === selectedCategory;
       const matchesStage = selectedStage === 'all' || item.stageId === selectedStage;
@@ -2259,7 +2262,7 @@ function MuzakkiratiPlatformContent() {
     }
 
     const itemsLines = cart
-      .map((i, idx) => `${idx + 1}. ${i.title} (${i.price} ج.م)`)
+      .map((i, idx) => `• ${idx + 1}. ${i.title} (${i.price} ج.م)`)
       .join('\n');
 
     const paymentLines = visiblePaymentMethods.map(
@@ -2352,19 +2355,16 @@ function MuzakkiratiPlatformContent() {
   const resolveGithubSamplePdfUrl = (rawPdfUrl) => {
     const trimmed = String(rawPdfUrl || '').trim();
     if (!trimmed) return '';
-    if (trimmed.startsWith('/')) {
-      return `${trimmed}#toolbar=1&view=FitH`;
+    let cleanUrl = trimmed;
+    if (cleanUrl.startsWith('samples/') || cleanUrl.startsWith('images/')) {
+      cleanUrl = `/${cleanUrl}`;
+    } else if (cleanUrl.includes('github.com') && cleanUrl.includes('/blob/')) {
+      cleanUrl = cleanUrl.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/');
     }
-    if (trimmed.startsWith('samples/') || trimmed.startsWith('images/')) {
-      return `/${trimmed}#toolbar=1&view=FitH`;
-    }
-    if (trimmed.includes('github.com') && trimmed.includes('/blob/')) {
-      return `${trimmed.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/')}#toolbar=1&view=FitH`;
-    }
-    if (trimmed.toLowerCase().includes('.pdf')) {
-      return `${trimmed}#toolbar=1&view=FitH`;
-    }
-    return trimmed;
+    const absolutePdfUrl = cleanUrl.startsWith('/')
+      ? `${window.location.origin}${cleanUrl}`
+      : cleanUrl;
+    return `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(absolutePdfUrl)}`;
   };
 
   const matchesSelectedCategorySafe = (item, catId) => {
@@ -4136,6 +4136,7 @@ function MuzakkiratiPlatformContent() {
                     }
                     return matched.map((ord) => {
                       const isNew = isOrderNew(ord);
+                      const ordItems = Array.isArray(ord.items) ? ord.items : [];
                       return (
                         <div
                           key={ord.id}
@@ -4161,6 +4162,28 @@ function MuzakkiratiPlatformContent() {
                               {safeText(ord.status, 'قيد المراجعة')}
                             </span>
                           </div>
+                          {ordItems.length > 0 && (
+                            <div className="p-2.5 rounded-xl bg-white border border-blue-100 space-y-1">
+                              <div className="text-[11px] font-black text-blue-950">
+                                المذكرات المطلوبة ({ordItems.length}):
+                              </div>
+                              {ordItems.map((it, iIdx) => (
+                                <div
+                                  key={it.id || iIdx}
+                                  className="text-xs font-bold text-slate-800 flex items-center justify-between gap-2"
+                                >
+                                  <span>
+                                    {iIdx + 1}. {safeText(it.title || it.name, 'مذكرة')}
+                                  </span>
+                                  {it.price !== undefined && (
+                                    <span className="text-blue-600 font-black shrink-0">
+                                      {it.price} ج.م
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
                           <div className="text-xs text-slate-700 space-y-1">
                             <div>
                               المعلم:{' '}
@@ -6159,6 +6182,7 @@ function MuzakkiratiPlatformContent() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                     {cleanOrders.map((ord) => {
                       const isNew = isOrderNew(ord);
+                      const ordItems = Array.isArray(ord.items) ? ord.items : [];
                       return (
                         <div
                           key={ord.id}
@@ -6169,7 +6193,7 @@ function MuzakkiratiPlatformContent() {
                               : 'bg-slate-50 border-slate-200'
                           }`}
                         >
-                          <div className="space-y-1">
+                          <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5">
                                 <span className="font-black text-xs sm:text-sm text-slate-900">
@@ -6193,6 +6217,30 @@ function MuzakkiratiPlatformContent() {
                               السلسلة: {safeText(ord.seriesName, 'غير محدد')} • الإجمالي:{' '}
                               <span className="font-black text-blue-600">{ord.total || 0} ج.م</span>
                             </div>
+
+                            {ordItems.length > 0 && (
+                              <div className="p-2.5 rounded-xl bg-white border border-blue-200/80 space-y-1">
+                                <div className="text-[11px] font-black text-blue-950">
+                                  المذكرات المطلوبة ({ordItems.length}):
+                                </div>
+                                {ordItems.map((it, iIdx) => (
+                                  <div
+                                    key={it.id || iIdx}
+                                    className="text-xs font-bold text-slate-800 flex items-center justify-between gap-2"
+                                  >
+                                    <span>
+                                      {iIdx + 1}. {safeText(it.title || it.name, 'مذكرة')}
+                                    </span>
+                                    {it.price !== undefined && (
+                                      <span className="text-blue-600 font-black shrink-0">
+                                        {it.price} ج.م
+                                      </span>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
                             {ord.nextOrderCoupon && (
                               <div className="text-xs text-indigo-800 font-bold bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
                                 كوبون الطلب القادم: {safeText(ord.nextOrderCoupon)}
