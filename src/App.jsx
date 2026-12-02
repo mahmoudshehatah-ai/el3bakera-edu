@@ -940,6 +940,8 @@ function MuzakkiratiPlatformContent() {
     }
   });
 
+  const [showSingleUseCoupons, setShowSingleUseCoupons] = useState(false);
+
   const [orders, setOrders] = useState([]);
   const [seenOrderIds, setSeenOrderIds] = useState(() => {
     try {
@@ -962,6 +964,8 @@ function MuzakkiratiPlatformContent() {
 
   const [cart, setCart] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const isSubmittingOrderRef = useRef(false);
   const [lastSubmittedOrder, setLastSubmittedOrder] = useState(null);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
@@ -1063,10 +1067,10 @@ function MuzakkiratiPlatformContent() {
     return st.includes('جديد') || st.includes('قيد المراجعة');
   };
 
-  const newOrdersCount = useMemo(
-    () => cleanOrders.filter((o) => isOrderNew(o)).length,
-    [cleanOrders, seenOrderIds]
-  );
+  const newOrdersCount = useMemo(() => {
+    if (!isAdminAuthenticated) return 0;
+    return cleanOrders.filter((o) => isOrderNew(o)).length;
+  }, [cleanOrders, seenOrderIds, isAdminAuthenticated]);
 
   const markOrderAsReviewed = (orderId) => {
     if (!orderId) return;
@@ -1082,6 +1086,24 @@ function MuzakkiratiPlatformContent() {
 
   useEffect(() => {
     const onPopState = (event) => {
+      if (previewProduct) {
+        setPreviewProduct(null);
+        setIsSampleFullscreen(false);
+        setPreviewMode('auto');
+        return;
+      }
+      if (isCartOpen) {
+        setIsCartOpen(false);
+        return;
+      }
+      if (isContactModalOpen) {
+        setIsContactModalOpen(false);
+        return;
+      }
+      if (isAdminModalOpen) {
+        setIsAdminModalOpen(false);
+        return;
+      }
       const targetTab = event.state?.tab || 'home';
       setActiveTab(targetTab);
       try {
@@ -1090,7 +1112,7 @@ function MuzakkiratiPlatformContent() {
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [previewProduct, isCartOpen, isContactModalOpen, isAdminModalOpen]);
 
   const navigateToTabWithHistory = (newTab) => {
     if (newTab === activeTab) return;
@@ -1104,28 +1126,55 @@ function MuzakkiratiPlatformContent() {
         newTab === 'admin' ? '#admin' : `#${newTab}`
       );
     } catch {}
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   };
 
   const handleMobileAndUiBack = () => {
+    if (previewProduct) {
+      setPreviewProduct(null);
+      setIsSampleFullscreen(false);
+      setPreviewMode('auto');
+      return;
+    }
+    if (isCartOpen) {
+      setIsCartOpen(false);
+      return;
+    }
+    if (isContactModalOpen) {
+      setIsContactModalOpen(false);
+      return;
+    }
+    if (isAdminModalOpen) {
+      setIsAdminModalOpen(false);
+      return;
+    }
+
+    let nextTab = 'home';
     if (tabHistory.length > 1) {
       const nextHistory = tabHistory.slice(0, -1);
-      const prevTab = nextHistory[nextHistory.length - 1] || 'home';
+      nextTab = nextHistory[nextHistory.length - 1] || 'home';
       setTabHistory(nextHistory);
-      setActiveTab(prevTab);
-      try {
-        localStorage.setItem('el3bakera_active_tab', prevTab);
-      } catch {}
     } else {
-      setActiveTab('home');
       setTabHistory(['home']);
-      try {
-        localStorage.setItem('el3bakera_active_tab', 'home');
-      } catch {}
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
 
+    if (nextTab === 'admin' && !isAdminAuthenticated) {
+      nextTab = 'home';
+    }
+
+    setActiveTab(nextTab);
+    try {
+      localStorage.setItem('el3bakera_active_tab', nextTab);
+      if (window.location.hash === '#admin' && nextTab !== 'admin') {
+        window.history.replaceState(
+          { tab: nextTab },
+          '',
+          window.location.pathname + window.location.search
+        );
+      }
+    } catch {}
+    window.scrollTo(0, 0);
+  };
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -1253,7 +1302,7 @@ function MuzakkiratiPlatformContent() {
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
-    setTimeout(() => setToast(null), 3500);
+    setTimeout(() => setToast(null), 3200);
   };
 
   const copyTextToClipboard = (textToCopy, successLabel = 'تم النسخ') => {
@@ -1466,6 +1515,27 @@ function MuzakkiratiPlatformContent() {
   useEffect(() => {
     if (!db) return;
 
+    let cachedMediaMap = null;
+    const loadMediaMapOnce = async () => {
+      if (cachedMediaMap) return cachedMediaMap;
+      const map = {};
+      try {
+        const mediaSnap = await getDocs(
+          collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config')
+        );
+        mediaSnap.forEach((mDoc) => {
+          if (mDoc.id.startsWith('media_')) {
+            const mData = mDoc.data();
+            if (mData?.dataUrl) {
+              map[mDoc.id] = mData.dataUrl;
+            }
+          }
+        });
+      } catch {}
+      cachedMediaMap = map;
+      return map;
+    };
+
     const settingsRef = doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main');
     const unsubSettings = onSnapshot(
       settingsRef,
@@ -1473,20 +1543,7 @@ function MuzakkiratiPlatformContent() {
         setCloudSyncStatus('connected');
         if (snap.exists() && !isSavingRef.current) {
           const cloudData = snap.data();
-          let mediaMap = {};
-          try {
-            const mediaSnap = await getDocs(
-              collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config')
-            );
-            mediaSnap.forEach((mDoc) => {
-              if (mDoc.id.startsWith('media_')) {
-                const mData = mDoc.data();
-                if (mData?.dataUrl) {
-                  mediaMap[mDoc.id] = mData.dataUrl;
-                }
-              }
-            });
-          } catch {}
+          const mediaMap = await loadMediaMapOnce();
 
           setSettings((prev) => {
             const mergedCategories = (
@@ -1558,21 +1615,7 @@ function MuzakkiratiPlatformContent() {
       async (snapshot) => {
         if (!snapshot.empty && !isSavingRef.current) {
           const cloudList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-
-          let mediaMap = {};
-          try {
-            const mediaSnap = await getDocs(
-              collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config')
-            );
-            mediaSnap.forEach((mDoc) => {
-              if (mDoc.id.startsWith('media_')) {
-                const mData = mDoc.data();
-                if (mData?.dataUrl) {
-                  mediaMap[mDoc.id] = mData.dataUrl;
-                }
-              }
-            });
-          } catch {}
+          const mediaMap = await loadMediaMapOnce();
 
           let samplesColMap = {};
           try {
@@ -1895,7 +1938,8 @@ function MuzakkiratiPlatformContent() {
       isSavingRef.current = false;
     }, 2000);
   };
-const filteredProducts = useMemo(() => {
+
+  const filteredProducts = useMemo(() => {
     return visibleProducts.filter((item) => {
       const matchesCategory = selectedCategory === 'all' || item.categoryId === selectedCategory;
       const matchesStage = selectedStage === 'all' || item.stageId === selectedStage;
@@ -2121,6 +2165,9 @@ const filteredProducts = useMemo(() => {
   };
 
   const handleCheckoutWhatsApp = async () => {
+    if (isSubmittingOrderRef.current || isSubmittingOrder) return;
+    if (cart.length === 0) return;
+
     for (const fld of activeCheckoutFields) {
       if (fld.required) {
         const val = String(getFieldValue(fld) || '').trim();
@@ -2130,202 +2177,224 @@ const filteredProducts = useMemo(() => {
         }
       }
     }
-    if (cart.length === 0) return;
 
-    const fieldLines = activeCheckoutFields.map((fld) => {
-      const rawVal = String(getFieldValue(fld) || '').trim();
-      const emptyFallback = fld.type === 'textarea' ? 'لا يوجد' : 'غير محدد';
-      return `*${safeText(fld.label)}:* ${rawVal || emptyFallback}`;
-    });
+    isSubmittingOrderRef.current = true;
+    setIsSubmittingOrder(true);
 
-    const primaryTeacherField = activeCheckoutFields.find(
-      (f) => f.key === 'teacherName' || safeText(f.label).includes('اسم المعلم')
-    );
-    const primaryPhoneField = activeCheckoutFields.find(
-      (f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف')
-    );
-    const primarySeriesField = activeCheckoutFields.find(
-      (f) => f.key === 'seriesName' || safeText(f.label).includes('اسم السلسلة')
-    );
-    const primaryLogoField = activeCheckoutFields.find(
-      (f) =>
-        f.key === 'textLogo' ||
-        safeText(f.label).toLowerCase().includes('شعار') ||
-        safeText(f.label).toLowerCase().includes('logo')
-    );
+    try {
+      const snapshotCart = [...cart];
+      const snapshotCalculations = { ...cartCalculations };
+      const snapshotAppliedCoupon = appliedCoupon ? { ...appliedCoupon } : null;
 
-    const teacherNameVal =
-      (primaryTeacherField ? String(getFieldValue(primaryTeacherField) || '').trim() : '') ||
-      String(customerForm.teacherName || '').trim() ||
-      'غير محدد';
-    const phone1Val =
-      (primaryPhoneField ? String(getFieldValue(primaryPhoneField) || '').trim() : '') ||
-      String(customerForm.phone1 || '').trim();
-    const seriesNameVal =
-      (primarySeriesField ? String(getFieldValue(primarySeriesField) || '').trim() : '') ||
-      String(customerForm.seriesName || '').trim();
-    const textLogoVal =
-      (primaryLogoField ? String(getFieldValue(primaryLogoField) || '').trim() : '') ||
-      String(customerForm.textLogo || '').trim();
+      const fieldLines = activeCheckoutFields.map((fld) => {
+        const rawVal = String(getFieldValue(fld) || '').trim();
+        const emptyFallback = fld.type === 'textarea' ? 'لا يوجد' : 'غير محدد';
+        return `*${safeText(fld.label)}:* ${rawVal || emptyFallback}`;
+      });
 
-    let nextCouponsList = coupons;
-    if (appliedCoupon && appliedCoupon.singleUse) {
-      const updatedUsedCoupon = { ...appliedCoupon, used: true, active: false };
-      nextCouponsList = coupons.map((c) => (c.id === appliedCoupon.id ? updatedUsedCoupon : c));
-      setCoupons(nextCouponsList);
-      await idbSet('coupons_v5', nextCouponsList);
-      if (db) {
-        try {
-          await setDoc(
-            doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', updatedUsedCoupon.id),
-            updatedUsedCoupon,
-            { merge: true }
-          );
-        } catch {}
-      }
-    }
+      const primaryTeacherField = activeCheckoutFields.find(
+        (f) => f.key === 'teacherName' || safeText(f.label).includes('اسم المعلم')
+      );
+      const primaryPhoneField = activeCheckoutFields.find(
+        (f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف')
+      );
+      const primarySeriesField = activeCheckoutFields.find(
+        (f) => f.key === 'seriesName' || safeText(f.label).includes('اسم السلسلة')
+      );
+      const primaryLogoField = activeCheckoutFields.find(
+        (f) =>
+          f.key === 'textLogo' ||
+          safeText(f.label).toLowerCase().includes('شعار') ||
+          safeText(f.label).toLowerCase().includes('logo')
+      );
 
-    let generatedNextCouponCode = '';
-    if (cartCalculations.qualifiesForNextCoupon) {
-      const randSuffix = Math.floor(1000 + Math.random() * 9000);
-      const phoneDigits = String(phone1Val || '').replace(/\D/g, '').slice(-3) || 'EDU';
-      generatedNextCouponCode = `NEXT-${phoneDigits}${randSuffix}`;
-      const nextOrderCouponObj = {
-        id: `cp_next_${Date.now()}`,
-        code: generatedNextCouponCode,
-        discountType: settings.nextOrderCouponDiscountType || 'percent',
-        discountPercent:
-          (settings.nextOrderCouponDiscountType || 'percent') === 'percent'
-            ? Number(settings.nextOrderCouponValue ?? 10)
-            : 0,
-        fixedAmount:
-          settings.nextOrderCouponDiscountType === 'fixed'
-            ? Number(settings.nextOrderCouponValue ?? 30)
-            : 0,
-        maxDiscount: Number(settings.nextOrderCouponMaxDiscount ?? 150),
-        allowWithBundles: false,
-        allowWithBulk: false,
-        singleUse: true,
-        used: false,
-        ownerTeacher: teacherNameVal,
-        ownerPhone: phone1Val,
-        active: true
-      };
-      nextCouponsList = [nextOrderCouponObj, ...nextCouponsList];
-      setCoupons(nextCouponsList);
-      await idbSet('coupons_v5', nextCouponsList);
-      if (db) {
-        try {
-          await setDoc(
-            doc(
-              db,
-              'artifacts',
-              PRIMARY_APP_ID,
-              'public',
-              'data',
-              'coupons',
-              nextOrderCouponObj.id
-            ),
-            nextOrderCouponObj,
-            { merge: true }
-          );
-        } catch {}
-      }
-    }
+      const teacherNameVal =
+        (primaryTeacherField ? String(getFieldValue(primaryTeacherField) || '').trim() : '') ||
+        String(customerForm.teacherName || '').trim() ||
+        'غير محدد';
+      const phone1Val =
+        (primaryPhoneField ? String(getFieldValue(primaryPhoneField) || '').trim() : '') ||
+        String(customerForm.phone1 || '').trim();
+      const seriesNameVal =
+        (primarySeriesField ? String(getFieldValue(primarySeriesField) || '').trim() : '') ||
+        String(customerForm.seriesName || '').trim();
+      const textLogoVal =
+        (primaryLogoField ? String(getFieldValue(primaryLogoField) || '').trim() : '') ||
+        String(customerForm.textLogo || '').trim();
 
-    const orderId = `ORD-${Date.now().toString().slice(-6)}`;
-    const newOrder = {
-      id: orderId,
-      recordType: 'notebook_order',
-      teacherName: teacherNameVal,
-      phone1: phone1Val,
-      seriesName: seriesNameVal,
-      textLogo: textLogoVal,
-      nextOrderCoupon: generatedNextCouponCode || '',
-      extraFields: dynamicFieldValues,
-      items: cart.map((i) => ({ id: i.id, title: i.title, price: i.price })),
-      subtotal: cartCalculations.subtotal,
-      discount: cartCalculations.activeDiscount,
-      total: cartCalculations.total,
-      status: 'طلب جديد — قيد المراجعة والتجهيز',
-      createdAt: new Date().toISOString()
-    };
-
-    setOrders((prev) => [newOrder, ...prev]);
-    if (db) {
-      try {
-        await setDoc(
-          doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', orderId),
-          newOrder
+      let nextCouponsList = coupons;
+      if (snapshotAppliedCoupon && snapshotAppliedCoupon.singleUse) {
+        const updatedUsedCoupon = { ...snapshotAppliedCoupon, used: true, active: false };
+        nextCouponsList = coupons.map((c) =>
+          c.id === snapshotAppliedCoupon.id ? updatedUsedCoupon : c
         );
-      } catch {}
-    }
+        setCoupons(nextCouponsList);
+        await idbSet('coupons_v5', nextCouponsList);
+        if (db) {
+          try {
+            await setDoc(
+              doc(
+                db,
+                'artifacts',
+                PRIMARY_APP_ID,
+                'public',
+                'data',
+                'coupons',
+                updatedUsedCoupon.id
+              ),
+              updatedUsedCoupon,
+              { merge: true }
+            );
+          } catch {}
+        }
+      }
 
-    const itemsLines = cart
-      .map((i, idx) => `• ${idx + 1}. ${i.title} (${i.price} ج.م)`)
-      .join('\n');
+      let generatedNextCouponCode = '';
+      if (snapshotCalculations.qualifiesForNextCoupon) {
+        const randSuffix = Math.floor(1000 + Math.random() * 9000);
+        const phoneDigits = String(phone1Val || '').replace(/\D/g, '').slice(-3) || 'EDU';
+        generatedNextCouponCode = `NEXT-${phoneDigits}${randSuffix}`;
+        const nextOrderCouponObj = {
+          id: `cp_next_${Date.now()}`,
+          code: generatedNextCouponCode,
+          discountType: settings.nextOrderCouponDiscountType || 'percent',
+          discountPercent:
+            (settings.nextOrderCouponDiscountType || 'percent') === 'percent'
+              ? Number(settings.nextOrderCouponValue ?? 10)
+              : 0,
+          fixedAmount:
+            settings.nextOrderCouponDiscountType === 'fixed'
+              ? Number(settings.nextOrderCouponValue ?? 30)
+              : 0,
+          maxDiscount: Number(settings.nextOrderCouponMaxDiscount ?? 150),
+          allowWithBundles: false,
+          allowWithBulk: false,
+          singleUse: true,
+          used: false,
+          ownerTeacher: teacherNameVal,
+          ownerPhone: phone1Val,
+          active: true
+        };
+        nextCouponsList = [nextOrderCouponObj, ...nextCouponsList];
+        setCoupons(nextCouponsList);
+        await idbSet('coupons_v5', nextCouponsList);
+        if (db) {
+          try {
+            await setDoc(
+              doc(
+                db,
+                'artifacts',
+                PRIMARY_APP_ID,
+                'public',
+                'data',
+                'coupons',
+                nextOrderCouponObj.id
+              ),
+              nextOrderCouponObj,
+              { merge: true }
+            );
+          } catch {}
+        }
+      }
 
-    const paymentLines = visiblePaymentMethods.map(
-      (pm) => `*${safeText(pm.label)}:* ${safeText(pm.value)}`
-    );
-    if (showPaymentNote) {
-      paymentLines.push(`*ملحوظة الدفع:* ${paymentNoteTextValue}`);
-    }
-    const paymentSummaryStr = paymentLines.join('\n');
+      const orderId = `ORD-${Date.now().toString().slice(-6)}`;
+      const newOrder = {
+        id: orderId,
+        recordType: 'notebook_order',
+        teacherName: teacherNameVal,
+        phone1: phone1Val,
+        seriesName: seriesNameVal,
+        textLogo: textLogoVal,
+        nextOrderCoupon: generatedNextCouponCode || '',
+        extraFields: dynamicFieldValues,
+        items: snapshotCart.map((i) => ({ id: i.id, title: i.title, price: i.price })),
+        subtotal: snapshotCalculations.subtotal,
+        discount: snapshotCalculations.activeDiscount,
+        total: snapshotCalculations.total,
+        status: 'طلب جديد — قيد المراجعة والتجهيز',
+        createdAt: new Date().toISOString()
+      };
 
-    const discountLineStr =
-      cartCalculations.activeDiscount > 0
-        ? `*الخصم (${cartCalculations.discountLabel}):* -${cartCalculations.activeDiscount} ج.م\n`
+      setOrders((prev) => [newOrder, ...prev]);
+      if (db) {
+        try {
+          await setDoc(
+            doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', orderId),
+            newOrder
+          );
+        } catch {}
+      }
+
+      const itemsLines = snapshotCart
+        .map((i, idx) => `• ${idx + 1}. ${i.title} (${i.price} ج.م)`)
+        .join('\n');
+
+      const paymentLines = visiblePaymentMethods.map(
+        (pm) => `*${safeText(pm.label)}:* ${safeText(pm.value)}`
+      );
+      if (showPaymentNote) {
+        paymentLines.push(`*ملحوظة الدفع:* ${paymentNoteTextValue}`);
+      }
+      const paymentSummaryStr = paymentLines.join('\n');
+
+      const discountLineStr =
+        snapshotCalculations.activeDiscount > 0
+          ? `*الخصم (${snapshotCalculations.discountLabel}):* -${snapshotCalculations.activeDiscount} ج.م\n`
+          : '';
+
+      const nextCouponDesc =
+        settings.nextOrderCouponDiscountType === 'fixed'
+          ? `خصم ${Number(settings.nextOrderCouponValue ?? 30)} ج.م`
+          : `خصم ${Number(settings.nextOrderCouponValue ?? 10)}%`;
+      const nextCouponLineStr = generatedNextCouponCode
+        ? `*${safeText(
+            settings.nextOrderCouponLabel,
+            'كوبون خصم لطلبك القادم (صالح لمرة واحدة):'
+          )}* ${generatedNextCouponCode} (${nextCouponDesc})`
         : '';
 
-    const nextCouponDesc =
-      settings.nextOrderCouponDiscountType === 'fixed'
-        ? `خصم ${Number(settings.nextOrderCouponValue ?? 30)} ج.م`
-        : `خصم ${Number(settings.nextOrderCouponValue ?? 10)}%`;
-    const nextCouponLineStr = generatedNextCouponCode
-      ? `*${safeText(
-          settings.nextOrderCouponLabel,
-          'كوبون خصم لطلبك القادم (صالح لمرة واحدة):'
-        )}* ${generatedNextCouponCode} (${nextCouponDesc})`
-      : '';
+      const template =
+        safeText(settings.whatsappMessageTemplate, DEFAULT_WHATSAPP_TEMPLATE).trim() ||
+        DEFAULT_WHATSAPP_TEMPLATE;
 
-    const template =
-      safeText(settings.whatsappMessageTemplate, DEFAULT_WHATSAPP_TEMPLATE).trim() ||
-      DEFAULT_WHATSAPP_TEMPLATE;
+      const msg = template
+        .replace(/\{platformName\}/g, safeText(settings.platformName))
+        .replace(/\{orderId\}/g, orderId)
+        .replace(/\{fieldsSummary\}/g, fieldLines.join('\n'))
+        .replace(/\{teacherName\}/g, teacherNameVal)
+        .replace(/\{phone1\}/g, phone1Val || 'غير محدد')
+        .replace(/\{seriesName\}/g, seriesNameVal || 'غير محدد')
+        .replace(/\{textLogo\}/g, textLogoVal || 'غير محدد')
+        .replace(/\{items\}/g, itemsLines)
+        .replace(/\{subtotal\}/g, String(snapshotCalculations.subtotal))
+        .replace(/\{discountLine\}/g, discountLineStr)
+        .replace(/\{discount\}/g, String(snapshotCalculations.activeDiscount))
+        .replace(/\{total\}/g, String(snapshotCalculations.total))
+        .replace(/\{paymentSummary\}/g, paymentSummaryStr)
+        .replace(/\{nextCouponLine\}/g, nextCouponLineStr)
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
 
-    const msg = template
-      .replace(/\{platformName\}/g, safeText(settings.platformName))
-      .replace(/\{orderId\}/g, orderId)
-      .replace(/\{fieldsSummary\}/g, fieldLines.join('\n'))
-      .replace(/\{teacherName\}/g, teacherNameVal)
-      .replace(/\{phone1\}/g, phone1Val || 'غير محدد')
-      .replace(/\{seriesName\}/g, seriesNameVal || 'غير محدد')
-      .replace(/\{textLogo\}/g, textLogoVal || 'غير محدد')
-      .replace(/\{items\}/g, itemsLines)
-      .replace(/\{subtotal\}/g, String(cartCalculations.subtotal))
-      .replace(/\{discountLine\}/g, discountLineStr)
-      .replace(/\{discount\}/g, String(cartCalculations.activeDiscount))
-      .replace(/\{total\}/g, String(cartCalculations.total))
-      .replace(/\{paymentSummary\}/g, paymentSummaryStr)
-      .replace(/\{nextCouponLine\}/g, nextCouponLineStr)
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-
-    const waPhone = String(settings.whatsappNumber || '').replace(/\D/g, '');
-    const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
-    setLastSubmittedOrder({
-      orderId,
-      waUrl,
-      total: cartCalculations.total,
-      nextCoupon: generatedNextCouponCode,
-      nextCouponDesc
-    });
-    window.open(waUrl, '_blank');
-    setCart([]);
-    setAppliedCoupon(null);
-    setCouponInput('');
-    setIsCartOpen(false);
-    showToast('تم تسجيل طلبك وتحويلك إلى واتساب الإدارة لإرسال الشعار وتأكيد الطلب');
+      const waPhone = String(settings.whatsappNumber || '').replace(/\D/g, '');
+      const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
+      setLastSubmittedOrder({
+        orderId,
+        waUrl,
+        total: snapshotCalculations.total,
+        nextCoupon: generatedNextCouponCode,
+        nextCouponDesc
+      });
+      setCart([]);
+      setAppliedCoupon(null);
+      setCouponInput('');
+      setIsCartOpen(false);
+      showToast('تم تسجيل طلبك مرة واحدة بنجاح — افتح واتساب لإرسال الشعار وتأكيد الطلب');
+    } finally {
+      setTimeout(() => {
+        isSubmittingOrderRef.current = false;
+        setIsSubmittingOrder(false);
+      }, 1500);
+    }
   };
 
   const handleAdminLogin = (e) => {
@@ -2361,10 +2430,7 @@ const filteredProducts = useMemo(() => {
     } else if (cleanUrl.includes('github.com') && cleanUrl.includes('/blob/')) {
       cleanUrl = cleanUrl.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/');
     }
-    const absolutePdfUrl = cleanUrl.startsWith('/')
-      ? `${window.location.origin}${cleanUrl}`
-      : cleanUrl;
-    return `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(absolutePdfUrl)}`;
+    return cleanUrl;
   };
 
   const matchesSelectedCategorySafe = (item, catId) => {
@@ -2830,7 +2896,6 @@ const filteredProducts = useMemo(() => {
               <img
                 src={resolvedLogo}
                 alt={safeText(settings.platformName)}
-                loading="lazy"
                 className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl object-cover shadow-sm border border-slate-200 group-hover:scale-105 transition shrink-0"
               />
               <div className="min-w-0">
@@ -2889,7 +2954,7 @@ const filteredProducts = useMemo(() => {
                 }`}
               >
                 <span>الطلبات</span>
-                {newOrdersCount > 0 && (
+                {isAdminAuthenticated && newOrdersCount > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black animate-pulse">
                     {newOrdersCount}
                   </span>
@@ -2979,7 +3044,7 @@ const filteredProducts = useMemo(() => {
               }`}
             >
               <span>الطلبات</span>
-              {newOrdersCount > 0 && (
+              {isAdminAuthenticated && newOrdersCount > 0 && (
                 <span className="mr-1 px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black">
                   {newOrdersCount}
                 </span>
@@ -3023,7 +3088,6 @@ const filteredProducts = useMemo(() => {
                   <img
                     src={resolveDirectImageUrl(settings.heroBgImage)}
                     alt="خلفية الشاشة"
-                    loading="lazy"
                     className="absolute inset-0 w-full h-full object-cover z-0"
                   />
                   <div
@@ -3179,7 +3243,6 @@ const filteredProducts = useMemo(() => {
                           <img
                             src={resolveDirectImageUrl(cat.coverImage)}
                             alt={cat.name}
-                            loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
                         ) : (
@@ -3304,7 +3367,6 @@ const filteredProducts = useMemo(() => {
                           <img
                             src={coverSrc}
                             alt={safeText(product.title)}
-                            loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
                         ) : (
@@ -3505,7 +3567,6 @@ const filteredProducts = useMemo(() => {
                               <img
                                 src={imgSrc}
                                 alt={safeText(rev.teacherName, 'تقييم معلم')}
-                                loading="lazy"
                                 className="w-full max-h-56 object-contain mx-auto"
                               />
                             </div>
@@ -3806,7 +3867,6 @@ const filteredProducts = useMemo(() => {
                           <img
                             src={coverSrc}
                             alt={product.title}
-                            loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
                         ) : (
@@ -4009,7 +4069,6 @@ const filteredProducts = useMemo(() => {
                                   <img
                                     src={pCover}
                                     alt={prod.title}
-                                    loading="lazy"
                                     className="w-full h-full object-cover group-hover:scale-105 transition"
                                   />
                                 ) : (
@@ -4092,7 +4151,7 @@ const filteredProducts = useMemo(() => {
                     </p>
                   </div>
                 </div>
-                {newOrdersCount > 0 && (
+                {isAdminAuthenticated && newOrdersCount > 0 && (
                   <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-black">
                     {newOrdersCount} طلب جديد
                   </span>
@@ -4135,7 +4194,7 @@ const filteredProducts = useMemo(() => {
                       );
                     }
                     return matched.map((ord) => {
-                      const isNew = isOrderNew(ord);
+                      const isNew = isAdminAuthenticated && isOrderNew(ord);
                       const ordItems = Array.isArray(ord.items) ? ord.items : [];
                       return (
                         <div
@@ -4851,7 +4910,6 @@ const filteredProducts = useMemo(() => {
                             <img
                               src={rowCover}
                               alt={prod.title}
-                              loading="lazy"
                               className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl object-cover border border-slate-200 shrink-0"
                             />
                             <div className="min-w-0">
@@ -5967,9 +6025,26 @@ const filteredProducts = useMemo(() => {
                 </div>
 
                 <div className="lg:col-span-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4 h-fit">
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">
-                    أكواد وكوبونات الخصم
-                  </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm sm:text-base font-black text-slate-900">
+                      أكواد وكوبونات الخصم
+                    </h3>
+                    {coupons.some((c) => c.singleUse || String(c.code || '').startsWith('NEXT-')) && (
+                      <button
+                        type="button"
+                        onClick={() => setShowSingleUseCoupons((prev) => !prev)}
+                        className="px-2.5 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs font-black cursor-pointer"
+                      >
+                        {showSingleUseCoupons
+                          ? 'إخفاء كوبونات الطلب القادم'
+                          : `إظهار كوبونات الطلب القادم (${
+                              coupons.filter(
+                                (c) => c.singleUse || String(c.code || '').startsWith('NEXT-')
+                              ).length
+                            })`}
+                      </button>
+                    )}
+                  </div>
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
@@ -6047,89 +6122,95 @@ const filteredProducts = useMemo(() => {
                   </form>
 
                   <div className="space-y-2 max-h-80 overflow-y-auto">
-                    {coupons.map((cp) => (
-                      <div
-                        key={cp.id}
-                        className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <span className="font-black text-slate-900">{cp.code}</span>
-                          <span className="text-xs text-emerald-700 font-bold mr-2">
-                            {cp.discountType === 'fixed'
-                              ? `خصم ${cp.fixedAmount || 0} ج.م`
-                              : `خصم ${cp.discountPercent || 0}%`}
-                          </span>
-                          {cp.singleUse && (
-                            <span
-                              className={`mr-2 px-2 py-0.5 rounded-full text-[10px] font-black ${
-                                cp.used
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : 'bg-indigo-100 text-indigo-800'
+                    {coupons
+                      .filter(
+                        (cp) =>
+                          showSingleUseCoupons ||
+                          (!cp.singleUse && !String(cp.code || '').startsWith('NEXT-'))
+                      )
+                      .map((cp) => (
+                        <div
+                          key={cp.id}
+                          className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-black text-slate-900">{cp.code}</span>
+                            <span className="text-xs text-emerald-700 font-bold mr-2">
+                              {cp.discountType === 'fixed'
+                                ? `خصم ${cp.fixedAmount || 0} ج.م`
+                                : `خصم ${cp.discountPercent || 0}%`}
+                            </span>
+                            {cp.singleUse && (
+                              <span
+                                className={`mr-2 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                  cp.used
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : 'bg-indigo-100 text-indigo-800'
+                                }`}
+                              >
+                                {cp.used ? 'مستخدم' : 'لمرة واحدة'}
+                              </span>
+                            )}
+                            {cp.ownerTeacher && (
+                              <div className="text-[11px] text-slate-600 truncate">
+                                المعلم: {cp.ownerTeacher}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const next = coupons.map((item) =>
+                                  item.id === cp.id
+                                    ? {
+                                        ...item,
+                                        active: item.active === false,
+                                        used: item.active === false ? false : item.used
+                                      }
+                                    : item
+                                );
+                                setCoupons(next);
+                                await idbSet('coupons_v5', next);
+                              }}
+                              className={`px-2 py-1 rounded-lg text-[11px] font-black cursor-pointer ${
+                                cp.active !== false
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : 'bg-slate-200 text-slate-700'
                               }`}
                             >
-                              {cp.used ? 'مستخدم' : 'لمرة واحدة'}
-                            </span>
-                          )}
-                          {cp.ownerTeacher && (
-                            <div className="text-[11px] text-slate-600 truncate">
-                              المعلم: {cp.ownerTeacher}
-                            </div>
-                          )}
+                              {cp.active !== false ? 'مفعّل' : 'متوقف'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const next = coupons.filter((c) => c.id !== cp.id);
+                                setCoupons(next);
+                                await idbSet('coupons_v5', next);
+                                if (db) {
+                                  try {
+                                    await deleteDoc(
+                                      doc(
+                                        db,
+                                        'artifacts',
+                                        PRIMARY_APP_ID,
+                                        'public',
+                                        'data',
+                                        'coupons',
+                                        cp.id
+                                      )
+                                    );
+                                  } catch {}
+                                }
+                                showToast('تم حذف الكوبون');
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const next = coupons.map((item) =>
-                                item.id === cp.id
-                                  ? {
-                                      ...item,
-                                      active: item.active === false,
-                                      used: item.active === false ? false : item.used
-                                    }
-                                  : item
-                              );
-                              setCoupons(next);
-                              await idbSet('coupons_v5', next);
-                            }}
-                            className={`px-2 py-1 rounded-lg text-[11px] font-black cursor-pointer ${
-                              cp.active !== false
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-slate-200 text-slate-700'
-                            }`}
-                          >
-                            {cp.active !== false ? 'مفعّل' : 'متوقف'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const next = coupons.filter((c) => c.id !== cp.id);
-                              setCoupons(next);
-                              await idbSet('coupons_v5', next);
-                              if (db) {
-                                try {
-                                  await deleteDoc(
-                                    doc(
-                                      db,
-                                      'artifacts',
-                                      PRIMARY_APP_ID,
-                                      'public',
-                                      'data',
-                                      'coupons',
-                                      cp.id
-                                    )
-                                  );
-                                } catch {}
-                              }
-                              showToast('تم حذف الكوبون');
-                            }}
-                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      ))}
                   </div>
                 </div>
               </div>
@@ -7478,7 +7559,6 @@ const filteredProducts = useMemo(() => {
             <img
               src={resolvedLogo}
               alt={safeText(settings.platformName)}
-              loading="lazy"
               className="w-10 h-10 rounded-xl border border-slate-800 shrink-0"
             />
             <div>
@@ -7723,10 +7803,14 @@ const filteredProducts = useMemo(() => {
             {cart.length > 0 && (
               <div className="p-3.5 border-t border-slate-200 bg-white">
                 <button
+                  type="button"
+                  disabled={isSubmittingOrder}
                   onClick={handleCheckoutWhatsApp}
-                  className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
+                  className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
                 >
-                  تأكيد الطلب وإرساله عبر واتساب
+                  {isSubmittingOrder
+                    ? 'جاري تسجيل الطلب...'
+                    : 'تأكيد الطلب وإرساله عبر واتساب'}
                 </button>
               </div>
             )}
@@ -7811,7 +7895,7 @@ const filteredProducts = useMemo(() => {
             )}
 
             <div className="p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-950 font-bold leading-relaxed">
-              إذا لم يفتح تطبيق الواتساب تلقائياً، اضغط على الزر الأخضر بالأسفل لإرسال تفاصيل طلبك والشعار الخاص بك فوراً:
+              اضغط على الزر الأخضر بالأسفل لإرسال تفاصيل طلبك والشعار الخاص بك عبر واتساب:
             </div>
             <a
               href={lastSubmittedOrder.waUrl}
@@ -7955,7 +8039,7 @@ const filteredProducts = useMemo(() => {
         </div>
       )}
 
-      {/* معاينة المذكرة وعارض عينة PDF الخاص بـ GitHub داخل المنصة + صور المعاينة */}
+      {/* معاينة المذكرة السريعة للهاتف والكمبيوتر */}
       {previewProduct && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
           <div
@@ -8011,8 +8095,6 @@ const filteredProducts = useMemo(() => {
                     ? 'pdf'
                     : previewMode === 'images' && hasImages
                     ? 'images'
-                    : hasSamplePdf && (previewProduct.sampleImages || []).length === 0
-                    ? 'pdf'
                     : hasImages
                     ? 'images'
                     : hasSamplePdf
@@ -8025,18 +8107,6 @@ const filteredProducts = useMemo(() => {
                       <div className="flex items-center gap-2 p-1 rounded-2xl bg-slate-100 border border-slate-200">
                         <button
                           type="button"
-                          onClick={() => setPreviewMode('pdf')}
-                          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                            activeView === 'pdf'
-                              ? 'bg-rose-600 text-white shadow-sm'
-                              : 'text-slate-700 hover:bg-white'
-                          }`}
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>عينة PDF المذكرة</span>
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => setPreviewMode('images')}
                           className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
                             activeView === 'images'
@@ -8047,20 +8117,36 @@ const filteredProducts = useMemo(() => {
                           <ImageIcon className="w-3.5 h-3.5" />
                           <span>صور المعاينة ({allGallery.length})</span>
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode('pdf')}
+                          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                            activeView === 'pdf'
+                              ? 'bg-rose-600 text-white shadow-sm'
+                              : 'text-slate-700 hover:bg-white'
+                          }`}
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>ملف PDF</span>
+                        </button>
                       </div>
                     )}
 
                     {activeView === 'pdf' && hasSamplePdf && (
-                      <div className="space-y-2">
-                        <div className="rounded-2xl overflow-hidden border border-slate-300 bg-slate-100">
-                          <iframe
-                            src={samplePdfEmbedUrl}
-                            title={`عينة PDF ${safeText(previewProduct.title)}`}
-                            className={`w-full border-0 ${
-                              isSampleFullscreen ? 'h-[72vh]' : 'h-[380px] sm:h-[500px]'
-                            }`}
-                          />
+                      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2.5">
+                        <FileText className="w-8 h-8 text-rose-600 mx-auto" />
+                        <div className="text-xs sm:text-sm font-black text-slate-900">
+                          ملف عينة PDF جاهز للفتح المباشر
                         </div>
+                        <a
+                          href={samplePdfEmbedUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black"
+                        >
+                          <span>فتح ملف PDF</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
                       </div>
                     )}
 
@@ -8093,7 +8179,6 @@ const filteredProducts = useMemo(() => {
                           <img
                             src={allGallery[activeSampleIndex] || allGallery[0]}
                             alt={safeText(previewProduct.title)}
-                            loading="lazy"
                             className={`w-full object-contain mx-auto transition-all pointer-events-none ${
                               isSampleFullscreen ? 'max-h-[72vh]' : 'max-h-72 sm:max-h-96'
                             }`}
@@ -8146,7 +8231,6 @@ const filteredProducts = useMemo(() => {
                                 <img
                                   src={img}
                                   alt=""
-                                  loading="lazy"
                                   className="w-full h-full object-cover"
                                 />
                               </button>
@@ -8158,7 +8242,7 @@ const filteredProducts = useMemo(() => {
 
                     {activeView === 'none' && (
                       <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 text-center text-xs text-slate-700 font-bold">
-                        لا توجد عينة PDF مرفوعة لهذه المذكرة حالياً.
+                        لا توجد عينة مرفوعة لهذه المذكرة حالياً.
                       </div>
                     )}
                   </div>
