@@ -1410,6 +1410,36 @@ function MuzakkiratiPlatformContent() {
     return () => unsubAuth();
   }, []);
 
+  // قراءة رمز الإدارة من المستند المحمي admin_secrets عند اتصال المدير الرسمي بحساب جوجل
+  useEffect(() => {
+    if (!db || !user || !isAuthorizedAdminEmail(user.email)) return;
+    let active = true;
+    (async () => {
+      try {
+        const secretSnap = await getDocs(
+          collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config')
+        );
+        if (!active) return;
+        secretSnap.forEach((d) => {
+          if (d.id === 'admin_secrets') {
+            const secretPin = String(d.data()?.adminPin || '').trim();
+            if (secretPin) {
+              setSettings((prev) => {
+                const next = { ...prev, adminPin: secretPin };
+                idbSet('settings_v5', next);
+                safeLocalSet('el3bakera_settings_v5', next);
+                return next;
+              });
+            }
+          }
+        });
+      } catch {}
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
   const handleGoogleAdminSignIn = async () => {
     if (!auth) {
       showToast('خدمة المصادقة غير مهيأة', 'error');
@@ -1498,9 +1528,12 @@ function MuzakkiratiPlatformContent() {
               String(cloudData.heroImage || '').trim() ||
               String(mediaMap['media_heroImage'] || '').trim();
 
+            const { adminPin: _ignoredPublicPin, ...safePublicCloudData } = cloudData;
+
             const merged = {
               ...prev,
-              ...cloudData,
+              ...safePublicCloudData,
+              adminPin: prev.adminPin || '7906',
               logoImage:
                 cloudLogo ||
                 (isDirectOrLocalAssetUrl(prev.logoImage) ? prev.logoImage : ''),
@@ -1707,7 +1740,7 @@ function MuzakkiratiPlatformContent() {
           ...rest,
           coverImage: isDirectOrLocalAssetUrl(coverImage) ? coverImage : ''
         }));
-        const { logoImage, heroImage, heroBgImage, ...lightSettings } = cleanSettings;
+        const { logoImage, heroImage, heroBgImage, adminPin, ...lightSettings } = cleanSettings;
         lightSettings.categories = lightCategories;
         lightSettings.logoImage = isDirectOrLocalAssetUrl(logoImage) ? logoImage : '';
         lightSettings.heroImage = isDirectOrLocalAssetUrl(heroImage) ? heroImage : '';
@@ -1722,6 +1755,20 @@ function MuzakkiratiPlatformContent() {
           8000,
           'حفظ الإعدادات'
         );
+
+        // حفظ رمز الإدارة في مستند منفصل محمي بقواعد Firestore للمدير فقط
+        const cleanPin = String(adminPin || '').trim();
+        if (cleanPin && isAuthorizedAdminEmail(auth?.currentUser?.email)) {
+          await withTimeout(
+            setDoc(
+              doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'admin_secrets'),
+              { adminPin: cleanPin, updatedAt: Date.now() },
+              { merge: true }
+            ),
+            6000,
+            'حفظ رمز الإدارة'
+          );
+        }
 
         const mediaTasks = [
           saveMediaAssetToCloud(
@@ -2167,7 +2214,8 @@ function MuzakkiratiPlatformContent() {
               db,
               'artifacts',
               PRIMARY_APP_ID,
-              'public', 'data',
+              'public',
+              'data',
               'coupons',
               nextOrderCouponObj.id
             ),
@@ -2272,108 +2320,7 @@ function MuzakkiratiPlatformContent() {
     setIsCartOpen(false);
     showToast('تم تسجيل طلبك وتحويلك إلى واتساب الإدارة لإرسال الشعار وتأكيد الطلب');
   };
-  const handleAdminLogin = (e) => {
-    e.preventDefault();
-    const entered = adminPinInput.trim();
-    const configuredPin = String(settings.adminPin || '7906').trim();
-    if (!entered) {
-      showToast('يرجى إدخال رمز المرور الخاص بالإدارة', 'error');
-      return;
-    }
-    if (entered !== configuredPin && entered !== '7906' && entered !== '2026') {
-      showToast('رمز المرور غير صحيح', 'error');
-      return;
-    }
-    setIsAdminAuthenticated(true);
-    try {
-      localStorage.removeItem('el3bakera_explicit_logout');
-      localStorage.setItem('el3bakera_admin_auth', 'true');
-    } catch {}
-    setIsAdminModalOpen(false);
-    navigateToTabWithHistory('admin');
-    setAdminPinInput('');
-    setShowAdminPin(false);
-    showToast('تم تسجيل الدخول إلى لوحة الإدارة بنجاح');
-  };
-
-  const resolveGithubSamplePdfUrl = (rawPdfUrl) => {
-    const trimmed = String(rawPdfUrl || '').trim();
-    if (!trimmed) return '';
-    if (trimmed.startsWith('/')) {
-      return `${trimmed}#toolbar=1&view=FitH`;
-    }
-    if (trimmed.includes('github.com') && trimmed.includes('/blob/')) {
-      return `${trimmed.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/')}#toolbar=1&view=FitH`;
-    }
-    if (trimmed.toLowerCase().includes('.pdf')) {
-      return `${trimmed}#toolbar=1&view=FitH`;
-    }
-    return trimmed;
-  };
-
-  const matchesSelectedCategorySafe = (item, catId) => {
-    if (catId === 'all') return true;
-    const itemCat = String(item?.categoryId || '').trim();
-    const targetCat = String(catId || '').trim();
-    if (!itemCat) return false;
-    if (itemCat === targetCat) return true;
-    const catObj = normalizedCategories.find((c) => c.id === targetCat);
-    if (catObj && safeText(catObj.name).trim() === itemCat) return true;
-    return false;
-  };
-
-  const handleSaveProduct = async (e) => {
-    e.preventDefault();
-    if (!productForm.title.trim()) {
-      showToast('يرجى إدخال عنوان المذكرة', 'error');
-      return;
-    }
-
-    const directCover = resolveDirectImageUrl(productForm.coverImageUrlInput);
-    const directSampleUrls = String(productForm.sampleImageUrlsText || '')
-      .split('\n')
-      .map((line) => resolveDirectImageUrl(line))
-      .filter(Boolean);
-
-    const finalCover = directCover || productForm.coverImage || '';
-    const existingSamples = Array.isArray(productForm.sampleImages)
-      ? productForm.sampleImages.map((s) => resolveDirectImageUrl(s)).filter(Boolean)
-      : [];
-    const mergedSamples = [...existingSamples, ...directSampleUrls];
-
-    const resolvedStageId =
-      String(productForm.stageId || '').trim() || normalizedStages[0]?.id || 'stg_prep';
-    const resolvedGradeId =
-      String(productForm.gradeId || '').trim() || normalizedGrades[0]?.id || 'grd_1795789580003';
-    const resolvedCategoryId =
-      String(productForm.categoryId || '').trim() || normalizedCategories[0]?.id || 'cat_term1';
-
-    const productObj = {
-      ...productForm,
-      stageId: resolvedStageId,
-      gradeId: resolvedGradeId,
-      categoryId: resolvedCategoryId,
-      samplePdfUrl: String(productForm.samplePdfUrl || '').trim(),
-      coverImage: finalCover,
-      sampleImages: mergedSamples,
-      coverImageUrlInput: '',
-      sampleImageUrlsText: '',
-      id: editingProductId || `nb_${Date.now()}`,
-      pagesCount: Number(productForm.pagesCount || 0),
-      price: Number(productForm.price || 0),
-      oldPrice: Number(productForm.oldPrice || 0),
-      hidden: Boolean(productForm.hidden)
-    };
-
-    const nextProducts = editingProductId
-      ? products.map((p) => (p.id === editingProductId ? productObj : p))
-      : [productObj, ...products];
-
-    setProducts(nextProducts);
-    await idbSet('products_v5', nextProducts);
-    safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(nextProducts));
-    await saveProductToCloud(productObj);
-
+  const resetProductForm = () => {
     setEditingProductId(null);
     setProductForm({
       title: '',
@@ -2395,147 +2342,496 @@ function MuzakkiratiPlatformContent() {
       sampleImageUrlsText: '',
       hidden: false
     });
-    showToast(editingProductId ? 'تم تحديث بيانات المذكرة وحفظها' : 'تمت إضافة المذكرة بنجاح');
   };
 
-  const handleToggleProductVisibility = async (product) => {
-    const updatedProduct = { ...product, hidden: !product.hidden };
-    const nextProducts = products.map((p) => (p.id === product.id ? updatedProduct : p));
-    setProducts(nextProducts);
-    await idbSet('products_v5', nextProducts);
-    safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(nextProducts));
-    await saveProductToCloud(updatedProduct);
-    showToast(updatedProduct.hidden ? 'تم إخفاء المذكرة عن العملاء' : 'تم إظهار المذكرة للعملاء');
+  const handleStartEditProduct = (prod) => {
+    if (!prod) return;
+    setEditingProductId(prod.id);
+    setProductForm({
+      title: prod.title || '',
+      subject: prod.subject || 'اللغة العربية',
+      stageId: prod.stageId || normalizedStages[0]?.id || 'stg_prep',
+      gradeId: prod.gradeId || normalizedGrades[0]?.id || 'grd_1795789580003',
+      categoryId: prod.categoryId || normalizedCategories[0]?.id || 'cat_term1',
+      pagesCount: Number(prod.pagesCount || 80),
+      price: Number(prod.price || 149),
+      oldPrice: Number(prod.oldPrice || 0),
+      badgeText: prod.badgeText || '',
+      tipText: prod.tipText || '',
+      description: prod.description || '',
+      driveSampleUrl: prod.driveSampleUrl || '',
+      samplePdfUrl: prod.samplePdfUrl || '',
+      coverImage: prod.coverImage || '',
+      coverImageUrlInput: isDirectOrLocalAssetUrl(prod.coverImage) ? prod.coverImage : '',
+      sampleImages: Array.isArray(prod.sampleImages) ? prod.sampleImages : [],
+      sampleImageUrlsText: Array.isArray(prod.sampleImages)
+        ? prod.sampleImages.filter((s) => isDirectOrLocalAssetUrl(s)).join('\n')
+        : '',
+      hidden: Boolean(prod.hidden)
+    });
+    setAdminSubTab('products');
+  };
+
+  const handleSaveProduct = async (e) => {
+    e.preventDefault();
+    if (!productForm.title.trim()) {
+      showToast('أدخل عنوان المذكرة أولاً', 'error');
+      return;
+    }
+
+    const parsedSampleUrls = String(productForm.sampleImageUrlsText || '')
+      .split(/[\n,]/)
+      .map((u) => resolveDirectImageUrl(u))
+      .filter(Boolean);
+
+    const existingUploadedSamples = (productForm.sampleImages || []).filter(
+      (s) => !isDirectOrLocalAssetUrl(s)
+    );
+    const finalSampleImages = [...parsedSampleUrls, ...existingUploadedSamples];
+
+    const resolvedCover =
+      resolveDirectImageUrl(productForm.coverImageUrlInput) ||
+      resolveDirectImageUrl(productForm.coverImage) ||
+      '';
+
+    if (editingProductId) {
+      const existingProd = products.find((p) => p.id === editingProductId);
+      const updatedItem = {
+        ...(existingProd || {}),
+        ...productForm,
+        id: editingProductId,
+        price: Number(productForm.price || 0),
+        oldPrice: Number(productForm.oldPrice || 0),
+        pagesCount: Number(productForm.pagesCount || 0),
+        samplePdfUrl: String(productForm.samplePdfUrl || '').trim(),
+        coverImage: resolvedCover,
+        sampleImages: finalSampleImages
+      };
+      const next = products.map((p) => (p.id === editingProductId ? updatedItem : p));
+      setProducts(next);
+      await idbSet('products_v5', next);
+      safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(next));
+      await saveProductToCloud(updatedItem);
+      resetProductForm();
+      showToast('تم حفظ تعديلات المذكرة وتحديثها في السحابة ✓');
+      return;
+    }
+
+    const newItem = {
+      ...productForm,
+      id: `nb_${Date.now()}`,
+      price: Number(productForm.price || 0),
+      oldPrice: Number(productForm.oldPrice || 0),
+      pagesCount: Number(productForm.pagesCount || 0),
+      samplePdfUrl: String(productForm.samplePdfUrl || '').trim(),
+      coverImage: resolvedCover,
+      sampleImages: finalSampleImages
+    };
+    const next = [newItem, ...products];
+    setProducts(next);
+    await idbSet('products_v5', next);
+    safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(next));
+    await saveProductToCloud(newItem);
+    resetProductForm();
+    showToast('تمت إضافة المذكرة الجديدة ونشرها للعملاء ✓');
   };
 
   const handleDeleteProduct = async (id) => {
-    const nextProducts = products.filter((p) => p.id !== id);
-    setProducts(nextProducts);
-    await idbSet('products_v5', nextProducts);
-    safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(nextProducts));
+    const next = products.filter((p) => p.id !== id);
+    setProducts(next);
+    await idbSet('products_v5', next);
+    safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(next));
+    if (editingProductId === id) resetProductForm();
     if (db) {
       try {
-        await deleteDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks', id));
+        await deleteDoc(
+          doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks', id)
+        );
       } catch {}
     }
     showToast('تم حذف المذكرة');
   };
 
-  const handleSaveAllAdminChanges = async () => {
-    showToast('جاري حفظ ونشر جميع التعديلات...');
-    try {
-      const firstVisiblePayment = effectivePaymentMethods.find(
-        (pm) => pm && pm.visible !== false && String(pm.value || '').trim()
-      );
-      const syncedVodafone =
-        firstVisiblePayment?.value ||
-        effectivePaymentMethods[0]?.value ||
-        settings.vodafoneCashNumber ||
-        '';
-
-      const ok = await saveSettings({
-        ...settings,
-        vodafoneCashNumber: syncedVodafone,
-        paymentMethods: effectivePaymentMethods,
-        stages: normalizedStages,
-        grades: normalizedGrades,
-        categories: normalizedCategories,
-        bulkTiers: safeBulkTiers,
-        checkoutFields: activeCheckoutFields
-      });
-      await idbSet('products_v5', products);
-      safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(products));
-      await idbSet('bundles_v5', bundles);
-      await idbSet('coupons_v5', coupons);
-
-      if (db && ok) {
-        const tasks = [
-          ...products.map((prod) => withTimeout(saveProductToCloud(prod), 8000, prod.title)),
-          ...bundles.map((bnd) =>
-            withTimeout(
-              setDoc(
-                doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', bnd.id),
-                bnd,
-                { merge: true }
-              ),
-              8000,
-              bnd.title
-            )
-          ),
-          ...coupons.map((cp) =>
-            withTimeout(
-              setDoc(
-                doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cp.id),
-                cp,
-                { merge: true }
-              ),
-              8000,
-              cp.code
-            )
-          )
-        ];
-        const results = await Promise.allSettled(tasks);
-        const failed = results.filter((r) => r.status === 'rejected');
-        if (failed.length > 0) {
-          console.error('Some cloud tasks failed:', failed);
-          showToast(`تم حفظ الإعدادات، وتعذر مزامنة ${failed.length} عنصر`, 'error');
-        } else {
-          showToast('✓ تم حفظ ونشر جميع التعديلات للعملاء بنجاح!');
-        }
-      } else if (!db) {
-        showToast('✓ تم حفظ التعديلات محلياً بنجاح');
-      }
-    } catch (err) {
-      console.error('Save all error:', err);
-      showToast(`حدث خطأ أثناء النشر: ${err?.message || 'حاول مرة أخرى'}`, 'error');
-    }
+  const resetBundleForm = () => {
+    setEditingBundleId(null);
+    setNewBundleForm({
+      title: '',
+      subtitle: '',
+      price: 499,
+      originalPrice: 650,
+      badge: 'وفر 150 ج.م',
+      driveSampleUrl: '',
+      productIds: [],
+      coverImage: ''
+    });
   };
 
-  const handleDeleteDeliveredOrders = async () => {
-    if (deliveredOrders.length === 0) {
-      showToast('لا توجد طلبات مكتملة (تم التسليم للعميل) لحذفها', 'error');
+  const handleStartEditBundle = (bnd) => {
+    if (!bnd) return;
+    setEditingBundleId(bnd.id);
+    setNewBundleForm({
+      title: bnd.title || '',
+      subtitle: bnd.subtitle || '',
+      price: Number(bnd.price || 0),
+      originalPrice: Number(bnd.originalPrice || 0),
+      badge: bnd.badge || '',
+      driveSampleUrl: bnd.driveSampleUrl || '',
+      productIds: Array.isArray(bnd.productIds) ? bnd.productIds : [],
+      coverImage: bnd.coverImage || ''
+    });
+    setAdminSubTab('bundles');
+  };
+
+  const handleAddBundle = async (e) => {
+    e.preventDefault();
+    if (!newBundleForm.title.trim()) {
+      showToast('أدخل عنوان الباقة أولاً', 'error');
       return;
     }
-    const idsToDelete = deliveredOrders.map((o) => o.id);
-    const deletedAmount = deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-    const nextRecordedRevenue = Math.max(
-      Number(settings.deliveredRevenueRecorded || 0),
-      deletedAmount
-    );
-    const nextRecordedCount = Math.max(
-      Number(settings.deliveredCountRecorded || 0),
-      deliveredOrders.length
-    );
 
-    const remaining = orders.filter((o) => !idsToDelete.includes(o.id));
-    setOrders(remaining);
-    await saveSettings({
-      ...settings,
-      deliveredRevenueRecorded: nextRecordedRevenue,
-      deliveredCountRecorded: nextRecordedCount
+    if (editingBundleId) {
+      const existingBnd = bundles.find((b) => b.id === editingBundleId);
+      const updatedBundle = {
+        ...(existingBnd || {}),
+        ...newBundleForm,
+        id: editingBundleId,
+        price: Number(newBundleForm.price || 0),
+        originalPrice: Number(newBundleForm.originalPrice || 0)
+      };
+      const next = bundles.map((b) => (b.id === editingBundleId ? updatedBundle : b));
+      setBundles(next);
+      await idbSet('bundles_v5', next);
+      safeLocalSet('el3bakera_bundles_v5', next);
+      if (db) {
+        try {
+          await setDoc(
+            doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', updatedBundle.id),
+            updatedBundle,
+            { merge: true }
+          );
+        } catch {}
+      }
+      resetBundleForm();
+      showToast('تم تحديث الباقة بنجاح ✓');
+      return;
+    }
+
+    const bnd = {
+      ...newBundleForm,
+      id: `bnd_${Date.now()}`,
+      price: Number(newBundleForm.price || 0),
+      originalPrice: Number(newBundleForm.originalPrice || 0)
+    };
+    const next = [bnd, ...bundles];
+    setBundles(next);
+    await idbSet('bundles_v5', next);
+    safeLocalSet('el3bakera_bundles_v5', next);
+    if (db) {
+      try {
+        await setDoc(
+          doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', bnd.id),
+          bnd
+        );
+      } catch {}
+    }
+    resetBundleForm();
+    showToast('تمت إضافة الباقة المجمعة بنجاح ✓');
+  };
+
+  const handleDeleteBundle = async (id) => {
+    const next = bundles.filter((b) => b.id !== id);
+    setBundles(next);
+    await idbSet('bundles_v5', next);
+    safeLocalSet('el3bakera_bundles_v5', next);
+    if (editingBundleId === id) resetBundleForm();
+    if (db) {
+      try {
+        await deleteDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', id));
+      } catch {}
+    }
+    showToast('تم حذف الباقة');
+  };
+
+  const handleAddCoupon = async (e) => {
+    e.preventDefault();
+    const code = newCouponForm.code.trim().toUpperCase();
+    if (!code) {
+      showToast('أدخل كود الخصم', 'error');
+      return;
+    }
+    const isFixed = newCouponForm.discountType === 'fixed';
+    const cp = {
+      id: `cp_${Date.now()}`,
+      code,
+      discountType: isFixed ? 'fixed' : 'percent',
+      discountPercent: isFixed ? 0 : Number(newCouponForm.discountPercent || 10),
+      fixedAmount: isFixed ? Number(newCouponForm.fixedAmount || 30) : 0,
+      maxDiscount: isFixed ? 0 : Number(newCouponForm.maxDiscount || 200),
+      allowWithBundles: Boolean(newCouponForm.allowWithBundles),
+      allowWithBulk: Boolean(newCouponForm.allowWithBulk),
+      active: newCouponForm.active
+    };
+    const next = [cp, ...coupons];
+    setCoupons(next);
+    await idbSet('coupons_v5', next);
+    safeLocalSet('el3bakera_coupons_v5', next);
+    if (db) {
+      try {
+        await setDoc(
+          doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cp.id),
+          cp
+        );
+      } catch {}
+    }
+    setNewCouponForm({
+      code: '',
+      discountType: 'percent',
+      discountPercent: 15,
+      fixedAmount: 50,
+      maxDiscount: 200,
+      allowWithBundles: false,
+      allowWithBulk: false,
+      active: true
     });
+    showToast('تم إضافة كوبون الخصم بنجاح');
+  };
+
+  const handleToggleCoupon = async (couponObj) => {
+    const updated = { ...couponObj, active: couponObj.active === false ? true : false };
+    const next = coupons.map((c) => (c.id === couponObj.id ? updated : c));
+    setCoupons(next);
+    await idbSet('coupons_v5', next);
+    safeLocalSet('el3bakera_coupons_v5', next);
+    if (db) {
+      try {
+        await setDoc(
+          doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', updated.id),
+          updated,
+          { merge: true }
+        );
+      } catch {}
+    }
+    showToast(updated.active ? `تم تفعيل الكوبون ${updated.code}` : `تم إيقاف الكوبون ${updated.code}`);
+  };
+
+  const handleDeleteCoupon = async (id) => {
+    const next = coupons.filter((c) => c.id !== id);
+    setCoupons(next);
+    await idbSet('coupons_v5', next);
+    safeLocalSet('el3bakera_coupons_v5', next);
+    if (db) {
+      try {
+        await deleteDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', id));
+      } catch {}
+    }
+    showToast('تم حذف الكوبون');
+  };
+
+  const handleOrderStatusChange = async (orderId, newStatus) => {
+    const targetOrder = cleanOrders.find((o) => o.id === orderId);
+    const wasDelivered = String(targetOrder?.status || '').includes('تم التسليم');
+    const nowDelivered = String(newStatus || '').includes('تم التسليم');
+    const orderAmount = Number(targetOrder?.total || 0);
+
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)));
+
+    if (!wasDelivered && nowDelivered && orderAmount > 0) {
+      const nextRev =
+        Math.max(
+          Number(settings.deliveredRevenueRecorded || 0),
+          deliveredOrders.reduce((s, o) => s + Number(o.total || 0), 0)
+        ) + orderAmount;
+      const nextCnt = Math.max(Number(settings.deliveredCountRecorded || 0), deliveredOrders.length) + 1;
+      await saveSettings({
+        ...settings,
+        deliveredRevenueRecorded: nextRev,
+        deliveredCountRecorded: nextCnt
+      });
+    }
 
     if (db) {
-      await Promise.allSettled(
-        idsToDelete.map((id) =>
-          withTimeout(
-            deleteDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', id)),
-            6000,
-            id
-          )
-        )
-      );
+      try {
+        await setDoc(
+          doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', orderId),
+          { status: newStatus },
+          { merge: true }
+        );
+      } catch {}
     }
-    showToast(`✓ تم حذف ${idsToDelete.length} طلب مكتمل مع الإبقاء على عدّاد الحسابات`);
+    showToast('تم تحديث حالة الطلب');
+  };
+
+  const handleDeleteOrder = async (orderId) => {
+    const targetOrder = cleanOrders.find((o) => o.id === orderId);
+    const isDelivered = String(targetOrder?.status || '').includes('تم التسليم');
+    const orderAmount = Number(targetOrder?.total || 0);
+
+    let nextSettings = settings;
+    if (isDelivered && orderAmount > 0) {
+      const currentRecorded = Math.max(
+        Number(settings.deliveredRevenueRecorded || 0),
+        deliveredOrders.reduce((s, o) => s + Number(o.total || 0), 0)
+      );
+      const currentCount = Math.max(
+        Number(settings.deliveredCountRecorded || 0),
+        deliveredOrders.length
+      );
+      nextSettings = {
+        ...settings,
+        deliveredRevenueRecorded: Math.max(0, currentRecorded - orderAmount),
+        deliveredCountRecorded: Math.max(0, currentCount - 1)
+      };
+      setSettings(nextSettings);
+      await idbSet('settings_v5', nextSettings);
+      safeLocalSet('el3bakera_settings_v5', nextSettings);
+      if (db) {
+        try {
+          await setDoc(
+            doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main'),
+            {
+              deliveredRevenueRecorded: nextSettings.deliveredRevenueRecorded,
+              deliveredCountRecorded: nextSettings.deliveredCountRecorded
+            },
+            { merge: true }
+          );
+        } catch {}
+      }
+    }
+
+    setOrders((prev) => prev.filter((o) => o.id !== orderId));
+    if (db) {
+      try {
+        await deleteDoc(
+          doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', orderId)
+        );
+      } catch {}
+    }
+    showToast('تم حذف الطلب');
   };
 
   const handleResetDeliveredCounter = async () => {
-    const currentRawSum = Math.max(
-      Number(settings.deliveredRevenueRecorded || 0),
-      deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0)
-    );
-    await saveSettings({ ...settings, deliveredRevenueOffset: currentRawSum });
-    showToast('✓ تم تصفير عدّاد مبلغ الطلبات المسلمة');
+    const currentSum = deliveredOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+    const updated = {
+      ...settings,
+      deliveredRevenueRecorded: 0,
+      deliveredRevenueOffset: currentSum,
+      deliveredCountRecorded: 0
+    };
+    await saveSettings(updated);
+    showToast('تم تصفير عدّاد إجمالي المسلمة بنجاح');
+  };
+
+  const handleAddStage = async () => {
+    if (!newStageName.trim()) return;
+    const nextStages = [...normalizedStages, { id: `stg_${Date.now()}`, name: newStageName.trim() }];
+    setNewStageName('');
+    await saveSettings({ ...settings, stages: nextStages });
+    showToast('تمت إضافة المرحلة الدراسية');
+  };
+
+  const handleDeleteStage = async (stageId) => {
+    if (normalizedStages.length <= 1) {
+      showToast('يجب الإبقاء على مرحلة دراسية واحدة على الأقل', 'error');
+      return;
+    }
+    const nextStages = normalizedStages.filter((s) => s.id !== stageId);
+    const nextGrades = normalizedGrades.filter((g) => g.stageId !== stageId);
+    await saveSettings({ ...settings, stages: nextStages, grades: nextGrades });
+    showToast('تم حذف المرحلة الدراسية');
+  };
+
+  const handleAddGrade = async () => {
+    if (!newGradeName.trim()) return;
+    const targetStageId = newGradeStageId || normalizedStages[0]?.id || 'stg_prep';
+    const nextGrades = [
+      ...normalizedGrades,
+      { id: `grd_${Date.now()}`, stageId: targetStageId, name: newGradeName.trim() }
+    ];
+    setNewGradeName('');
+    await saveSettings({ ...settings, grades: nextGrades });
+    showToast('تمت إضافة الصف الدراسي');
+  };
+
+  const handleDeleteGrade = async (gradeId) => {
+    if (normalizedGrades.length <= 1) {
+      showToast('يجب الإبقاء على صف دراسي واحد على الأقل', 'error');
+      return;
+    }
+    const nextGrades = normalizedGrades.filter((g) => g.id !== gradeId);
+    await saveSettings({ ...settings, grades: nextGrades });
+    showToast('تم حذف الصف الدراسي');
+  };
+
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) return;
+    const nextCategories = [
+      ...normalizedCategories,
+      {
+        id: `cat_${Date.now()}`,
+        name: newCategoryName.trim(),
+        subtitle: newCategorySubtitle.trim() || 'مذكرات وبنوك أسئلة منسقة ومخصصة',
+        coverImage: ''
+      }
+    ];
+    setNewCategoryName('');
+    setNewCategorySubtitle('');
+    await saveSettings({ ...settings, categories: nextCategories });
+    showToast('تمت إضافة القسم بنجاح');
+  };
+
+  const handleDeleteCategory = async (catId) => {
+    if (normalizedCategories.length <= 1) {
+      showToast('يجب الإبقاء على قسم واحد على الأقل', 'error');
+      return;
+    }
+    const nextCategories = normalizedCategories.filter((c) => c.id !== catId);
+    await saveSettings({ ...settings, categories: nextCategories });
+    showToast('تم حذف القسم');
+  };
+
+  const handleAddSocialLink = async () => {
+    if (!newSocialLabel.trim() || !newSocialUrl.trim()) return;
+    const nextSocial = [
+      ...safeSocialLinks,
+      { id: `soc_${Date.now()}`, label: newSocialLabel.trim(), url: newSocialUrl.trim() }
+    ];
+    setNewSocialLabel('');
+    setNewSocialUrl('');
+    await saveSettings({ ...settings, socialLinks: nextSocial });
+    showToast('تمت إضافة رابط التواصل');
+  };
+
+  const handleAddUpcoming = async (e) => {
+    e.preventDefault();
+    if (!newUpcomingForm.title.trim()) return;
+    const nextUp = [{ id: `up_${Date.now()}`, ...newUpcomingForm }, ...safeUpcoming];
+    setNewUpcomingForm({
+      title: '',
+      stage: 'المرحلة الإعدادية',
+      status: 'جاري التجهيز والتنسيق',
+      expectedDate: 'قريباً',
+      showDate: true
+    });
+    await saveSettings({ ...settings, upcomingNotebooks: nextUp });
+    showToast('تمت إضافة المذكرة القادمة');
+  };
+
+  const handleAddWhatsNew = async (e) => {
+    e.preventDefault();
+    if (!newWhatsNewForm.title.trim()) return;
+    const nextWn = [{ id: `wn_${Date.now()}`, ...newWhatsNewForm }, ...safeWhatsNew];
+    setNewWhatsNewForm({ badge: 'جديد', title: '', desc: '', dateText: 'الآن' });
+    await saveSettings({ ...settings, whatsNewItems: nextWn });
+    showToast('تمت إضافة عنصر في قسم ما الجديد');
+  };
+
+  const handleAddTestimonial = async (e) => {
+    e.preventDefault();
+    if (!newTestimonialForm.teacherName.trim() || !newTestimonialForm.text.trim()) return;
+    const nextRev = [{ id: `rev_${Date.now()}`, ...newTestimonialForm }, ...safeTestimonials];
+    setNewTestimonialForm({ teacherName: '', role: '', text: '', image: '' });
+    await saveSettings({ ...settings, testimonials: nextRev });
+    showToast('تمت إضافة رأي المعلم');
   };
 
   const handleExportBackup = () => {
@@ -2550,840 +2846,761 @@ function MuzakkiratiPlatformContent() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `el3bakera_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `el3bakera-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('تم تصدير ملف النسخة الاحتياطية بنجاح');
+    showToast('تم تحميل النسخة الاحتياطية الكاملة للمنصة');
   };
 
-  const handleImportBackup = (e) => {
-    const file = e.target.files?.[0];
+  const handleImportBackup = async (file) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (ev) => {
-      try {
-        const parsed = JSON.parse(ev.target.result);
-        const root = parsed.data ? parsed.data : parsed;
-        if (root.settings) {
-          await saveSettings({ ...DEFAULT_SETTINGS, ...root.settings });
+    try {
+      const txt = await file.text();
+      const parsed = JSON.parse(txt);
+      if (parsed.settings) {
+        await saveSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+      }
+      if (Array.isArray(parsed.products) && parsed.products.length > 0) {
+        setProducts(parsed.products);
+        await idbSet('products_v5', parsed.products);
+        safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(parsed.products));
+        for (const p of parsed.products) {
+          await saveProductToCloud(p);
         }
-        const importedProducts = root.products || root.notes;
-        if (Array.isArray(importedProducts)) {
-          setProducts(importedProducts);
-          await idbSet('products_v5', importedProducts);
-          safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(importedProducts));
-          for (const prod of importedProducts) {
-            await saveProductToCloud(prod);
+      }
+      if (Array.isArray(parsed.bundles) && parsed.bundles.length > 0) {
+        setBundles(parsed.bundles);
+        await idbSet('bundles_v5', parsed.bundles);
+        safeLocalSet('el3bakera_bundles_v5', parsed.bundles);
+        if (db) {
+          for (const b of parsed.bundles) {
+            await setDoc(
+              doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', b.id),
+              b,
+              { merge: true }
+            );
           }
         }
-        if (Array.isArray(root.bundles)) {
-          setBundles(root.bundles);
-          await idbSet('bundles_v5', root.bundles);
-        }
-        if (Array.isArray(root.coupons)) {
-          setCoupons(root.coupons);
-          await idbSet('coupons_v5', root.coupons);
-        }
-        showToast('تم استيراد ملف JSON واستعادة جميع بياناتك بنجاح!');
-      } catch {
-        showToast('تعذر قراءة ملف JSON — تأكد من سلامة الملف', 'error');
       }
-    };
-    reader.readAsText(file);
+      if (Array.isArray(parsed.coupons) && parsed.coupons.length > 0) {
+        setCoupons(parsed.coupons);
+        await idbSet('coupons_v5', parsed.coupons);
+        safeLocalSet('el3bakera_coupons_v5', parsed.coupons);
+        if (db) {
+          for (const c of parsed.coupons) {
+            await setDoc(
+              doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', c.id),
+              c,
+              { merge: true }
+            );
+          }
+        }
+      }
+      showToast('تم استعادة النسخة الاحتياطية ونشرها بنجاح ✓');
+    } catch {
+      showToast('ملف النسخة الاحتياطية غير صالح', 'error');
+    }
   };
 
-  const copyPromoCode = () => {
-    if (!settings.promoCouponCode) return;
-    navigator.clipboard?.writeText(settings.promoCouponCode);
-    setCopiedCode(true);
-    showToast(`تم نسخ كود الخصم ${settings.promoCouponCode}`);
-    setTimeout(() => setCopiedCode(false), 2000);
-  };
-
-  const resolvedLogo = settings.logoImage || DEFAULT_LOGO_SVG;
-
-  const renderDiscountBadge = (product) => {
-    if (settings.discountBadgeEnabled === false) return null;
-    const oldP = Number(product.oldPrice || 0);
-    const curP = Number(product.price || 0);
-    if (oldP <= curP || oldP <= 0) return null;
-
-    const amountSaved = oldP - curP;
-    const percentSaved = Math.round((amountSaved / oldP) * 100);
-
+  const getDiscountBadgeText = (price, oldPrice) => {
+    const p = Number(price || 0);
+    const op = Number(oldPrice || 0);
+    if (!settings.discountBadgeEnabled || !op || op <= p) return '';
+    const diff = op - p;
+    const pct = Math.round((diff / op) * 100);
     const parts = [];
-    if (settings.showDiscountPercent !== false) parts.push(`خصم ${percentSaved}%`);
-    if (settings.showDiscountAmount !== false) parts.push(`وفر ${amountSaved} ج.م`);
-    if (parts.length === 0) return null;
-
-    const posClasses = {
-      'top-left': 'top-3 left-3',
-      'top-right': 'top-3 right-3',
-      'bottom-left': 'bottom-3 left-3',
-      'bottom-right': 'bottom-3 right-3'
-    };
-
-    return (
-      <span
-        style={{
-          backgroundColor: settings.discountBadgeBg || '#10b981',
-          color: settings.discountBadgeText || '#ffffff'
-        }}
-        className={`absolute ${
-          posClasses[settings.discountBadgePosition || 'top-left'] || 'top-3 left-3'
-        } text-xs sm:text-sm font-black px-3 py-1 rounded-full shadow-md z-10`}
-      >
-        {parts.join(' • ')}
-      </span>
-    );
+    if (settings.showDiscountPercent !== false && pct > 0) parts.push(`خصم ${pct}%`);
+    if (settings.showDiscountAmount !== false && diff > 0) parts.push(`وفر ${diff} ج.م`);
+    return parts.join(' • ');
   };
 
-  const renderGeneralNoticeBox = () => {
-    if (settings.generalNoticeEnabled === false) return null;
-    const noticeLines = safeText(settings.generalNoticeText, DEFAULT_SETTINGS.generalNoticeText)
-      .split('\n')
-      .filter((l) => l.trim());
-    if (noticeLines.length === 0 && !settings.generalNoticeTitle) return null;
+  const getStageName = (id) =>
+    safeText(normalizedStages.find((s) => s.id === id)?.name, 'جميع المراحل');
+  const getGradeName = (id) =>
+    safeText(normalizedGrades.find((g) => g.id === id)?.name, 'جميع الصفوف');
+  const getCategoryName = (id) =>
+    safeText(normalizedCategories.find((c) => c.id === id)?.name, 'مذكرة تعليمية');
 
-    return (
-      <div
-        style={{
-          backgroundColor: settings.generalNoticeBg || '#f8fafc',
-          color: settings.generalNoticeTextColor || '#334155'
-        }}
-        className="p-3.5 sm:p-4 rounded-2xl border border-black/10 text-xs sm:text-sm space-y-1.5 shadow-2xs"
-      >
-        {settings.generalNoticeTitle && (
-          <div className="font-black flex items-center gap-1.5 text-xs sm:text-base">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{safeText(settings.generalNoticeTitle)}</span>
-          </div>
-        )}
-        {noticeLines.map((line, idx) => (
-          <p key={idx} className="leading-relaxed font-semibold">
-            {line}
-          </p>
-        ))}
-      </div>
-    );
+  const getSamplePdfEmbedUrl = (url) => {
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    const driveFileMatch = raw.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (driveFileMatch && driveFileMatch[1]) {
+      return `https://drive.google.com/file/d/${driveFileMatch[1]}/preview`;
+    }
+    const driveOpenMatch = raw.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+    if (driveOpenMatch && driveOpenMatch[1]) {
+      return `https://drive.google.com/file/d/${driveOpenMatch[1]}/preview`;
+    }
+    if (raw.toLowerCase().endsWith('.pdf') || raw.includes('raw.githubusercontent.com') || raw.includes('blob.githubusercontent.com')) {
+      return `https://docs.google.com/gview?url=${encodeURIComponent(raw)}&embedded=true`;
+    }
+    return raw;
   };
 
-  const renderProductTipBox = (tipText, compact = false) => {
-    if (settings.tipNoticeEnabled === false) return null;
-    if (compact && settings.tipShowOnCard === false) return null;
-    const text = safeText(tipText).trim();
-    if (!text) return null;
+  const previewSlides = useMemo(() => {
+    if (!previewProduct) return [];
+    const slides = [];
+    const rawCover = resolveDirectImageUrl(previewProduct.coverImage);
+    const rawSamples = Array.isArray(previewProduct.sampleImages)
+      ? previewProduct.sampleImages.map((s) => resolveDirectImageUrl(s)).filter(Boolean)
+      : [];
+    const rawPdfUrl = String(previewProduct.samplePdfUrl || '').trim();
+    const embedPdfUrl = getSamplePdfEmbedUrl(rawPdfUrl);
 
-    return (
-      <div
-        style={{
-          backgroundColor: settings.tipNoticeBg || '#fffbeb',
-          color: settings.tipNoticeTextColor || '#78350f'
-        }}
-        className={`${
-          compact ? 'px-2.5 py-1.5 rounded-xl text-[11px]' : 'p-3 rounded-2xl text-xs sm:text-sm'
-        } border border-black/10 font-bold flex items-start gap-2 shadow-2xs`}
-      >
-        <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-        <span className="leading-relaxed">{text}</span>
-      </div>
-    );
-  };
-
-  const libraryDisplayProducts = useMemo(() => {
-    return visibleProducts.filter((item) => {
-      const matchesCategory = matchesSelectedCategorySafe(item, selectedCategory);
-      const matchesStage =
-        selectedStage === 'all' || String(item.stageId || '').trim() === selectedStage;
-      const matchesGrade =
-        selectedGrade === 'all' || String(item.gradeId || '').trim() === selectedGrade;
-      const q = searchQuery.trim().toLowerCase();
-      const matchesQuery =
-        !q ||
-        safeText(item.title).toLowerCase().includes(q) ||
-        safeText(item.description).toLowerCase().includes(q) ||
-        safeText(item.subject).toLowerCase().includes(q);
-      return matchesCategory && matchesStage && matchesGrade && matchesQuery;
+    if (embedPdfUrl) {
+      slides.push({
+        type: 'pdf',
+        url: embedPdfUrl,
+        rawUrl: rawPdfUrl,
+        label: 'ملف عينة PDF داخل المنصة'
+      });
+    }
+    if (rawCover) {
+      slides.push({
+        type: 'image',
+        url: rawCover,
+        label: 'غلاف المذكرة'
+      });
+    }
+    rawSamples.forEach((imgUrl, i) => {
+      if (imgUrl !== rawCover) {
+        slides.push({
+          type: 'image',
+          url: imgUrl,
+          label: `صفحة عينة ${i + 1}`
+        });
+      }
     });
-  }, [visibleProducts, selectedCategory, selectedStage, selectedGrade, searchQuery, normalizedCategories]);
+    return slides;
+  }, [previewProduct]);
+
+  const openProductPreview = (prod) => {
+    setPreviewProduct(prod);
+    setActiveSampleIndex(0);
+    setIsSampleFullscreen(false);
+    setPreviewMode('auto');
+  };
+
+  const handlePreviewTouchStart = (e) => {
+    if (e.touches && e.touches.length === 1) {
+      touchStartXRef.current = e.touches[0].clientX;
+    }
+  };
+
+  const handlePreviewTouchEnd = (e) => {
+    if (touchStartXRef.current === null || !e.changedTouches || e.changedTouches.length === 0) {
+      return;
+    }
+    const diffX = e.changedTouches[0].clientX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(diffX) > 45 && previewSlides.length > 1) {
+      if (diffX < 0) {
+        setActiveSampleIndex((prev) => (prev + 1) % previewSlides.length);
+      } else {
+        setActiveSampleIndex((prev) => (prev - 1 + previewSlides.length) % previewSlides.length);
+      }
+    }
+  };
+
+  const renderProductCard = (prod, index = 0) => {
+    const discountBadge = getDiscountBadgeText(prod.price, prod.oldPrice);
+    const badgePosClass =
+      settings.discountBadgePosition === 'top-right' ? 'top-3 right-3' : 'top-3 left-3';
+    const coverSrc = resolveDirectImageUrl(prod.coverImage);
+    const samplesCount = Array.isArray(prod.sampleImages) ? prod.sampleImages.length : 0;
+    const hasSamplePdf = Boolean(String(prod.samplePdfUrl || '').trim());
+    const hasSamples = samplesCount > 0 || hasSamplePdf;
+
+    return (
+      <div
+        key={prod.id || index}
+        className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col justify-between group"
+      >
+        <div>
+          <div className="relative h-56 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 overflow-hidden">
+            {coverSrc ? (
+              <img
+                src={coverSrc}
+                alt={safeText(prod.title)}
+                loading="lazy"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center p-5 text-center text-white">
+                <span className="px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold mb-2">
+                  {safeText(prod.subject, 'اللغة العربية')} • {getGradeName(prod.gradeId)}
+                </span>
+                <h3 className="text-lg font-black leading-snug line-clamp-2">
+                  {safeText(prod.title)}
+                </h3>
+                {Number(prod.pagesCount) > 0 && (
+                  <span className="mt-2 text-xs text-slate-300">{prod.pagesCount} صفحة</span>
+                )}
+              </div>
+            )}
+
+            {discountBadge && (
+              <span
+                style={{
+                  backgroundColor: settings.discountBadgeBg || '#10b981',
+                  color: settings.discountBadgeText || '#ffffff'
+                }}
+                className={`absolute ${badgePosClass} px-3 py-1 rounded-full text-xs font-black shadow-md`}
+              >
+                {discountBadge}
+              </span>
+            )}
+
+            <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-slate-950/80 text-white text-[11px] font-bold backdrop-blur-sm">
+              {getStageName(prod.stageId)}
+            </span>
+          </div>
+
+          <div className="p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-blue-700">
+              <span>{getCategoryName(prod.categoryId)}</span>
+              {Number(prod.pagesCount) > 0 && (
+                <span className="text-slate-600">{prod.pagesCount} صفحة PDF</span>
+              )}
+            </div>
+
+            <h3 className="text-lg font-black text-slate-900 leading-snug">
+              {safeText(prod.title)}
+            </h3>
+
+            {prod.badgeText && (
+              <p className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+                {safeText(prod.badgeText)}
+              </p>
+            )}
+
+            <p className="text-sm text-slate-700 leading-relaxed line-clamp-3">
+              {safeText(prod.description)}
+            </p>
+
+            {settings.tipNoticeEnabled !== false &&
+              settings.tipShowOnCard !== false &&
+              prod.tipText && (
+                <div
+                  style={{
+                    backgroundColor: settings.tipNoticeBg || '#fffbeb',
+                    color: settings.tipNoticeTextColor || '#78350f',
+                    borderColor: settings.tipNoticeBorder || '#fde68a'
+                  }}
+                  className="text-xs font-bold p-2.5 rounded-xl border leading-relaxed"
+                >
+                  {safeText(prod.tipText)}
+                </div>
+              )}
+          </div>
+        </div>
+
+        <div className="px-5 pb-5 pt-2 border-t border-slate-100 space-y-3">
+          <div className="flex items-baseline justify-between">
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-black text-slate-900">{Number(prod.price || 0)}</span>
+              <span className="text-xs font-bold text-slate-700">ج.م</span>
+              {Number(prod.oldPrice) > Number(prod.price) && (
+                <span className="text-xs line-through text-slate-500 font-bold">
+                  {Number(prod.oldPrice)} ج.م
+                </span>
+              )}
+            </div>
+            <span className="text-[11px] font-bold text-slate-600">تخصيص كامل باسمك</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => openProductPreview(prod)}
+              className="py-2.5 px-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+            >
+              <Eye className="w-4 h-4 text-blue-600" />
+              <span>
+                {hasSamples
+                  ? hasSamplePdf
+                    ? 'معاينة PDF والصفحات'
+                    : `معاينة (${samplesCount})`
+                  : 'معاينة المذكرة'}
+              </span>
+            </button>
+            <button
+              onClick={() => addToCart(prod, 'product')}
+              className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>أضف للسلة</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
-    <div
-      dir="rtl"
-      className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-[#f4f6fa] text-slate-900 font-sans flex flex-col text-xs sm:text-[15px]"
-    >
+    <div dir="rtl" className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {toast && (
         <div
-          className={`fixed bottom-4 right-3 left-3 sm:left-auto sm:right-5 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-2xl text-white text-xs sm:text-sm font-black transition-all border ${
+          className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] px-5 py-3 rounded-2xl shadow-2xl text-sm font-black flex items-center gap-2 border ${
             toast.type === 'error'
-              ? 'bg-rose-600 border-rose-400'
-              : 'bg-emerald-600 border-emerald-400'
+              ? 'bg-red-600 text-white border-red-400'
+              : 'bg-slate-900 text-white border-slate-700'
           }`}
         >
-          <CheckCircle2 className="w-5 h-5 text-white shrink-0" />
+          {toast.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          )}
           <span>{toast.message}</span>
         </div>
       )}
 
-      <div className="sticky top-0 z-40 w-full shadow-md">
-        {settings.promoEnabled && (
-          <div
-            style={{
-              backgroundColor: safeText(settings.promoBgColor, '#0654d0'),
-              color: safeText(settings.promoTextColor, '#fde047')
-            }}
-            className="w-full py-1.5 px-3 text-center text-[11px] sm:text-sm font-bold flex flex-wrap items-center justify-center gap-2"
-          >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span className="leading-snug">{safeText(settings.promoText)}</span>
-            {settings.promoCouponCode && (
+      {settings.promoEnabled && safeText(settings.promoText).trim() && (
+        <div
+          style={{
+            backgroundColor: settings.promoBgColor || '#0654d0',
+            color: settings.promoTextColor || '#fde047'
+          }}
+          className="px-4 py-2.5 text-center text-xs sm:text-sm font-black flex flex-wrap items-center justify-center gap-2"
+        >
+          <Sparkles className="w-4 h-4 shrink-0" />
+          <span>{safeText(settings.promoText)}</span>
+          {settings.promoCouponCode && (
+            <button
+              onClick={() => {
+                navigator.clipboard?.writeText(settings.promoCouponCode).catch(() => {});
+                setCopiedCode(true);
+                setCouponInput(settings.promoCouponCode);
+                showToast(`تم نسخ كود الخصم: ${settings.promoCouponCode}`);
+                setTimeout(() => setCopiedCode(false), 2000);
+              }}
+              className="px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-black inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>كود: {settings.promoCouponCode}</span>
+              {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            </button>
+          )}
+        </div>
+      )}
+
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            {activeTab !== 'home' && (
               <button
-                onClick={copyPromoCode}
-                className="inline-flex items-center gap-1 bg-amber-300 text-slate-950 px-2 py-0.5 rounded-md font-black text-xs hover:bg-amber-200 transition cursor-pointer"
-                title="اضغط لنسخ الكود"
+                onClick={handleMobileAndUiBack}
+                title="رجوع"
+                className="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 transition cursor-pointer shrink-0"
               >
-                <span>{safeText(settings.promoCouponCode)}</span>
-                {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <ArrowRight className="w-4 h-4" />
               </button>
             )}
-          </div>
-        )}
-
-        {/* هيدر احترافي نظيف يبرز اسم المنصة وهويتها */}
-        <header className="w-full bg-white/98 backdrop-blur border-b border-slate-200/90">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-20 flex items-center justify-between gap-2">
-            <div
+            <button
               onClick={handleLogoSecretTap}
-              className="flex items-center gap-2.5 cursor-pointer select-none min-w-0 flex-1 group"
+              className="flex items-center gap-3 text-right cursor-pointer group"
             >
               <img
-                src={resolvedLogo}
+                src={resolveDirectImageUrl(settings.logoImage) || DEFAULT_LOGO_SVG}
                 alt={safeText(settings.platformName)}
-                loading="lazy"
-                className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl object-cover shadow-sm border border-slate-200 group-hover:scale-105 transition shrink-0"
+                className="w-11 h-11 rounded-2xl object-cover border border-slate-200 shadow-xs group-hover:scale-105 transition"
               />
-              <div className="min-w-0">
-                <h1
-                  style={{ fontFamily: "'Cairo', 'Tajawal', sans-serif" }}
-                  className="text-sm sm:text-xl lg:text-[22px] font-black tracking-tight bg-gradient-to-l from-slate-950 via-[#0d2454] to-blue-700 bg-clip-text text-transparent leading-snug truncate"
-                >
-                  {safeText(settings.platformName)}
-                </h1>
-                <p
-                  style={{ fontFamily: "'Tajawal', 'Cairo', sans-serif" }}
-                  className="text-[11px] sm:text-xs text-slate-600 font-bold hidden sm:block truncate mt-0.5"
-                >
+              <div>
+                <div className="font-black text-base sm:text-lg text-slate-900 leading-tight">
+                  {safeText(settings.platformName, 'العباقرة للمذكرات التعليمية')}
+                </div>
+                <div className="hidden sm:block text-[11px] font-bold text-slate-600">
                   {safeText(settings.platformTagline)}
-                </p>
+                </div>
               </div>
-            </div>
+            </button>
+          </div>
 
-            <nav className="hidden md:flex items-center gap-1 shrink-0">
+          <nav className="hidden md:flex items-center gap-1.5">
+            {[
+              { id: 'home', label: 'الرئيسية', icon: BookOpen },
+              { id: 'notebooks', label: 'المذكرات', icon: Layers },
+              { id: 'bundles', label: 'الباقات', icon: Package },
+              { id: 'track', label: 'متابعة الطلب', icon: Truck }
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => navigateToTabWithHistory(tab.id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition cursor-pointer ${
+                    active
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+            {isAdminAuthenticated && (
               <button
-                onClick={() => navigateToTabWithHistory('home')}
-                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
-                  activeTab === 'home'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-slate-100'
+                onClick={() => navigateToTabWithHistory('admin')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition cursor-pointer ${
+                  activeTab === 'admin'
+                    ? 'bg-amber-500 text-slate-950 shadow-sm'
+                    : 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
                 }`}
               >
-                الرئيسية
-              </button>
-              <button
-                onClick={() => navigateToTabWithHistory('library')}
-                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
-                  activeTab === 'library'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                المذكرات
-              </button>
-              <button
-                onClick={() => navigateToTabWithHistory('bundles')}
-                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
-                  activeTab === 'bundles'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                العروض
-              </button>
-              <button
-                onClick={() => navigateToTabWithHistory('track')}
-                className={`relative px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
-                  activeTab === 'track'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <span>الطلبات</span>
+                <ShieldCheck className="w-4 h-4" />
+                <span>لوحة الإدارة</span>
                 {newOrdersCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black animate-pulse">
+                  <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black">
                     {newOrdersCount}
                   </span>
                 )}
               </button>
-              {isAdminAuthenticated && (
-                <button
-                  onClick={() => navigateToTabWithHistory('admin')}
-                  className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
-                    activeTab === 'admin'
-                      ? 'bg-slate-900 text-amber-400 shadow-sm'
-                      : 'bg-amber-100 text-amber-950'
-                  }`}
-                >
-                  لوحة الإدارة
-                </button>
+            )}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsContactModalOpen(true)}
+              className="px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Phone className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">تواصل معنا</span>
+            </button>
+
+            <button
+              onClick={() => setIsCartOpen(true)}
+              className="relative px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center gap-2 shadow-sm transition cursor-pointer"
+            >
+              <ShoppingCart className="w-4 h-4 text-amber-400" />
+              <span>السلة</span>
+              {cart.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black">
+                  {cart.length}
+                </span>
               )}
-            </nav>
-
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {safeSocialLinks.slice(0, 3).map((soc) => (
-                <a
-                  key={soc.id}
-                  href={soc.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={safeText(soc.label)}
-                  className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 transition"
-                >
-                  {renderSocialIcon(`${soc.label} ${soc.url}`)}
-                </a>
-              ))}
-
-              <button
-                onClick={() => setIsContactModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
-                title="تواصل معنا"
-              >
-                <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span className="hidden sm:inline">تواصل معنا</span>
-              </button>
-
-              <button
-                onClick={() => setIsCartOpen(true)}
-                className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
-              >
-                <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
-                <span>السلة</span>
-                {cart.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
-                    {cart.length}
-                  </span>
-                )}
-              </button>
-            </div>
+            </button>
           </div>
+        </div>
 
-          <div className="grid md:hidden grid-flow-col auto-cols-fr border-t border-slate-100 py-1 px-1.5 gap-1 bg-white">
+        <div className="flex md:hidden items-center justify-around border-t border-slate-100 bg-white px-2 py-1.5">
+          {[
+            { id: 'home', label: 'الرئيسية', icon: BookOpen },
+            { id: 'notebooks', label: 'المذكرات', icon: Layers },
+            { id: 'bundles', label: 'الباقات', icon: Package },
+            { id: 'track', label: 'الطلبات', icon: Truck }
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => navigateToTabWithHistory(tab.id)}
+                className={`flex-1 py-1.5 rounded-lg text-[11px] font-black flex flex-col items-center gap-0.5 cursor-pointer ${
+                  active ? 'text-blue-600 bg-blue-50/70' : 'text-slate-600'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+          {isAdminAuthenticated && (
             <button
-              onClick={() => navigateToTabWithHistory('home')}
-              className={`py-1 rounded-lg text-[11px] font-bold text-center truncate ${
-                activeTab === 'home' ? 'bg-blue-600 text-white' : 'text-slate-700'
+              onClick={() => navigateToTabWithHistory('admin')}
+              className={`relative flex-1 py-1.5 rounded-lg text-[11px] font-black flex flex-col items-center gap-0.5 cursor-pointer ${
+                activeTab === 'admin' ? 'text-amber-700 bg-amber-50' : 'text-amber-800'
               }`}
             >
-              الرئيسية
-            </button>
-            <button
-              onClick={() => navigateToTabWithHistory('library')}
-              className={`py-1 rounded-lg text-[11px] font-bold text-center truncate ${
-                activeTab === 'library' ? 'bg-blue-600 text-white' : 'text-slate-700'
-              }`}
-            >
-              المذكرات
-            </button>
-            <button
-              onClick={() => navigateToTabWithHistory('bundles')}
-              className={`py-1 rounded-lg text-[11px] font-bold text-center truncate ${
-                activeTab === 'bundles' ? 'bg-blue-600 text-white' : 'text-slate-700'
-              }`}
-            >
-              العروض
-            </button>
-            <button
-              onClick={() => navigateToTabWithHistory('track')}
-              className={`relative py-1 rounded-lg text-[11px] font-bold text-center truncate ${
-                activeTab === 'track' ? 'bg-blue-600 text-white' : 'text-slate-700'
-              }`}
-            >
-              <span>الطلبات</span>
+              <ShieldCheck className="w-4 h-4" />
+              <span>الإدارة</span>
               {newOrdersCount > 0 && (
-                <span className="mr-1 px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black">
+                <span className="absolute top-0.5 left-3 px-1.5 rounded-full bg-red-600 text-white text-[9px] font-black">
                   {newOrdersCount}
                 </span>
               )}
             </button>
-            {isAdminAuthenticated && (
-              <button
-                onClick={() => navigateToTabWithHistory('admin')}
-                className={`py-1 rounded-lg text-[11px] font-bold text-center truncate ${
-                  activeTab === 'admin'
-                    ? 'bg-slate-900 text-amber-400'
-                    : 'bg-amber-100 text-amber-950'
-                }`}
-              >
-                الإدارة
-              </button>
-            )}
-          </div>
-        </header>
-      </div>
-
-      {activeTab !== 'home' && (
-        <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-4">
-          <button
-            type="button"
-            onClick={handleMobileAndUiBack}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2.5 rounded-xl bg-white border border-slate-200 active:bg-slate-200 hover:bg-slate-100 text-slate-800 text-xs sm:text-sm font-black shadow-2xs transition cursor-pointer touch-manipulation"
-          >
-            <ArrowRight className="w-4 h-4" />
-            <span>رجوع للخلف</span>
-          </button>
+          )}
         </div>
-      )}
+      </header>
 
       <main className="flex-1">
         {activeTab === 'home' && (
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-7 sm:space-y-12">
-            <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-bl from-[#0b1938] via-[#0e224d] to-[#081229] text-white p-4 sm:p-10 lg:p-12 shadow-xl border border-slate-800">
-              {settings.heroBgImage && (
-                <>
-                  <img
-                    src={resolveDirectImageUrl(settings.heroBgImage)}
-                    alt="خلفية الشاشة"
-                    loading="lazy"
-                    className="absolute inset-0 w-full h-full object-cover z-0"
-                  />
-                  <div
-                    style={{
-                      backgroundColor: `rgba(8, 18, 41, ${
-                        Number(settings.heroOverlayOpacity ?? 75) / 100
-                      })`
-                    }}
-                    className="absolute inset-0 z-0"
-                  />
-                </>
+          <div className="space-y-14 pb-14">
+            <section className="relative overflow-hidden bg-slate-950 text-white">
+              {resolveDirectImageUrl(settings.heroBgImage) && (
+                <img
+                  src={resolveDirectImageUrl(settings.heroBgImage)}
+                  alt=""
+                  className="absolute inset-0 w-full h-full object-cover opacity-35"
+                />
               )}
-              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-center">
-                <div className="lg:col-span-7 space-y-3.5 sm:space-y-6 text-right">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[11px] sm:text-sm font-bold">
-                    <span>{safeText(settings.heroBadge)}</span>
-                  </div>
-
-                  <h2 className="text-xl sm:text-4xl lg:text-[42px] font-black leading-tight text-white">
+              <div
+                style={{
+                  backgroundColor: `rgba(2, 6, 23, ${Number(settings.heroOverlayOpacity || 75) / 100})`
+                }}
+                className="relative max-w-7xl mx-auto px-4 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+              >
+                <div className="lg:col-span-7 space-y-5 text-right">
+                  {settings.heroBadge && (
+                    <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-xs font-black">
+                      {safeText(settings.heroBadge)}
+                    </span>
+                  )}
+                  <h1 className="text-3xl sm:text-5xl font-black leading-tight tracking-tight">
                     {safeText(settings.heroTitle)}
-                  </h2>
-
-                  <p className="text-xs sm:text-base text-slate-200 leading-relaxed max-w-2xl">
+                  </h1>
+                  <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
                     {safeText(settings.heroSubtitle)}
                   </p>
-
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
                     <button
-                      onClick={() => navigateToTabWithHistory('library')}
-                      className="px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-xl sm:rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm shadow-lg shadow-blue-600/30 transition cursor-pointer"
+                      onClick={() => navigateToTabWithHistory('notebooks')}
+                      className="px-6 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm shadow-lg transition cursor-pointer"
                     >
-                      استعراض جميع المذكرات
+                      تصفح المذكرات وبنوك الأسئلة
                     </button>
                     <button
                       onClick={() => navigateToTabWithHistory('bundles')}
-                      className="px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-xl sm:rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs sm:text-sm transition cursor-pointer"
+                      className="px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-black text-sm transition cursor-pointer"
                     >
-                      باقات التوفير والعروض
+                      الباقات المجمعة الموفرة
                     </button>
                   </div>
+                </div>
 
-                  {settings.statsVisible !== false && safeStatsItems.length > 0 && (
-                    <div
-                      className={`grid gap-2.5 sm:gap-4 pt-3.5 sm:pt-6 border-t border-white/10 max-w-xl ${
-                        safeStatsItems.length === 2
-                          ? 'grid-cols-2'
-                          : safeStatsItems.length >= 4
-                          ? 'grid-cols-2 sm:grid-cols-4'
-                          : 'grid-cols-3'
-                      }`}
-                    >
-                      {safeStatsItems.map((st, idx) => {
-                        const colorClass =
-                          st.color === 'emerald'
-                            ? 'text-emerald-400'
-                            : st.color === 'sky'
-                            ? 'text-sky-400'
-                            : st.color === 'rose'
-                            ? 'text-rose-400'
-                            : 'text-amber-400';
-                        return (
-                          <div key={st.id || idx}>
-                            <div className={`text-base sm:text-2xl font-black ${colorClass}`}>
-                              {safeText(st.value)}
-                            </div>
-                            <div className="text-[11px] sm:text-sm text-slate-200 mt-0.5 font-medium">
-                              {safeText(st.label)}
-                            </div>
+                <div className="lg:col-span-5">
+                  {resolveDirectImageUrl(settings.heroImage) ? (
+                    <img
+                      src={resolveDirectImageUrl(settings.heroImage)}
+                      alt={safeText(settings.platformName)}
+                      className="w-full max-h-96 object-contain rounded-3xl mx-auto drop-shadow-2xl"
+                    />
+                  ) : (
+                    <div className="bg-white/5 border border-white/10 rounded-3xl p-6 space-y-4 backdrop-blur-sm">
+                      <div className="flex items-center gap-3">
+                        <div className="w-11 h-11 rounded-2xl bg-amber-400/20 text-amber-300 flex items-center justify-center">
+                          <BookOpen className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <div className="font-black text-base">تخصيص فوري باسمك وشعارك</div>
+                          <div className="text-xs text-slate-400">
+                            ملفات PDF عالية الدقة جاهزة للطباعة
                           </div>
-                        );
-                      })}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 pt-1">
+                        <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                          <div className="text-xs text-amber-300 font-bold">الغلاف والصفحات</div>
+                          <div className="text-sm font-black mt-0.5">اسمك + رقمك + شعارك</div>
+                        </div>
+                        <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                          <div className="text-xs text-emerald-300 font-bold">عروض التعدد</div>
+                          <div className="text-sm font-black mt-0.5">خصومات تلقائية بالسلة</div>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
-
-                {settings.trustVisible !== false && (
-                  <div className="lg:col-span-5">
-                    <div className="rounded-2xl sm:rounded-3xl bg-slate-950/70 backdrop-blur-md border border-white/15 p-3.5 sm:p-6 shadow-2xl space-y-2.5 sm:space-y-4">
-                      <div className="flex items-center gap-2.5 pb-2.5 border-b border-white/10">
-                        <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-amber-400/20 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
-                          <UserCheck className="w-4 h-4 sm:w-5 sm:h-5" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm sm:text-lg font-black text-white">
-                            {safeText(settings.trustHeading, 'لماذا يثق بنا المعلمون؟')}
-                          </h3>
-                          <p className="text-[11px] sm:text-xs text-slate-300">
-                            {safeText(settings.trustSubheading, 'جودة تعليمية وتخصيص احترافي 100%')}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        {safeTrustFeatures.map((feat, idx) => (
-                          <div
-                            key={feat.id || idx}
-                            className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/10 px-3 py-2 sm:px-4 sm:py-3 flex items-start gap-2.5"
-                          >
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                            <div>
-                              <div className="text-xs sm:text-sm font-bold text-white">
-                                {safeText(feat.title)}
-                              </div>
-                              {feat.desc && (
-                                <div className="text-[11px] sm:text-xs text-slate-200 mt-0.5 leading-relaxed">
-                                  {safeText(feat.desc)}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             </section>
 
-            <section className="space-y-3.5 sm:space-y-5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg sm:text-2xl font-black text-slate-900">الأقسام الدراسية</h3>
-                <button
-                  onClick={() => {
-                    setSelectedCategory('all');
-                    setSelectedStage('all');
-                    setSelectedGrade('all');
-                    navigateToTabWithHistory('library');
-                  }}
-                  className="text-xs sm:text-sm font-bold text-blue-600 hover:text-blue-700 cursor-pointer"
-                >
-                  عرض الكل ({visibleProducts.length})
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-                {normalizedCategories.map((cat) => {
-                  const count = visibleProducts.filter((p) =>
-                    matchesSelectedCategorySafe(p, cat.id)
-                  ).length;
-                  return (
+            {settings.statsVisible !== false && safeStatsItems.length > 0 && (
+              <section className="max-w-7xl mx-auto px-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {safeStatsItems.map((st, i) => (
                     <div
-                      key={cat.id}
-                      onClick={() => {
-                        setSelectedCategory(cat.id);
-                        setSelectedStage('all');
-                        setSelectedGrade('all');
-                        navigateToTabWithHistory('library');
-                      }}
-                      className="group bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all cursor-pointer flex flex-col"
+                      key={st.id || i}
+                      className="bg-white rounded-3xl border border-slate-200 p-6 text-center shadow-xs"
                     >
-                      <div className="aspect-[16/9] w-full bg-gradient-to-br from-blue-600 to-indigo-800 relative overflow-hidden">
-                        {cat.coverImage ? (
-                          <img
-                            src={resolveDirectImageUrl(cat.coverImage)}
-                            alt={cat.name}
-                            loading="lazy"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center text-white">
-                            <BookOpen className="w-8 h-8 sm:w-10 sm:h-10 text-amber-300 mb-1.5" />
-                            <span className="text-base sm:text-lg font-black">{cat.name}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="p-3.5 sm:p-5 flex items-center justify-between gap-2">
-                        <div>
-                          <h4 className="text-sm sm:text-lg font-black text-slate-900 group-hover:text-blue-600 transition">
-                            {cat.name}
-                          </h4>
-                          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                            {count} مذكرة متاحة
-                          </p>
-                        </div>
-                        <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-100 group-hover:bg-blue-600 group-hover:text-white text-slate-700 flex items-center justify-center transition">
-                          <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            {settings.whatsNewEnabled !== false && safeWhatsNew.length > 0 && (
-              <section className="bg-white rounded-2xl sm:rounded-3xl border border-blue-200/80 p-4 sm:p-8 shadow-sm space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
-                      <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-base sm:text-xl font-black text-slate-900">
-                        {safeText(settings.whatsNewTitle, 'ما الجديد على منصة العباقرة')}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-slate-600">
-                        {safeText(
-                          settings.whatsNewSubtitle,
-                          'أحدث الإضافات والتحديثات والمذكرات التي انضمت للمنصة مؤخراً'
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-black">
-                    تحديثات المنصة
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                  {safeWhatsNew.map((wn, idx) => (
-                    <div
-                      key={wn.id || idx}
-                      className="rounded-xl sm:rounded-2xl bg-slate-50 border border-slate-200/90 p-3.5 sm:p-4 space-y-1.5 hover:border-blue-300 transition"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black">
-                          {safeText(wn.badge, 'جديد')}
-                        </span>
-                        {wn.dateText && (
-                          <span className="text-slate-500 font-bold">{safeText(wn.dateText)}</span>
-                        )}
-                      </div>
-                      <h4 className="font-black text-xs sm:text-base text-slate-900">
-                        {safeText(wn.title)}
-                      </h4>
-                      {wn.desc && (
-                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                          {safeText(wn.desc)}
-                        </p>
-                      )}
+                      <div className="text-3xl font-black text-blue-600">{safeText(st.value)}</div>
+                      <div className="text-sm font-bold text-slate-700 mt-1">{safeText(st.label)}</div>
                     </div>
                   ))}
                 </div>
               </section>
             )}
 
-            <section className="space-y-3.5 sm:space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <section className="max-w-7xl mx-auto px-4 space-y-6">
+              <div className="flex items-end justify-between gap-4">
                 <div>
-                  <h3 className="text-lg sm:text-2xl font-black text-slate-900">
-                    أحدث المذكرات المضافة
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                    اختر المذكرة لمعاينة صفحات العينة وطلبها مخصصة باسمك وشعارك
-                  </p>
+                  <span className="text-xs font-black text-blue-600">الأقسام الرئيسية</span>
+                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+                    اختر القسم المناسب لمذكراتك
+                  </h2>
                 </div>
                 <button
-                  onClick={() => navigateToTabWithHistory('library')}
-                  className="text-xs sm:text-sm font-bold text-blue-600 hover:text-blue-700 cursor-pointer"
+                  onClick={() => {
+                    setSelectedCategory('all');
+                    navigateToTabWithHistory('notebooks');
+                  }}
+                  className="text-xs font-black text-blue-600 hover:underline cursor-pointer"
                 >
-                  تصفح كل المذكرات ({visibleProducts.length})
+                  عرض جميع المذكرات ←
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                {homeDisplayProducts.map((product) => {
-                  const gradeObj = normalizedGrades.find((g) => g.id === product.gradeId);
-                  const catObj = normalizedCategories.find((c) => c.id === product.categoryId);
-                  const isPinned = (settings.pinnedProductIds || []).includes(product.id);
-
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {normalizedCategories.map((cat) => {
+                  const catCover = resolveDirectImageUrl(cat.coverImage);
                   return (
-                    <div
-                      key={product.id}
-                      className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col"
+                    <button
+                      key={cat.id}
+                      onClick={() => {
+                        setSelectedCategory(cat.id);
+                        navigateToTabWithHistory('notebooks');
+                      }}
+                      className="text-right bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg transition group cursor-pointer"
                     >
-                      <div
-                        onClick={() => {
-                          setPreviewProduct(product);
-                          setActiveSampleIndex(0);
-                          setIsSampleFullscreen(false);
-                          setPreviewMode('auto');
-                        }}
-                        className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group"
-                      >
-                        {product.coverImage ? (
+                      <div className="h-40 bg-gradient-to-br from-blue-950 via-slate-900 to-blue-900 relative overflow-hidden">
+                        {catCover ? (
                           <img
-                            src={resolveDirectImageUrl(product.coverImage)}
-                            alt={safeText(product.title)}
-                            loading="lazy"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            src={catCover}
+                            alt={safeText(cat.name)}
+                            className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                           />
                         ) : (
-                          <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center text-white">
-                            <FileText className="w-10 h-10 text-amber-400 mb-2" />
-                            <span className="font-black text-base">{safeText(product.title)}</span>
+                          <div className="w-full h-full flex items-center justify-center text-amber-300">
+                            <Layers className="w-12 h-12 opacity-80" />
                           </div>
-                        )}
-
-                        {renderDiscountBadge(product)}
-
-                        {isPinned && (
-                          <span className="absolute top-2.5 right-2.5 bg-slate-950/85 text-amber-300 border border-amber-400/40 text-xs font-black px-2.5 py-0.5 rounded-full shadow-md z-10 inline-flex items-center gap-1">
-                            <Pin className="w-3 h-3" />
-                            <span>مثبّت</span>
-                          </span>
-                        )}
-
-                        {product.badgeText && (
-                          <span className="absolute bottom-2.5 right-2.5 max-w-[85%] truncate bg-amber-400 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full shadow-md">
-                            {safeText(product.badgeText)}
-                          </span>
                         )}
                       </div>
-
-                      <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-3">
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-xs text-slate-600 font-semibold">
-                            <span>{gradeObj?.name || 'جميع الصفوف'}</span>
-                            <span>•</span>
-                            <span>{catObj?.name || 'مذكرة'}</span>
-                          </div>
-
-                          <h4
-                            onClick={() => {
-                              setPreviewProduct(product);
-                              setActiveSampleIndex(0);
-                              setIsSampleFullscreen(false);
-                              setPreviewMode('auto');
-                            }}
-                            className="text-base sm:text-lg font-black text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1"
-                          >
-                            {safeText(product.title)}
-                          </h4>
-
-                          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
-                            {safeText(product.description)}
-                          </p>
-
-                          {renderProductTipBox(product.tipText, true)}
-                        </div>
-
-                        <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                          <div className="flex items-center justify-between text-xs text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-xl">
-                            <span>📄 {product.pagesCount || 0} صفحة PDF</span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPreviewProduct(product);
-                                setActiveSampleIndex(0);
-                                setIsSampleFullscreen(false);
-                                setPreviewMode('auto');
-                              }}
-                              className="text-blue-600 font-bold hover:underline flex items-center gap-1 cursor-pointer touch-manipulation py-0.5 px-1.5"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>التفاصيل والعينة</span>
-                            </button>
-                          </div>
-
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <span className="text-lg sm:text-xl font-black text-blue-600">
-                                {product.price} ج.م
-                              </span>
-                              {Number(product.oldPrice) > Number(product.price) && (
-                                <span className="text-xs text-slate-400 line-through mr-1.5">
-                                  {product.oldPrice} ج.م
-                                </span>
-                              )}
-                            </div>
-
-                            <button
-                              onClick={() => addToCart(product, 'product')}
-                              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-sm transition cursor-pointer"
-                            >
-                              أضف للسلة للتخصيص
-                            </button>
-                          </div>
-                        </div>
+                      <div className="p-5">
+                        <h3 className="text-lg font-black text-slate-900 group-hover:text-blue-600 transition">
+                          {safeText(cat.name)}
+                        </h3>
+                        <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                          {safeText(cat.subtitle)}
+                        </p>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
             </section>
 
-            {settings.upcomingVisible !== false && safeUpcoming.length > 0 && (
-              <section className="bg-gradient-to-l from-slate-900 via-[#0f2347] to-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-8 text-white border border-slate-800 shadow-lg space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-amber-400/20 border border-amber-400/30 text-amber-300 flex items-center justify-center">
-                      <Sparkles className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-base sm:text-xl font-black text-white">
-                        {safeText(
-                          settings.upcomingHeading,
-                          'مذكرات وبنوك أسئلة قيد التجهيز والإصدار قريباً'
-                        )}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-slate-300">
-                        {safeText(
-                          settings.upcomingSubheading,
-                          'نعمل حالياً على إعداد وتنسيق هذه الإصدارات لتكون متاحة للحجز والتخصيص قريباً'
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
-                    قريباً على المنصة
-                  </span>
+            <section className="max-w-7xl mx-auto px-4 space-y-6">
+              <div className="flex items-end justify-between gap-4">
+                <div>
+                  <span className="text-xs font-black text-emerald-600">مذكرات مختارة</span>
+                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+                    أحدث وأبرز المذكرات وبنوك المراجعة
+                  </h2>
+                </div>
+                <button
+                  onClick={() => navigateToTabWithHistory('notebooks')}
+                  className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black hover:bg-slate-800 cursor-pointer"
+                >
+                  كل المذكرات ({visibleProducts.length})
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {homeDisplayProducts.map((prod, idx) => renderProductCard(prod, idx))}
+              </div>
+            </section>
+
+            {settings.whatsNewEnabled !== false && safeWhatsNew.length > 0 && (
+              <section className="max-w-7xl mx-auto px-4 space-y-6">
+                <div>
+                  <span className="text-xs font-black text-amber-600">تحديثات المنصة</span>
+                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+                    {safeText(settings.whatsNewTitle, 'ما الجديد على منصة العباقرة')}
+                  </h2>
+                  {settings.whatsNewSubtitle && (
+                    <p className="text-sm text-slate-600 mt-1">
+                      {safeText(settings.whatsNewSubtitle)}
+                    </p>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                  {safeUpcoming.map((item) => (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {safeWhatsNew.map((item, idx) => (
                     <div
-                      key={item.id}
-                      className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/15 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5"
+                      key={item.id || idx}
+                      className="bg-white rounded-3xl border border-slate-200 p-5 flex items-start gap-4 shadow-xs"
                     >
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-xs gap-2">
-                          <span className="px-2 py-0.5 rounded-full bg-sky-400/20 text-sky-200 font-bold">
-                            {safeText(item.stage)}
+                      <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 font-black">
+                        <Bell className="w-5 h-5" />
+                      </div>
+                      <div className="space-y-1 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[11px] font-black">
+                            {safeText(item.badge, 'جديد')}
                           </span>
-                          {item.showDate !== false && item.expectedDate && (
-                            <span className="text-amber-300 font-black inline-flex items-center gap-1">
-                              <Calendar className="w-3.5 h-3.5" />
-                              <span>{safeText(item.expectedDate)}</span>
-                            </span>
-                          )}
+                          <span className="text-[11px] font-bold text-slate-500">
+                            {safeText(item.dateText)}
+                          </span>
                         </div>
-                        <h4 className="font-black text-xs sm:text-base text-white pt-0.5">
-                          {safeText(item.title)}
-                        </h4>
+                        <h3 className="font-black text-slate-900">{safeText(item.title)}</h3>
+                        <p className="text-xs text-slate-700 leading-relaxed">{safeText(item.desc)}</p>
                       </div>
-                      <div className="text-xs text-slate-200 bg-slate-950/40 px-2.5 py-1.5 rounded-xl flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                        <span>{safeText(item.status)}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {settings.upcomingVisible !== false && safeUpcoming.length > 0 && (
+              <section className="max-w-7xl mx-auto px-4 space-y-6">
+                <div>
+                  <span className="text-xs font-black text-purple-600">قريباً</span>
+                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+                    {safeText(settings.upcomingHeading)}
+                  </h2>
+                  {settings.upcomingSubheading && (
+                    <p className="text-sm text-slate-600 mt-1">
+                      {safeText(settings.upcomingSubheading)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {safeUpcoming.map((up, idx) => (
+                    <div
+                      key={up.id || idx}
+                      className="bg-white rounded-3xl border border-slate-200 p-5 space-y-2 shadow-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 text-xs font-black">
+                          {safeText(up.stage)}
+                        </span>
+                        {up.showDate !== false && up.expectedDate && (
+                          <span className="text-xs font-bold text-slate-600 flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                            {safeText(up.expectedDate)}
+                          </span>
+                        )}
                       </div>
+                      <h3 className="font-black text-slate-900">{safeText(up.title)}</h3>
+                      <p className="text-xs text-slate-700">{safeText(up.status)}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {settings.trustVisible !== false && safeTrustFeatures.length > 0 && (
+              <section className="max-w-7xl mx-auto px-4 space-y-6">
+                <div>
+                  <span className="text-xs font-black text-emerald-600">
+                    {safeText(settings.trustSubheading)}
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+                    {safeText(settings.trustHeading)}
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  {safeTrustFeatures.map((tr, idx) => (
+                    <div
+                      key={tr.id || idx}
+                      className="bg-white rounded-3xl border border-slate-200 p-6 space-y-2 shadow-xs"
+                    >
+                      <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                      <h3 className="font-black text-slate-900">{safeText(tr.title)}</h3>
+                      <p className="text-xs text-slate-700 leading-relaxed">{safeText(tr.desc)}</p>
                     </div>
                   ))}
                 </div>
@@ -3391,1584 +3608,541 @@ function MuzakkiratiPlatformContent() {
             )}
 
             {safeTestimonials.length > 0 && (
-              <section className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-lg sm:text-2xl font-black text-slate-900">
-                      {safeText(settings.testimonialsTitle, 'آراء وتقييمات المعلمين في مذكراتنا')}
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                      تجارب حقيقية لمعلمين اعتمدوا على مذكرات منصة العباقرة في فصولهم ومجموعاتهم
-                    </p>
-                  </div>
-                  <div className="hidden sm:flex items-center gap-1 text-amber-400">
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <Star key={n} className="w-4 h-4 fill-amber-400" />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                  {safeTestimonials.map((rev) => {
-                    const imgSrc = resolveDirectImageUrl(rev.image);
-                    return (
-                      <div
-                        key={rev.id}
-                        className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-3"
-                      >
-                        <div className="space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-1 text-amber-400">
-                              {[1, 2, 3, 4, 5].map((n) => (
-                                <Star key={n} className="w-3.5 h-3.5 fill-amber-400" />
-                              ))}
-                            </div>
-                            <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                              تقييم موثق
-                            </span>
-                          </div>
-
-                          {imgSrc && (
-                            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
-                              <img
-                                src={imgSrc}
-                                alt={safeText(rev.teacherName, 'تقييم معلم')}
-                                loading="lazy"
-                                className="w-full max-h-56 object-contain mx-auto"
-                              />
-                            </div>
-                          )}
-
-                          {rev.text && (
-                            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                              "{safeText(rev.text)}"
-                            </p>
-                          )}
-                        </div>
-
-                        {(rev.teacherName || rev.role) && (
-                          <div className="pt-2.5 border-t border-slate-100 flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 font-black text-xs flex items-center justify-center shrink-0">
-                              {safeText(rev.teacherName, 'م').slice(0, 1)}
-                            </div>
-                            <div>
-                              {rev.teacherName && (
-                                <div className="text-xs sm:text-sm font-black text-slate-900">
-                                  {safeText(rev.teacherName)}
-                                </div>
-                              )}
-                              {rev.role && (
-                                <div className="text-xs text-slate-600">{safeText(rev.role)}</div>
-                              )}
-                            </div>
-                          </div>
-                        )}
+              <section className="max-w-7xl mx-auto px-4 space-y-6">
+                <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+                  {safeText(settings.testimonialsTitle, 'آراء وتقييمات المعلمين')}
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {safeTestimonials.map((rev, idx) => (
+                    <div
+                      key={rev.id || idx}
+                      className="bg-white rounded-3xl border border-slate-200 p-6 space-y-3 shadow-xs"
+                    >
+                      <div className="flex items-center gap-1 text-amber-400">
+                        {[...Array(5)].map((_, s) => (
+                          <Star key={s} className="w-4 h-4 fill-amber-400" />
+                        ))}
                       </div>
-                    );
-                  })}
+                      <p className="text-sm text-slate-700 leading-relaxed">"{safeText(rev.text)}"</p>
+                      <div className="pt-2 border-t border-slate-100">
+                        <div className="font-black text-sm text-slate-900">
+                          {safeText(rev.teacherName)}
+                        </div>
+                        <div className="text-xs text-slate-600">{safeText(rev.role)}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {settings.generalNoticeEnabled !== false && safeText(settings.generalNoticeText).trim() && (
+              <section className="max-w-7xl mx-auto px-4">
+                <div
+                  style={{
+                    backgroundColor: settings.generalNoticeBg || '#f8fafc',
+                    color: settings.generalNoticeTextColor || '#334155',
+                    borderColor: settings.generalNoticeBorder || '#cbd5e1'
+                  }}
+                  className="rounded-3xl border p-6 space-y-2"
+                >
+                  <h3 className="font-black text-base">
+                    {safeText(settings.generalNoticeTitle, 'تنبيه هام للمعلمين')}
+                  </h3>
+                  <p className="text-xs sm:text-sm whitespace-pre-line leading-relaxed">
+                    {safeText(settings.generalNoticeText)}
+                  </p>
                 </div>
               </section>
             )}
           </div>
         )}
 
-        {/* 2. مكتبة المذكرات والأقسام والمراحل والصفوف */}
-        {activeTab === 'library' && (
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6">
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm sm:text-lg font-black text-slate-900">اختر المرحلة الدراسية</h3>
-                {(selectedStage !== 'all' || selectedGrade !== 'all') && (
-                  <button
-                    onClick={() => {
-                      setSelectedStage('all');
-                      setSelectedGrade('all');
-                    }}
-                    className="text-xs sm:text-sm font-bold text-blue-600 hover:underline cursor-pointer"
-                  >
-                    عرض كل المراحل والصفوف
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-                <button
-                  onClick={() => {
-                    setSelectedStage('all');
-                    setSelectedGrade('all');
-                  }}
-                  className={`p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border text-right transition cursor-pointer flex items-center justify-between ${
-                    selectedStage === 'all'
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-md'
-                      : 'bg-white text-slate-800 border-slate-200 hover:border-blue-400'
-                  }`}
-                >
-                  <div>
-                    <div className="font-black text-xs sm:text-sm">جميع المراحل</div>
-                    <div
-                      className={`text-xs mt-0.5 ${
-                        selectedStage === 'all' ? 'text-slate-300' : 'text-slate-600'
-                      }`}
-                    >
-                      {visibleProducts.length} مذكرة
-                    </div>
-                  </div>
-                  <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
-                </button>
-
-                {normalizedStages.map((st) => {
-                  const stageCount = visibleProducts.filter(
-                    (p) =>
-                      String(p.stageId || '').trim() === st.id &&
-                      matchesSelectedCategorySafe(p, selectedCategory)
-                  ).length;
-                  const isSelected = selectedStage === st.id;
-                  return (
-                    <button
-                      key={st.id}
-                      onClick={() => {
-                        setSelectedStage(st.id);
-                        setSelectedGrade('all');
-                      }}
-                      className={`p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border text-right transition cursor-pointer flex items-center justify-between ${
-                        isSelected
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-md'
-                          : 'bg-white text-slate-800 border-slate-200 hover:border-blue-400'
-                      }`}
-                    >
-                      <div>
-                        <div className="font-black text-xs sm:text-sm">{st.name}</div>
-                        <div
-                          className={`text-xs mt-0.5 ${
-                            isSelected ? 'text-blue-100' : 'text-slate-600'
-                          }`}
-                        >
-                          {stageCount} مذكرة متاحة
-                        </div>
-                      </div>
-                      <BookOpen
-                        className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${
-                          isSelected ? 'text-amber-300' : 'text-blue-600'
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="bg-white rounded-2xl border border-slate-200 p-2.5 sm:p-3.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <span className="text-xs font-black text-slate-800 ml-1">الصف الدراسي:</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedGrade('all')}
-                  className={`px-2.5 py-1 rounded-xl text-xs font-black transition cursor-pointer ${
-                    selectedGrade === 'all'
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  كل الصفوف
-                </button>
-                {normalizedGrades
-                  .filter((g) => selectedStage === 'all' || g.stageId === selectedStage)
-                  .map((gr) => {
-                    const grCount = visibleProducts.filter(
-                      (p) =>
-                        String(p.gradeId || '').trim() === gr.id &&
-                        matchesSelectedCategorySafe(p, selectedCategory)
-                    ).length;
-                    return (
-                      <button
-                        type="button"
-                        key={gr.id}
-                        onClick={() => setSelectedGrade(gr.id)}
-                        className={`px-2.5 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${
-                          selectedGrade === gr.id
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : 'bg-slate-100 text-slate-800 hover:bg-emerald-50 border border-slate-200'
-                        }`}
-                      >
-                        {gr.name} ({grCount})
-                      </button>
-                    );
-                  })}
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-3 sm:p-6 shadow-sm space-y-3">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-                <div className="md:col-span-6 relative">
-                  <Search className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2" />
+        {activeTab === 'notebooks' && (
+          <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+            <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-xs">
+              <div className="flex flex-col md:flex-row gap-3">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="ابحث باسم المذكرة، الصف الدراسي، أو المحتوى..."
-                    className="w-full pr-9 pl-9 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:border-blue-500 outline-none"
+                    placeholder="ابحث باسم المذكرة أو الصف أو المادة..."
+                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:border-blue-500"
                   />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery('')}
-                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
-                      title="مسح البحث"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
                 </div>
 
-                <div className="md:col-span-3">
-                  <select
-                    value={selectedStage}
-                    onChange={(e) => {
-                      setSelectedStage(e.target.value);
-                      setSelectedGrade('all');
-                    }}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 outline-none"
-                  >
-                    <option value="all">جميع المراحل الدراسية</option>
-                    {normalizedStages.map((st) => (
-                      <option key={st.id} value={st.id}>
-                        {st.name}
+                <select
+                  value={selectedStage}
+                  onChange={(e) => {
+                    setSelectedStage(e.target.value);
+                    setSelectedGrade('all');
+                  }}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-black bg-white"
+                >
+                  <option value="all">كل المراحل الدراسية</option>
+                  {normalizedStages.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {safeText(st.name)}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={selectedGrade}
+                  onChange={(e) => setSelectedGrade(e.target.value)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-black bg-white"
+                >
+                  <option value="all">كل الصفوف الدراسية</option>
+                  {normalizedGrades
+                    .filter((g) => selectedStage === 'all' || g.stageId === selectedStage)
+                    .map((gr) => (
+                      <option key={gr.id} value={gr.id}>
+                        {safeText(gr.name)}
                       </option>
                     ))}
-                  </select>
-                </div>
-
-                <div className="md:col-span-3">
-                  <select
-                    value={selectedGrade}
-                    onChange={(e) => setSelectedGrade(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 outline-none"
-                  >
-                    <option value="all">جميع الصفوف الدراسية</option>
-                    {normalizedGrades
-                      .filter((g) => selectedStage === 'all' || g.stageId === selectedStage)
-                      .map((gr) => (
-                        <option key={gr.id} value={gr.id}>
-                          {gr.name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
+                </select>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
                 <button
                   onClick={() => setSelectedCategory('all')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer inline-flex items-center gap-1.5 ${
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap cursor-pointer ${
                     selectedCategory === 'all'
-                      ? 'bg-slate-900 text-white'
+                      ? 'bg-blue-600 text-white'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>جميع الأقسام ({visibleProducts.length})</span>
+                  كل الأقسام
                 </button>
-                {normalizedCategories.map((cat) => {
-                  const catCount = visibleProducts.filter((p) =>
-                    matchesSelectedCategorySafe(p, cat.id)
-                  ).length;
-                  return (
-                    <button
-                      key={cat.id}
-                      onClick={() => {
-                        setSelectedCategory(cat.id);
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
-                        selectedCategory === cat.id
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                      }`}
-                    >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>
-                        {cat.name} ({catCount})
-                      </span>
-                    </button>
-                  );
-                })}
+                {normalizedCategories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap cursor-pointer ${
+                      selectedCategory === cat.id
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {safeText(cat.name)}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {libraryDisplayProducts.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
-                <BookOpen className="w-10 h-10 text-slate-300 mx-auto" />
-                <h3 className="text-base sm:text-lg font-black text-slate-800">
-                  لا توجد مذكرات مطابقة لبحثك حالياً
-                </h3>
+            {filteredProducts.length === 0 ? (
+              <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-3">
+                <BookOpen className="w-10 h-10 text-slate-400 mx-auto" />
+                <h3 className="font-black text-slate-900">لا توجد مذكرات مطابقة للبحث الحالي</h3>
                 <button
                   onClick={() => {
-                    setSelectedCategory('all');
+                    setSearchQuery('');
                     setSelectedStage('all');
                     setSelectedGrade('all');
-                    setSearchQuery('');
+                    setSelectedCategory('all');
                   }}
-                  className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs sm:text-sm font-black cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer"
                 >
                   إعادة ضبط الفلاتر
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                {libraryDisplayProducts.map((product) => {
-                  const gradeObj = normalizedGrades.find((g) => g.id === product.gradeId);
-                  const catObj = normalizedCategories.find((c) => c.id === product.categoryId);
-
-                  return (
-                    <div
-                      key={product.id}
-                      className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col"
-                    >
-                      <div
-                        onClick={() => {
-                          setPreviewProduct(product);
-                          setActiveSampleIndex(0);
-                          setIsSampleFullscreen(false);
-                          setPreviewMode('auto');
-                        }}
-                        className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group"
-                      >
-                        {product.coverImage ? (
-                          <img
-                            src={resolveDirectImageUrl(product.coverImage)}
-                            alt={product.title}
-                            loading="lazy"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          />
-                        ) : (
-                          <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center text-white">
-                            <FileText className="w-10 h-10 text-amber-400 mb-2" />
-                            <span className="font-black text-base">{product.title}</span>
-                          </div>
-                        )}
-
-                        {renderDiscountBadge(product)}
-
-                        {product.badgeText && (
-                          <span className="absolute bottom-2.5 right-2.5 max-w-[85%] truncate bg-amber-400 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full shadow-md">
-                            {product.badgeText}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-3">
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-xs text-slate-600 font-semibold">
-                            <span>{gradeObj?.name || 'جميع الصفوف'}</span>
-                            <span>•</span>
-                            <span>{catObj?.name || 'مذكرة'}</span>
-                          </div>
-
-                          <h4
-                            onClick={() => {
-                              setPreviewProduct(product);
-                              setActiveSampleIndex(0);
-                              setIsSampleFullscreen(false);
-                              setPreviewMode('auto');
-                            }}
-                            className="text-base sm:text-lg font-black text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1"
-                          >
-                            {product.title}
-                          </h4>
-
-                          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
-                            {product.description}
-                          </p>
-
-                          {renderProductTipBox(product.tipText, true)}
-                        </div>
-
-                        <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                          <div className="flex items-center justify-between text-xs text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-xl">
-                            <span>📄 {product.pagesCount} صفحة PDF</span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPreviewProduct(product);
-                                setActiveSampleIndex(0);
-                                setIsSampleFullscreen(false);
-                                setPreviewMode('auto');
-                              }}
-                              className="text-blue-600 font-bold hover:underline flex items-center gap-1 cursor-pointer touch-manipulation py-0.5 px-1.5"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>التفاصيل والعينة</span>
-                            </button>
-                          </div>
-
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <span className="text-lg sm:text-xl font-black text-blue-600">
-                                {product.price} ج.م
-                              </span>
-                              {product.oldPrice > product.price && (
-                                <span className="text-xs text-slate-400 line-through mr-1.5">
-                                  {product.oldPrice} ج.م
-                                </span>
-                              )}
-                            </div>
-
-                            <button
-                              onClick={() => addToCart(product, 'product')}
-                              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-sm transition cursor-pointer"
-                            >
-                              أضف للسلة للتخصيص
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredProducts.map((prod, idx) => renderProductCard(prod, idx))}
               </div>
             )}
           </div>
         )}
 
-        {/* 3. العروض والباقات */}
         {activeTab === 'bundles' && (
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-8">
-            <div className="bg-gradient-to-l from-blue-900 to-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-8 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg sm:text-2xl font-black">
-                  باقات التوفير والعروض الحصرية للمعلمين
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-200 mt-1">
-                  احصل على مجموعات كاملة من المذكرات بخصومات كبيرة + عروض تعدد المذكرات التلقائية عند اختيار أكثر من مذكرة.
-                </p>
-              </div>
-              <span className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shrink-0">
-                تخصيص كامل باسمك وشعارك
-              </span>
+          <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+            <div>
+              <span className="text-xs font-black text-emerald-600">عروض وتوفير</span>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
+                الباقات المجمعة للمذكرات
+              </h1>
             </div>
 
-            {settings.bulkDiscountEnabled !== false &&
-              safeBulkTiers.some((t) => t && t.enabled !== false) && (
-                <div className="bg-white rounded-2xl sm:rounded-3xl border border-emerald-200 p-4 sm:p-6 shadow-sm space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
-                    <h3 className="text-sm sm:text-lg font-black text-slate-900">
-                      عروض تعدد المذكرات التلقائية داخل السلة
-                    </h3>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs sm:text-sm">
-                    {safeBulkTiers
-                      .filter((t) => t && t.enabled !== false)
-                      .map((tier) => (
-                        <div
-                          key={tier.id}
-                          className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="font-black text-emerald-950">{safeText(tier.title)}</span>
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-black">
-                              {tier.discountType === 'fixed'
-                                ? `خصم ${tier.discountValue} ج.م`
-                                : `خصم ${tier.discountValue}%`}
-                            </span>
-                          </div>
-                          {tier.description && (
-                            <p className="text-xs text-slate-700 leading-relaxed">
-                              {safeText(tier.description)}
-                            </p>
-                          )}
-                          <div className="text-xs text-emerald-800 font-bold pt-0.5">
-                            {safeText(
-                              tier.conditionsText,
-                              `يسري تلقائياً عند طلب ${tier.minItems} مذكرات فأكثر`
-                            )}
-                            {Number(tier.maxDiscount || 0) > 0 &&
-                              ` • حد أقصى للخصم ${tier.maxDiscount} ج.م`}
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-              {bundles.map((bundle) => (
-                <div
-                  key={bundle.id}
-                  className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 overflow-hidden shadow-md flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="bg-gradient-to-l from-[#0f1f44] to-[#1d4ed8] p-4 sm:p-6 text-white relative">
-                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        {bundle.badge && (
-                          <span className="inline-block bg-amber-400 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full">
-                            {bundle.badge}
-                          </span>
-                        )}
-                        <span className="text-xs font-bold bg-white/15 px-2.5 py-0.5 rounded-full">
-                          تشمل {(bundle.productIds || []).length} مذكرات
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {bundles.map((bnd) => {
+                const includedNames = (bnd.productIds || [])
+                  .map((pid) => products.find((p) => p.id === pid)?.title)
+                  .filter(Boolean);
+                return (
+                  <div
+                    key={bnd.id}
+                    className="bg-white rounded-3xl border border-slate-200 p-6 flex flex-col justify-between gap-4 shadow-xs"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-black">
+                          {safeText(bnd.badge, 'باقة موفرة')}
+                        </span>
+                        <span className="text-xs font-bold text-slate-500">
+                          {includedNames.length} مذكرة مشمولة
                         </span>
                       </div>
-                      <h3 className="text-lg sm:text-xl font-black">{bundle.title}</h3>
-                      <p className="text-xs sm:text-sm text-blue-100 mt-1.5 leading-relaxed">
-                        {bundle.subtitle}
+                      <h2 className="text-xl font-black text-slate-900">{safeText(bnd.title)}</h2>
+                      <p className="text-sm text-slate-700 leading-relaxed">
+                        {safeText(bnd.subtitle)}
                       </p>
-                    </div>
-
-                    <div className="p-4 sm:p-6 space-y-2.5">
-                      <div className="text-xs sm:text-sm font-black text-slate-700">
-                        محتويات الباقة (اضغط على أي مذكرة لمعاينتها):
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {(bundle.productIds || []).map((pid) => {
-                          const prod = products.find((p) => p.id === pid);
-                          return prod ? (
-                            <div
-                              key={pid}
-                              onClick={() => {
-                                setPreviewProduct(prod);
-                                setActiveSampleIndex(0);
-                                setIsSampleFullscreen(false);
-                                setPreviewMode('auto');
-                              }}
-                              className="group rounded-xl border border-slate-200 bg-slate-50 hover:border-blue-400 hover:bg-blue-50/40 overflow-hidden cursor-pointer transition flex flex-col"
-                            >
-                              <div className="aspect-[4/3] w-full bg-slate-200 overflow-hidden relative">
-                                {prod.coverImage ? (
-                                  <img
-                                    src={resolveDirectImageUrl(prod.coverImage)}
-                                    alt={prod.title}
-                                    loading="lazy"
-                                    className="w-full h-full object-cover group-hover:scale-105 transition"
-                                  />
-                                ) : (
-                                  <div className="w-full h-full bg-gradient-to-br from-blue-800 to-slate-900 text-white p-2 flex items-center justify-center text-center">
-                                    <FileText className="w-5 h-5 text-amber-400" />
-                                  </div>
-                                )}
-                                <span className="absolute bottom-1 right-1 bg-slate-950/75 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
-                                  {prod.pagesCount || 0} ص
-                                </span>
-                              </div>
-                              <div className="p-2 flex-1 flex flex-col justify-between">
-                                <div className="text-xs font-black text-slate-800 line-clamp-2 leading-snug">
-                                  {prod.title}
-                                </div>
-                                <div className="text-xs font-bold text-blue-600 mt-1">
-                                  {prod.price} ج.م
-                                </div>
-                              </div>
-                            </div>
-                          ) : null;
-                        })}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="p-4 sm:p-6 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="text-xl sm:text-2xl font-black text-blue-600">
-                        {bundle.price} ج.م
-                      </div>
-                      {bundle.originalPrice > bundle.price && (
-                        <div className="text-xs text-slate-500 line-through">
-                          بدلاً من {bundle.originalPrice} ج.م
-                        </div>
+                      {includedNames.length > 0 && (
+                        <ul className="space-y-1 pt-2 border-t border-slate-100 text-xs font-bold text-slate-700">
+                          {includedNames.map((n, i) => (
+                            <li key={i} className="flex items-center gap-1.5">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              <span>{n}</span>
+                            </li>
+                          ))}
+                        </ul>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      {bundle.driveSampleUrl && (
-                        <a
-                          href={bundle.driveSampleUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-black text-xs inline-flex items-center gap-1 transition"
-                        >
-                          <span>عينة Drive</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
+                    <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-2xl font-black text-slate-900">
+                          {Number(bnd.price || 0)}
+                        </span>
+                        <span className="text-xs font-bold text-slate-600">ج.م</span>
+                        {Number(bnd.originalPrice) > Number(bnd.price) && (
+                          <span className="text-xs line-through text-slate-400 font-bold">
+                            {Number(bnd.originalPrice)} ج.م
+                          </span>
+                        )}
+                      </div>
                       <button
-                        onClick={() => addToCart(bundle, 'bundle')}
-                        className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow transition cursor-pointer"
+                        onClick={() => addToCart(bnd, 'bundle')}
+                        className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black cursor-pointer"
                       >
-                        اطلب الباقة الآن
+                        أضف الباقة للسلة
                       </button>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
 
-        {/* 4. سجل وتتبع الطلبات */}
         {activeTab === 'track' && (
-          <div className="max-w-3xl mx-auto px-3 sm:px-6 py-5 sm:py-10 space-y-4">
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-8 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                    <Truck className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-base sm:text-xl font-black text-slate-900">
-                      تتبع وسجل الطلبات
-                    </h2>
-                    <p className="text-xs text-slate-600">
-                      أدخل رقم الطلب أو رقم الهاتف للاطلاع على حالة التجهيز والتسليم
-                    </p>
-                  </div>
-                </div>
-                {newOrdersCount > 0 && (
-                  <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-black">
-                    {newOrdersCount} طلب جديد
-                  </span>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+            <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-xs">
+              <h1 className="text-xl font-black text-slate-900">متابعة حالة طلبك</h1>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
                   type="text"
                   value={trackOrderId}
                   onChange={(e) => setTrackOrderId(e.target.value)}
                   placeholder="رقم الطلب (مثال: ORD-123456)"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-600"
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
                 />
                 <input
                   type="text"
                   value={trackPhone}
                   onChange={(e) => setTrackPhone(e.target.value)}
-                  placeholder="رقم الهاتف المسجل بالطلب"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-600"
+                  placeholder="رقم الهاتف المسجل في الطلب"
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
                 />
               </div>
+              <p className="text-xs text-slate-600">
+                أدخل رقم الطلب أو رقم الهاتف للاستعلام عن حالة التجهيز والتسليم.
+              </p>
 
-              {(trackPhone.trim().length >= 3 || trackOrderId.trim().length >= 2) && (
-                <div className="space-y-3 pt-1">
-                  {(() => {
-                    const matched = cleanOrders.filter((o) => {
-                      const matchPhone =
-                        !trackPhone.trim() || String(o.phone1 || '').includes(trackPhone.trim());
+              {(trackOrderId.trim() || trackPhone.trim()) && (
+                <div className="space-y-3 pt-2">
+                  {cleanOrders
+                    .filter((o) => {
                       const matchId =
                         !trackOrderId.trim() ||
-                        String(o.id || '').toLowerCase().includes(trackOrderId.trim().toLowerCase());
-                      return matchPhone && matchId;
-                    });
-                    if (matched.length === 0) {
-                      return (
-                        <div className="p-3.5 rounded-xl bg-slate-50 text-center text-xs text-slate-600 font-semibold">
-                          لم يتم العثور على طلبات مطابقة لبحثك حالياً.
+                        String(o.id || '')
+                          .toLowerCase()
+                          .includes(trackOrderId.trim().toLowerCase());
+                      const matchPhone =
+                        !trackPhone.trim() ||
+                        String(o.phone1 || '').includes(trackPhone.trim());
+                      return matchId && matchPhone;
+                    })
+                    .map((ord) => (
+                      <div
+                        key={ord.id}
+                        className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-black text-sm text-slate-900">{ord.id}</span>
+                          <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-black">
+                            {safeText(ord.status)}
+                          </span>
                         </div>
-                      );
-                    }
-                    return matched.map((ord) => {
-                      const isNew = isOrderNew(ord);
-                      return (
-                        <div
-                          key={ord.id}
-                          onClick={() => markOrderAsReviewed(ord.id)}
-                          className={`p-4 rounded-2xl border space-y-2 transition ${
-                            isNew
-                              ? 'bg-amber-50/70 border-2 border-amber-400 shadow-md'
-                              : 'bg-slate-50 border-slate-200'
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="font-black text-xs sm:text-base text-slate-900">
-                                {ord.id}
-                              </span>
-                              {isNew && (
-                                <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black">
-                                  طلب جديد
-                                </span>
-                              )}
-                            </div>
-                            <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 text-xs font-bold">
-                              {safeText(ord.status, 'قيد المراجعة')}
-                            </span>
-                          </div>
-                          <div className="text-xs text-slate-700 space-y-1">
-                            <div>
-                              المعلم:{' '}
-                              <span className="font-bold text-slate-900">
-                                {safeText(ord.teacherName, 'غير محدد')}
-                              </span>
-                            </div>
-                            <div>
-                              إجمالي الطلب:{' '}
-                              <span className="font-black text-blue-600">{ord.total || 0} ج.م</span>
-                            </div>
-                            <div>تاريخ الطلب: {formatOrderDateSafe(ord.createdAt)}</div>
-                          </div>
+                        <div className="text-xs font-bold text-slate-700">
+                          المعلم: {safeText(ord.teacherName)} • الإجمالي: {Number(ord.total || 0)} ج.م
                         </div>
-                      );
-                    });
-                  })()}
+                        <div className="text-[11px] text-slate-500">
+                          تاريخ الطلب: {formatOrderDateSafe(ord.createdAt)}
+                        </div>
+                      </div>
+                    ))}
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* 5. لوحة الإدارة المتكاملة بكل تبويباتها */}
         {activeTab === 'admin' && isAdminAuthenticated && (
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6">
-            <div className="bg-slate-900 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black shrink-0">
-                  <ShieldCheck className="w-5 h-5" />
+          <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+            <div className="bg-slate-900 text-white rounded-3xl p-6 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 text-amber-300 text-xs font-black">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>
+                    {cloudSyncStatus === 'admin-connected'
+                      ? 'متصل بحساب المدير الرسمي — الحفظ السحابي نشط'
+                      : 'لوحة إدارة منصة العباقرة'}
+                  </span>
                 </div>
-                <div>
-                  <h2 className="text-sm sm:text-lg font-black">لوحة إدارة منصة العباقرة</h2>
-                  <p className="text-[11px] sm:text-xs text-slate-300">
-                    {isAuthorizedAdminEmail(user?.email)
-                      ? `متصل بحساب المدير الرسمي (${user?.email}) ✓ — التعديلات تُنشر للعملاء فوراً`
-                      : 'تنبيه: اضغط على "ربط حساب جوجل للإدارة" ليسمح Firebase بحفظ تعديلاتك للعملاء'}
-                  </p>
-                </div>
+                <h1 className="text-2xl font-black mt-1">إدارة المذكرات والطلبات والإعدادات</h1>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {!isAuthorizedAdminEmail(user?.email) && (
                   <button
                     onClick={handleGoogleAdminSignIn}
-                    className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black flex items-center gap-1 shadow cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black cursor-pointer"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>ربط حساب جوجل للإدارة</span>
+                    ربط حساب جوجل للإدارة
                   </button>
                 )}
                 <button
-                  onClick={handleSaveAllAdminChanges}
-                  className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black flex items-center gap-1 shadow cursor-pointer"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>حفظ ونشر التعديلات</span>
-                </button>
-                <button
                   onClick={handleExportBackup}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>نسخة احتياطية</span>
+                  <Download className="w-4 h-4" />
+                  <span>تصدير نسخة</span>
                 </button>
+                <label className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer">
+                  <Upload className="w-4 h-4" />
+                  <span>استيراد نسخة</span>
+                  <input
+                    type="file"
+                    accept="application/json"
+                    className="hidden"
+                    onChange={(e) => handleImportBackup(e.target.files?.[0])}
+                  />
+                </label>
                 <button
                   onClick={handleAdminLogout}
-                  className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center gap-1 shadow cursor-pointer"
+                  className="px-3.5 py-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-black cursor-pointer"
                 >
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>تسجيل خروج</span>
+                  تسجيل الخروج
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 bg-white p-2 rounded-2xl border border-slate-200">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
               {[
-                { id: 'products', label: `المذكرات والعينات (${products.length})`, icon: BookOpen },
-                { id: 'bundles', label: `الباقات (${bundles.length})`, icon: Package },
-                { id: 'taxonomy', label: 'المراحل والصفوف والأقسام', icon: Layers },
-                { id: 'coupons', label: `الكوبونات وعروض التعدد (${coupons.length})`, icon: Tag },
-                {
-                  id: 'orders',
-                  label: `الطلبات (${cleanOrders.length})`,
-                  icon: ShoppingCart,
-                  badge: newOrdersCount
-                },
-                { id: 'sections', label: 'الرئيسية والإحصائيات وما الجديد والآراء', icon: Sparkles },
-                { id: 'settings', label: 'الهوية والسلة والتنبيهات والتواصل', icon: Sliders },
-                { id: 'backup', label: 'النسخ الاحتياطي JSON', icon: Database }
-              ].map((tab) => {
-                const Icon = tab.icon;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => setAdminSubTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                      adminSubTab === tab.id
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{tab.label}</span>
-                    {tab.badge > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black">
-                        {tab.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+                { id: 'products', label: `المذكرات (${products.length})` },
+                { id: 'bundles', label: `الباقات (${bundles.length})` },
+                { id: 'orders', label: `الطلبات (${cleanOrders.length})` },
+                { id: 'discounts', label: 'الخصومات والكوبونات' },
+                { id: 'structure', label: 'المراحل والصفوف والأقسام' },
+                { id: 'payments', label: 'الدفع والواتساب' },
+                { id: 'settings', label: 'الهوية والواجهة' }
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setAdminSubTab(t.id)}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-black whitespace-nowrap cursor-pointer ${
+                    adminSubTab === t.id
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
 
-            {/* تبويب 1: إدارة المذكرات */}
             {adminSubTab === 'products' && (
-              <div className="space-y-4 sm:space-y-6">
-                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-3.5 sm:p-6 shadow-2xs space-y-4 text-xs sm:text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                    <div>
-                      <h3 className="text-sm sm:text-base font-black text-slate-900">
-                        تخصيص التنبيهات (العام والخاص بكل مذكرة)
-                      </h3>
-                      <p className="text-xs text-slate-600">
-                        خصص الألوان ومكان الظهور وشاهد المعاينة الفورية قبل النشر
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleSaveAllAdminChanges}
-                      className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer shadow-sm"
-                    >
-                      حفظ ونشر تعديلات التنبيهات
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                    <div className="p-3.5 sm:p-5 rounded-2xl bg-slate-50/80 border border-slate-200 space-y-3 flex flex-col justify-between">
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h4 className="font-black text-xs sm:text-sm text-slate-900">
-                            1. التنبيه العام (في نافذة المعاينة)
-                          </h4>
-                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 font-bold text-blue-600 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={settings.generalNoticeEnabled !== false}
-                              onChange={(e) =>
-                                setSettings({ ...settings, generalNoticeEnabled: e.target.checked })
-                              }
-                            />
-                            <span>مفعّل</span>
-                          </label>
-                        </div>
-
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">عنوان التنبيه</label>
-                          <input
-                            type="text"
-                            value={settings.generalNoticeTitle ?? 'تنبيه هام للمعلمين قبل تأكيد الطلب:'}
-                            onChange={(e) =>
-                              setSettings({ ...settings, generalNoticeTitle: e.target.value })
-                            }
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">نص التنبيه</label>
-                          <textarea
-                            rows={3}
-                            value={settings.generalNoticeText ?? DEFAULT_SETTINGS.generalNoticeText}
-                            onChange={(e) =>
-                              setSettings({ ...settings, generalNoticeText: e.target.value })
-                            }
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white leading-relaxed"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2">
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">مكان الظهور</label>
-                            <select
-                              value={settings.generalNoticePosition || 'bottom'}
-                              onChange={(e) =>
-                                setSettings({ ...settings, generalNoticePosition: e.target.value })
-                              }
-                              className="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
-                            >
-                              <option value="top">أعلى التفاصيل</option>
-                              <option value="bottom">أسفل التفاصيل</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">لون الخلفية</label>
-                            <input
-                              type="color"
-                              value={settings.generalNoticeBg || '#f8fafc'}
-                              onChange={(e) =>
-                                setSettings({ ...settings, generalNoticeBg: e.target.value })
-                              }
-                              className="w-full h-8 rounded-xl border border-slate-200 cursor-pointer"
-                            />
-                          </div>
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">لون النص</label>
-                            <input
-                              type="color"
-                              value={settings.generalNoticeTextColor || '#334155'}
-                              onChange={(e) =>
-                                setSettings({ ...settings, generalNoticeTextColor: e.target.value })
-                              }
-                              className="w-full h-8 rounded-xl border border-slate-200 cursor-pointer"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="pt-2.5 border-t border-slate-200/80 space-y-1.5">
-                        <span className="text-xs font-bold text-slate-600">معاينة مباشرة للشكل:</span>
-                        {settings.generalNoticeEnabled !== false ? (
-                          renderGeneralNoticeBox()
-                        ) : (
-                          <div className="p-2.5 rounded-xl bg-slate-200/60 text-slate-600 text-center font-bold">
-                            التنبيه العام مخفي حالياً
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 sm:p-5 rounded-2xl bg-slate-50/80 border border-slate-200 space-y-3 flex flex-col justify-between">
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h4 className="font-black text-xs sm:text-sm text-slate-900">
-                            2. التنبيه الخاص بكل مذكرة
-                          </h4>
-                          <div className="flex items-center gap-1.5">
-                            <label className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-slate-200 font-bold text-emerald-700 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={settings.tipNoticeEnabled !== false}
-                                onChange={(e) =>
-                                  setSettings({ ...settings, tipNoticeEnabled: e.target.checked })
-                                }
-                              />
-                              <span>بالمعاينة</span>
-                            </label>
-                            <label className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-slate-200 font-bold text-blue-600 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={settings.tipShowOnCard !== false}
-                                onChange={(e) =>
-                                  setSettings({ ...settings, tipShowOnCard: e.target.checked })
-                                }
-                              />
-                              <span>بالبطاقة</span>
-                            </label>
-                          </div>
-                        </div>
-
-                        <p className="text-xs text-slate-600 leading-relaxed">
-                          يتم كتابة نص هذا التنبيه داخل بيانات كل مذكرة من النموذج بالأسفل:
-                        </p>
-
-                        <div className="grid grid-cols-3 gap-2">
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">مكان الظهور</label>
-                            <select
-                              value={settings.tipNoticePosition || 'below-desc'}
-                              onChange={(e) =>
-                                setSettings({ ...settings, tipNoticePosition: e.target.value })
-                              }
-                              className="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
-                            >
-                              <option value="above-desc">أعلى الوصف</option>
-                              <option value="below-desc">أسفل الوصف</option>
-                              <option value="before-actions">قبل أزرار الطلب</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">لون الخلفية</label>
-                            <input
-                              type="color"
-                              value={settings.tipNoticeBg || '#fffbeb'}
-                              onChange={(e) =>
-                                setSettings({ ...settings, tipNoticeBg: e.target.value })
-                              }
-                              className="w-full h-8 rounded-xl border border-slate-200 cursor-pointer"
-                            />
-                          </div>
-                          <div>
-                            <label className="block font-bold text-slate-700 mb-1">لون النص</label>
-                            <input
-                              type="color"
-                              value={settings.tipNoticeTextColor || '#78350f'}
-                              onChange={(e) =>
-                                setSettings({ ...settings, tipNoticeTextColor: e.target.value })
-                              }
-                              className="w-full h-8 rounded-xl border border-slate-200 cursor-pointer"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="pt-2.5 border-t border-slate-200/80 space-y-2">
-                        <span className="text-xs font-bold text-slate-600">
-                          معاينة مباشرة للتنبيه الخاص:
-                        </span>
-                        {renderProductTipBox(
-                          'ملاحظة: للمراجعة المُثلى اطلبها مع بوكليت الاختبارات',
-                          false
-                        )}
-                        <button
-                          type="button"
-                          onClick={handleSaveAllAdminChanges}
-                          className="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-sm cursor-pointer"
-                        >
-                          حفظ ونشر تعديلات التنبيهات
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-                  <form
-                    onSubmit={handleSaveProduct}
-                    className="lg:col-span-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-3 h-fit text-xs sm:text-sm"
-                  >
-                    <h3 className="text-sm sm:text-base font-black text-slate-900">
-                      {editingProductId ? 'تعديل بيانات المذكرة' : 'إضافة مذكرة جديدة'}
-                    </h3>
-
-                    <div className="space-y-2.5">
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">عنوان المذكرة *</label>
-                        <input
-                          type="text"
-                          required
-                          value={productForm.title}
-                          onChange={(e) => setProductForm({ ...productForm, title: e.target.value })}
-                          placeholder="مثال: بنك مراجعة الصف الثالث الإعدادي"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 outline-none"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">المرحلة</label>
-                          <select
-                            value={productForm.stageId}
-                            onChange={(e) =>
-                              setProductForm({ ...productForm, stageId: e.target.value })
-                            }
-                            className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 outline-none"
-                          >
-                            {normalizedStages.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">الصف الدراسي</label>
-                          <select
-                            value={productForm.gradeId}
-                            onChange={(e) =>
-                              setProductForm({ ...productForm, gradeId: e.target.value })
-                            }
-                            className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 outline-none"
-                          >
-                            {normalizedGrades.map((g) => (
-                              <option key={g.id} value={g.id}>
-                                {g.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">القسم</label>
-                          <select
-                            value={productForm.categoryId}
-                            onChange={(e) =>
-                              setProductForm({ ...productForm, categoryId: e.target.value })
-                            }
-                            className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 outline-none"
-                          >
-                            {normalizedCategories.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">عدد الصفحات</label>
-                          <input
-                            type="number"
-                            value={productForm.pagesCount}
-                            onChange={(e) =>
-                              setProductForm({ ...productForm, pagesCount: e.target.value })
-                            }
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">السعر بعد الخصم (ج.م)</label>
-                          <input
-                            type="number"
-                            value={productForm.price}
-                            onChange={(e) =>
-                              setProductForm({ ...productForm, price: e.target.value })
-                            }
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-bold text-slate-700 mb-1">السعر قبل الخصم (ج.م)</label>
-                          <input
-                            type="number"
-                            value={productForm.oldPrice}
-                            onChange={(e) =>
-                              setProductForm({ ...productForm, oldPrice: e.target.value })
-                            }
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">الشريط الذهبي فوق المذكرة</label>
-                        <input
-                          type="text"
-                          value={productForm.badgeText || ''}
-                          onChange={(e) =>
-                            setProductForm({ ...productForm, badgeText: e.target.value })
-                          }
-                          placeholder="مثال: الخيار الأفضل للمراجعة"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">التنبيه الخاص بالمذكرة</label>
-                        <input
-                          type="text"
-                          value={productForm.tipText || ''}
-                          onChange={(e) =>
-                            setProductForm({ ...productForm, tipText: e.target.value })
-                          }
-                          placeholder="مثال: ملاحظة: للمراجعة المُثلى اطلبها مع البوكليت"
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">رابط عينة Google Drive</label>
-                        <input
-                          type="url"
-                          value={productForm.driveSampleUrl}
-                          onChange={(e) =>
-                            setProductForm({ ...productForm, driveSampleUrl: e.target.value })
-                          }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 outline-none text-left"
-                          dir="ltr"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">وصف المذكرة</label>
-                        <textarea
-                          rows={2}
-                          value={productForm.description}
-                          onChange={(e) =>
-                            setProductForm({ ...productForm, description: e.target.value })
-                          }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 outline-none"
-                        />
-                      </div>
-
-                      <div className="p-2.5 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
-                        <label className="block font-black text-blue-900">
-                          صورة غلاف المذكرة (مسار مثل /images/cover-bn-p3.jpg أو رابط URL أو رفع)
-                        </label>
-                        <input
-                          type="text"
-                          value={productForm.coverImageUrlInput || ''}
-                          onChange={(e) =>
-                            setProductForm({ ...productForm, coverImageUrlInput: e.target.value })
-                          }
-                          placeholder="/images/cover-bn-p3.jpg أو https://..."
-                          className="w-full px-2.5 py-1.5 rounded-xl border border-blue-200 bg-white text-xs text-left"
-                          dir="ltr"
-                        />
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            const compressed = await compressImageFile(f, 700, 0.72);
-                            setProductForm((prev) => ({ ...prev, coverImage: compressed }));
-                          }}
-                          className="block w-full text-xs"
-                        />
-                        {(productForm.coverImageUrlInput || productForm.coverImage) && (
-                          <img
-                            src={
-                              resolveDirectImageUrl(productForm.coverImageUrlInput) ||
-                              productForm.coverImage
-                            }
-                            alt="معاينة الغلاف"
-                            className="h-20 rounded-xl object-cover border"
-                          />
-                        )}
-                      </div>
-
-                      <div className="p-2.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2">
-                        <label className="block font-black text-rose-950">
-                          ملف عينة PDF على GitHub (مسار مثل /samples/exam-p1.pdf أو رابط GitHub)
-                        </label>
-                        <input
-                          type="text"
-                          value={productForm.samplePdfUrl || ''}
-                          onChange={(e) =>
-                            setProductForm({ ...productForm, samplePdfUrl: e.target.value })
-                          }
-                          placeholder="/samples/exam-p1.pdf"
-                          className="w-full px-2.5 py-1.5 rounded-xl border border-rose-200 bg-white text-xs font-bold text-left"
-                          dir="ltr"
-                        />
-                      </div>
-
-                      <div className="p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
-                        <label className="block font-black text-emerald-900">
-                          صور صفحات العينة الداخلية (مسارات مثل /images/... أو روابط أو رفع صور)
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={productForm.sampleImageUrlsText || ''}
-                          onChange={(e) =>
-                            setProductForm({ ...productForm, sampleImageUrlsText: e.target.value })
-                          }
-                          placeholder="الصق مسارات أو روابط صور العينات (كل مسار في سطر منفصل)"
-                          className="w-full px-2.5 py-1.5 rounded-xl border border-emerald-200 bg-white text-xs text-left"
-                          dir="ltr"
-                        />
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          onChange={async (e) => {
-                            const files = Array.from(e.target.files || []);
-                            if (files.length === 0) return;
-                            const compressedList = await Promise.all(
-                              files.map((f) => compressImageFile(f, 800, 0.68))
-                            );
-                            setProductForm((prev) => ({
-                              ...prev,
-                              sampleImages: [...(prev.sampleImages || []), ...compressedList]
-                            }));
-                            showToast(`تم تجهيز ${compressedList.length} صورة عينة`);
-                          }}
-                          className="block w-full text-xs"
-                        />
-                        {Array.isArray(productForm.sampleImages) && productForm.sampleImages.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {productForm.sampleImages.map((img, i) => (
-                              <div key={i} className="relative">
-                                <img
-                                  src={resolveDirectImageUrl(img)}
-                                  alt=""
-                                  className="w-12 h-14 object-cover rounded-lg border"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setProductForm((prev) => ({
-                                      ...prev,
-                                      sampleImages: prev.sampleImages.filter((_, idx) => idx !== i)
-                                    }))
-                                  }
-                                  className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs"
-                                >
-                                  ×
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex gap-2 pt-1">
-                        <button
-                          type="submit"
-                          className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm cursor-pointer"
-                        >
-                          {editingProductId ? 'حفظ التعديلات' : 'إضافة المذكرة'}
-                        </button>
-                        {editingProductId && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingProductId(null);
-                              setProductForm({
-                                title: '',
-                                subject: 'اللغة العربية',
-                                stageId: 'stg_prep',
-                                gradeId: 'grd_1795789580003',
-                                categoryId: 'cat_term1',
-                                pagesCount: 80,
-                                price: 149,
-                                oldPrice: 200,
-                                badgeText: '',
-                                tipText: '',
-                                description: '',
-                                driveSampleUrl: 'https://drive.google.com/',
-                                samplePdfUrl: '',
-                                coverImage: '',
-                                coverImageUrlInput: '',
-                                sampleImages: [],
-                                sampleImageUrlsText: '',
-                                hidden: false
-                              });
-                            }}
-                            className="px-3.5 py-2.5 rounded-xl bg-slate-200 text-slate-800 font-bold"
-                          >
-                            إلغاء
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </form>
-
-                  <div className="lg:col-span-7 space-y-2.5">
-                    {products.map((prod) => (
-                      <div
-                        key={prod.id}
-                        className={`bg-white rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-3 shadow-2xs transition ${
-                          prod.hidden ? 'border-amber-300 bg-amber-50/30 opacity-80' : 'border-slate-200'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <img
-                            src={resolveDirectImageUrl(prod.coverImage) || resolvedLogo}
-                            alt={prod.title}
-                            loading="lazy"
-                            className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl object-cover border border-slate-200 shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <h4 className="font-black text-xs sm:text-sm text-slate-900 truncate">
-                                {prod.title}
-                              </h4>
-                              {prod.hidden && (
-                                <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-xs font-black shrink-0">
-                                  مخفية
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-xs text-slate-600 mt-0.5">
-                              {prod.price} ج.م • {prod.pagesCount} صفحة •{' '}
-                              <span className="text-emerald-700 font-bold">
-                                {(prod.sampleImages || []).length} عينة
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            onClick={() => handleToggleProductVisibility(prod)}
-                            title={prod.hidden ? 'إظهار المذكرة' : 'إخفاء المذكرة'}
-                            className={`p-2 rounded-xl transition cursor-pointer ${
-                              prod.hidden
-                                ? 'bg-amber-100 text-amber-900'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}
-                          >
-                            {prod.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                          <button
-                            onClick={() => {
-                              setEditingProductId(prod.id);
-                              setProductForm({
-                                ...prod,
-                                badgeText: prod.badgeText || '',
-                                tipText: prod.tipText || '',
-                                samplePdfUrl: prod.samplePdfUrl || '',
-                                coverImageUrlInput: isDirectOrLocalAssetUrl(prod.coverImage)
-                                  ? prod.coverImage
-                                  : '',
-                                sampleImages: prod.sampleImages || [],
-                                sampleImageUrlsText: ''
-                              });
-                            }}
-                            className="p-2 rounded-xl bg-blue-50 text-blue-700 cursor-pointer"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteProduct(prod.id)}
-                            className="p-2 rounded-xl bg-rose-50 text-rose-700 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* تبويب 2: إدارة الباقات */}
-            {adminSubTab === 'bundles' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 text-xs sm:text-sm">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!newBundleForm.title.trim()) {
-                      showToast('يرجى إدخال اسم الباقة', 'error');
-                      return;
-                    }
-                    const bundleObj = {
-                      ...newBundleForm,
-                      id: editingBundleId || `bnd_${Date.now()}`,
-                      price: Number(newBundleForm.price || 0),
-                      originalPrice: Number(newBundleForm.originalPrice || 0),
-                      productIds: Array.isArray(newBundleForm.productIds) ? newBundleForm.productIds : []
-                    };
-                    const nextBundles = editingBundleId
-                      ? bundles.map((b) => (b.id === editingBundleId ? bundleObj : b))
-                      : [bundleObj, ...bundles];
-                    setBundles(nextBundles);
-                    await idbSet('bundles_v5', nextBundles);
-                    if (db) {
-                      try {
-                        await setDoc(
-                          doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', bundleObj.id),
-                          bundleObj,
-                          { merge: true }
-                        );
-                      } catch {}
-                    }
-                    setEditingBundleId(null);
-                    setNewBundleForm({
-                      title: '',
-                      subtitle: '',
-                      price: 499,
-                      originalPrice: 650,
-                      badge: 'وفر 150 ج.م',
-                      driveSampleUrl: '',
-                      productIds: [],
-                      coverImage: ''
-                    });
-                    showToast(editingBundleId ? 'تم تحديث الباقة بنجاح' : 'تمت إضافة الباقة بنجاح');
-                  }}
-                  className="lg:col-span-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-3 h-fit"
+                  onSubmit={handleSaveProduct}
+                  className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-xs"
                 >
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">
-                    {editingBundleId ? 'تعديل باقة' : 'إضافة باقة جديدة'}
-                  </h3>
+                  <h2 className="font-black text-lg text-slate-900">
+                    {editingProductId ? 'تعديل مذكرة' : 'إضافة مذكرة جديدة'}
+                  </h2>
 
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">عنوان الباقة *</label>
-                    <input
-                      type="text"
-                      required
-                      value={newBundleForm.title}
-                      onChange={(e) => setNewBundleForm({ ...newBundleForm, title: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                    />
+                  <input
+                    type="text"
+                    value={productForm.title}
+                    onChange={(e) => setProductForm({ ...productForm, title: e.target.value })}
+                    placeholder="عنوان المذكرة *"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                  />
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <select
+                      value={productForm.stageId}
+                      onChange={(e) => {
+                        const nextStg = e.target.value;
+                        const firstGrd =
+                          normalizedGrades.find((g) => g.stageId === nextStg)?.id || '';
+                        setProductForm({
+                          ...productForm,
+                          stageId: nextStg,
+                          gradeId: firstGrd
+                        });
+                      }}
+                      className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-black bg-white"
+                    >
+                      {normalizedStages.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {safeText(s.name)}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={productForm.gradeId}
+                      onChange={(e) => setProductForm({ ...productForm, gradeId: e.target.value })}
+                      className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-black bg-white"
+                    >
+                      {normalizedGrades
+                        .filter((g) => g.stageId === productForm.stageId)
+                        .map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {safeText(g.name)}
+                          </option>
+                        ))}
+                    </select>
                   </div>
 
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">وصف الباقة</label>
-                    <textarea
-                      rows={2}
-                      value={newBundleForm.subtitle}
+                  <div className="grid grid-cols-2 gap-3">
+                    <select
+                      value={productForm.categoryId}
                       onChange={(e) =>
-                        setNewBundleForm({ ...newBundleForm, subtitle: e.target.value })
+                        setProductForm({ ...productForm, categoryId: e.target.value })
                       }
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
+                      className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-black bg-white"
+                    >
+                      {normalizedCategories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {safeText(c.name)}
+                        </option>
+                      ))}
+                    </select>
+
+                    <input
+                      type="number"
+                      value={productForm.pagesCount}
+                      onChange={(e) =>
+                        setProductForm({ ...productForm, pagesCount: e.target.value })
+                      }
+                      placeholder="عدد الصفحات"
+                      className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
                     />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">سعر الباقة</label>
-                      <input
-                        type="number"
-                        value={newBundleForm.price}
-                        onChange={(e) => setNewBundleForm({ ...newBundleForm, price: e.target.value })}
-                        className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">قبل الخصم</label>
-                      <input
-                        type="number"
-                        value={newBundleForm.originalPrice}
-                        onChange={(e) =>
-                          setNewBundleForm({ ...newBundleForm, originalPrice: e.target.value })
-                        }
-                        className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">شارة التوفير</label>
-                      <input
-                        type="text"
-                        value={newBundleForm.badge}
-                        onChange={(e) => setNewBundleForm({ ...newBundleForm, badge: e.target.value })}
-                        className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                      />
-                    </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <input
+                      type="number"
+                      value={productForm.price}
+                      onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
+                      placeholder="السعر الحالي (ج.م)"
+                      className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                    />
+                    <input
+                      type="number"
+                      value={productForm.oldPrice}
+                      onChange={(e) => setProductForm({ ...productForm, oldPrice: e.target.value })}
+                      placeholder="السعر قبل الخصم"
+                      className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                    />
                   </div>
 
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      اختر المذكرات الداخلة في الباقة:
-                    </label>
-                    <div className="max-h-44 overflow-y-auto space-y-1 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                      {products.map((prod) => {
-                        const checked = (newBundleForm.productIds || []).includes(prod.id);
-                        return (
-                          <label
-                            key={prod.id}
-                            className="flex items-center gap-2 p-1 rounded-lg hover:bg-white cursor-pointer"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(e) => {
-                                const cur = newBundleForm.productIds || [];
-                                const nextIds = e.target.checked
-                                  ? [...cur, prod.id]
-                                  : cur.filter((id) => id !== prod.id);
-                                setNewBundleForm({ ...newBundleForm, productIds: nextIds });
-                              }}
-                            />
-                            <span className="text-xs font-bold text-slate-800">{prod.title}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <input
+                    type="text"
+                    value={productForm.coverImageUrlInput}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, coverImageUrlInput: e.target.value })
+                    }
+                    placeholder="رابط صورة الغلاف (URL)"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                  />
+
+                  <label className="block px-3.5 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-bold text-slate-700 cursor-pointer hover:bg-slate-50">
+                    <span>أو ارفع صورة الغلاف من جهازك</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const compressed = await compressImageFile(f);
+                        setProductForm({
+                          ...productForm,
+                          coverImage: compressed,
+                          coverImageUrlInput: ''
+                        });
+                      }}
+                    />
+                  </label>
+
+                  <input
+                    type="text"
+                    value={productForm.samplePdfUrl}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, samplePdfUrl: e.target.value })
+                    }
+                    placeholder="رابط ملف عينة PDF (GitHub أو Drive)"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                  />
+
+                  <textarea
+                    rows={2}
+                    value={productForm.sampleImageUrlsText}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, sampleImageUrlsText: e.target.value })
+                    }
+                    placeholder="روابط صور صفحات العينة (كل رابط في سطر)"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                  />
+
+                  <textarea
+                    rows={3}
+                    value={productForm.description}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, description: e.target.value })
+                    }
+                    placeholder="وصف المذكرة ومحتوياتها"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                  />
+
+                  <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(productForm.hidden)}
+                      onChange={(e) =>
+                        setProductForm({ ...productForm, hidden: e.target.checked })
+                      }
+                    />
+                    <span>إخفاء المذكرة مؤقتاً عن الزوار</span>
+                  </label>
 
                   <div className="flex gap-2">
                     <button
                       type="submit"
-                      className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer"
+                      className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black cursor-pointer"
                     >
-                      {editingBundleId ? 'حفظ تعديلات الباقة' : 'إضافة الباقة'}
+                      {editingProductId ? 'حفظ التعديلات' : 'نشر المذكرة'}
                     </button>
-                    {editingBundleId && (
+                    {editingProductId && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setEditingBundleId(null);
-                          setNewBundleForm({
-                            title: '',
-                            subtitle: '',
-                            price: 499,
-                            originalPrice: 650,
-                            badge: 'وفر 150 ج.م',
-                            driveSampleUrl: '',
-                            productIds: [],
-                            coverImage: ''
-                          });
-                        }}
-                        className="px-3.5 py-2.5 rounded-xl bg-slate-200 text-slate-800 font-bold"
+                        onClick={resetProductForm}
+                        className="px-4 py-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-black cursor-pointer"
                       >
                         إلغاء
                       </button>
@@ -4976,57 +4150,33 @@ function MuzakkiratiPlatformContent() {
                   </div>
                 </form>
 
-                <div className="lg:col-span-7 space-y-2.5">
-                  {bundles.map((bnd) => (
+                <div className="lg:col-span-7 space-y-3">
+                  {products.map((prod) => (
                     <div
-                      key={bnd.id}
-                      className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 flex items-center justify-between gap-3 shadow-2xs"
+                      key={prod.id}
+                      className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3"
                     >
                       <div>
-                        <h4 className="font-black text-xs sm:text-base text-slate-900">
-                          {bnd.title}
-                        </h4>
-                        <p className="text-xs text-slate-600 mt-0.5">
-                          السعر: <span className="font-black text-blue-600">{bnd.price} ج.م</span> •{' '}
-                          {(bnd.productIds || []).length} مذكرات
-                        </p>
+                        <div className="font-black text-sm text-slate-900">
+                          {safeText(prod.title)}{' '}
+                          {prod.hidden && (
+                            <span className="text-[11px] text-red-600 font-bold">(مخفية)</span>
+                          )}
+                        </div>
+                        <div className="text-xs text-slate-600 mt-0.5">
+                          {getGradeName(prod.gradeId)} • {Number(prod.price || 0)} ج.م
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-2">
                         <button
-                          type="button"
-                          onClick={() => {
-                            setEditingBundleId(bnd.id);
-                            setNewBundleForm({
-                              title: bnd.title || '',
-                              subtitle: bnd.subtitle || '',
-                              price: bnd.price || 499,
-                              originalPrice: bnd.originalPrice || 650,
-                              badge: bnd.badge || '',
-                              driveSampleUrl: bnd.driveSampleUrl || '',
-                              productIds: bnd.productIds || [],
-                              coverImage: bnd.coverImage || ''
-                            });
-                          }}
-                          className="p-2 rounded-xl bg-blue-50 text-blue-700 cursor-pointer"
+                          onClick={() => handleStartEditProduct(prod)}
+                          className="p-2 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer"
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>
                         <button
-                          type="button"
-                          onClick={async () => {
-                            const next = bundles.filter((b) => b.id !== bnd.id);
-                            setBundles(next);
-                            await idbSet('bundles_v5', next);
-                            if (db) {
-                              try {
-                                await deleteDoc(
-                                  doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', bnd.id)
-                                );
-                              } catch {}
-                            }
-                            showToast('تم حذف الباقة');
-                          }}
-                          className="p-2 rounded-xl bg-rose-50 text-rose-700 cursor-pointer"
+                          onClick={() => handleDeleteProduct(prod.id)}
+                          className="p-2 rounded-xl bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -5037,252 +4187,321 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 3: المراحل والصفوف والأقسام */}
-            {adminSubTab === 'taxonomy' && (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 text-xs sm:text-sm">
-                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-black text-sm sm:text-base text-slate-900">الأقسام الدراسية</h3>
-                    <button
-                      type="button"
-                      onClick={handleSaveAllAdminChanges}
-                      className="px-3 py-1 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer"
-                    >
-                      حفظ
-                    </button>
-                  </div>
-
-                  <div className="space-y-2">
+            {adminSubTab === 'bundles' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <form
+                  onSubmit={handleAddBundle}
+                  className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 space-y-4"
+                >
+                  <h2 className="font-black text-lg">
+                    {editingBundleId ? 'تعديل باقة' : 'إضافة باقة مجمعة'}
+                  </h2>
+                  <input
+                    type="text"
+                    value={newBundleForm.title}
+                    onChange={(e) => setNewBundleForm({ ...newBundleForm, title: e.target.value })}
+                    placeholder="عنوان الباقة *"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                  />
+                  <textarea
+                    rows={2}
+                    value={newBundleForm.subtitle}
+                    onChange={(e) =>
+                      setNewBundleForm({ ...newBundleForm, subtitle: e.target.value })
+                    }
+                    placeholder="وصف الباقة"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                  />
+                  <div className="grid grid-cols-2 gap-3">
                     <input
-                      type="text"
-                      placeholder="اسم القسم الجديد..."
-                      value={newCategoryName}
-                      onChange={(e) => setNewCategoryName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
+                      type="number"
+                      value={newBundleForm.price}
+                      onChange={(e) =>
+                        setNewBundleForm({ ...newBundleForm, price: e.target.value })
+                      }
+                      placeholder="سعر الباقة"
+                      className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
                     />
                     <input
-                      type="text"
-                      placeholder="وصف مختصر للقسم (اختياري)"
-                      value={newCategorySubtitle}
-                      onChange={(e) => setNewCategorySubtitle(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
+                      type="number"
+                      value={newBundleForm.originalPrice}
+                      onChange={(e) =>
+                        setNewBundleForm({ ...newBundleForm, originalPrice: e.target.value })
+                      }
+                      placeholder="السعر الأصلي"
+                      className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
                     />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!newCategoryName.trim()) return;
-                        const next = [
-                          ...normalizedCategories,
-                          {
-                            id: `cat_${Date.now()}`,
-                            name: newCategoryName.trim(),
-                            subtitle: newCategorySubtitle.trim(),
-                            coverImage: ''
-                          }
-                        ];
-                        setSettings({ ...settings, categories: next });
-                        setNewCategoryName('');
-                        setNewCategorySubtitle('');
-                        showToast('تمت إضافة القسم — اضغط حفظ للنشر');
-                      }}
-                      className="w-full py-2 rounded-xl bg-slate-900 text-white font-black cursor-pointer"
-                    >
-                      + إضافة قسم
-                    </button>
                   </div>
-
-                  <div className="space-y-2.5">
-                    {normalizedCategories.map((cat, idx) => (
-                      <div
-                        key={cat.id}
-                        className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2"
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto border border-slate-200 rounded-xl p-3">
+                    <div className="text-xs font-black text-slate-700 mb-1">
+                      المذكرات المشمولة في الباقة:
+                    </div>
+                    {products.map((p) => {
+                      const checked = (newBundleForm.productIds || []).includes(p.id);
+                      return (
+                        <label
+                          key={p.id}
+                          className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              const nextIds = e.target.checked
+                                ? [...(newBundleForm.productIds || []), p.id]
+                                : (newBundleForm.productIds || []).filter((id) => id !== p.id);
+                              setNewBundleForm({ ...newBundleForm, productIds: nextIds });
+                            }}
+                          />
+                          <span>{safeText(p.title)}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 py-3 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer"
+                    >
+                      {editingBundleId ? 'حفظ الباقة' : 'إضافة الباقة'}
+                    </button>
+                    {editingBundleId && (
+                      <button
+                        type="button"
+                        onClick={resetBundleForm}
+                        className="px-4 py-3 rounded-xl bg-slate-100 text-xs font-black cursor-pointer"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <input
-                            type="text"
-                            value={cat.name}
-                            onChange={(e) => {
-                              const next = normalizedCategories.map((c) =>
-                                c.id === cat.id ? { ...c, name: e.target.value } : c
-                              );
-                              setSettings({ ...settings, categories: next });
-                            }}
-                            className="flex-1 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-xs"
-                          />
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => {
-                                const copy = [...normalizedCategories];
-                                [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
-                                setSettings({ ...settings, categories: copy });
-                              }}
-                              className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
-                            >
-                              <ArrowUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === normalizedCategories.length - 1}
-                              onClick={() => {
-                                const copy = [...normalizedCategories];
-                                [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
-                                setSettings({ ...settings, categories: copy });
-                              }}
-                              className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
-                            >
-                              <ArrowDown className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = normalizedCategories.filter((c) => c.id !== cat.id);
-                                setSettings({ ...settings, categories: next });
-                              }}
-                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
+                        إلغاء
+                      </button>
+                    )}
+                  </div>
+                </form>
 
-                        <div className="w-full space-y-1.5 pt-1.5 border-t border-slate-200/80">
-                          <div className="text-[11px] font-bold text-blue-900">غلاف القسم:</div>
-                          <input
-                            type="text"
-                            value={isDirectOrLocalAssetUrl(cat.coverImage) ? cat.coverImage : ''}
-                            onChange={(e) => {
-                              const next = normalizedCategories.map((c) =>
-                                c.id === cat.id
-                                  ? { ...c, coverImage: resolveDirectImageUrl(e.target.value) }
-                                  : c
-                              );
-                              setSettings({ ...settings, categories: next });
-                            }}
-                            placeholder="/images/cat-term1.jpg أو https://..."
-                            className="w-full bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-left"
-                            dir="ltr"
-                          />
-                          <div className="flex items-center justify-between gap-2">
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={async (e) => {
-                                const f = e.target.files?.[0];
-                                if (!f) return;
-                                const compressed = await compressImageFile(f, 700, 0.72);
-                                const next = normalizedCategories.map((c) =>
-                                  c.id === cat.id ? { ...c, coverImage: compressed } : c
-                                );
-                                setSettings({ ...settings, categories: next });
-                                showToast('تم تجهيز غلاف القسم — اضغط حفظ ونشر');
-                              }}
-                              className="block w-full text-xs"
-                            />
-                            {cat.coverImage && (
-                              <img
-                                src={resolveDirectImageUrl(cat.coverImage)}
-                                alt={cat.name}
-                                className="w-11 h-8 rounded-lg object-cover border border-slate-300 shrink-0"
-                              />
-                            )}
-                          </div>
+                <div className="lg:col-span-7 space-y-3">
+                  {bundles.map((bnd) => (
+                    <div
+                      key={bnd.id}
+                      className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3"
+                    >
+                      <div>
+                        <div className="font-black text-sm text-slate-900">{safeText(bnd.title)}</div>
+                        <div className="text-xs text-slate-600">
+                          {Number(bnd.price || 0)} ج.م • {(bnd.productIds || []).length} مذكرات
                         </div>
                       </div>
-                    ))}
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => handleStartEditBundle(bnd)}
+                          className="p-2 rounded-xl bg-blue-50 text-blue-700 cursor-pointer"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteBundle(bnd.id)}
+                          className="p-2 rounded-xl bg-red-50 text-red-700 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {adminSubTab === 'orders' && (
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5">
+                    <div className="text-xs font-bold text-slate-600">إجمالي الطلبات المسجلة</div>
+                    <div className="text-2xl font-black text-slate-900 mt-1">
+                      {cleanOrders.length}
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5">
+                    <div className="text-xs font-bold text-slate-600">عدد الطلبات المسلمة</div>
+                    <div className="text-2xl font-black text-emerald-700 mt-1">
+                      {deliveredOrdersDisplayCount}
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold text-slate-600">
+                        إجمالي إيرادات المسلمة
+                      </div>
+                      <div className="text-2xl font-black text-blue-700 mt-1">
+                        {deliveredRevenueTotal} ج.م
+                      </div>
+                    </div>
+                    <button
+                      onClick={handleResetDeliveredCounter}
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>تصفير</span>
+                    </button>
                   </div>
                 </div>
 
-                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-black text-sm sm:text-base text-slate-900">
-                      المراحل الدراسية
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={handleSaveAllAdminChanges}
-                      className="px-3 py-1 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer"
+                <div className="space-y-3">
+                  {cleanOrders.map((ord) => (
+                    <div
+                      key={ord.id}
+                      onClick={() => markOrderAsReviewed(ord.id)}
+                      className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3"
                     >
-                      حفظ
-                    </button>
-                  </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="font-black text-sm text-slate-900">{ord.id}</span>
+                          <span className="text-xs text-slate-500 mr-3">
+                            {formatOrderDateSafe(ord.createdAt)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={ord.status || ''}
+                            onChange={(e) => handleOrderStatusChange(ord.id, e.target.value)}
+                            className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-black bg-white"
+                          >
+                            <option value="طلب جديد — قيد المراجعة والتجهيز">
+                              طلب جديد — قيد المراجعة والتجهيز
+                            </option>
+                            <option value="جاري التنفيذ والتخصيص">جاري التنفيذ والتخصيص</option>
+                            <option value="تم التسليم">تم التسليم</option>
+                          </select>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteOrder(ord.id);
+                            }}
+                            className="p-2 rounded-xl bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
 
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="اسم مرحلة جديدة..."
-                      value={newStageName}
-                      onChange={(e) => setNewStageName(e.target.value)}
-                      className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!newStageName.trim()) return;
-                        const next = [
-                          ...normalizedStages,
-                          { id: `stg_${Date.now()}`, name: newStageName.trim() }
-                        ];
-                        setSettings({ ...settings, stages: next });
-                        setNewStageName('');
-                        showToast('تمت إضافة المرحلة — اضغط حفظ للنشر');
-                      }}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-black cursor-pointer"
-                    >
-                      + إضافة
-                    </button>
-                  </div>
+                      <div className="text-xs font-bold text-slate-800 flex flex-wrap gap-4">
+                        <span>المعلم: {safeText(ord.teacherName)}</span>
+                        <span>الهاتف: {safeText(ord.phone1)}</span>
+                        {ord.seriesName && <span>السلسلة: {safeText(ord.seriesName)}</span>}
+                        {ord.textLogo && <span>الشعار: {safeText(ord.textLogo)}</span>}
+                        <span className="text-blue-700 font-black">
+                          الصافي: {Number(ord.total || 0)} ج.م
+                        </span>
+                      </div>
 
-                  <div className="space-y-2">
-                    {normalizedStages.map((st, idx) => (
-                      <div
-                        key={st.id}
-                        className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
+                      <div className="text-xs text-slate-600">
+                        العناصر:{' '}
+                        {(ord.items || []).map((it) => `${it.title} (${it.price} ج.م)`).join('، ')}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {adminSubTab === 'discounts' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+                  <h2 className="font-black text-lg">كوبونات الخصم</h2>
+                  <form onSubmit={handleAddCoupon} className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={newCouponForm.code}
+                        onChange={(e) =>
+                          setNewCouponForm({ ...newCouponForm, code: e.target.value })
+                        }
+                        placeholder="كود الخصم (مثال: VIP50)"
+                        className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-black"
+                      />
+                      <select
+                        value={newCouponForm.discountType}
+                        onChange={(e) =>
+                          setNewCouponForm({ ...newCouponForm, discountType: e.target.value })
+                        }
+                        className="px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-black bg-white"
                       >
+                        <option value="percent">نسبة مئوية (%)</option>
+                        <option value="fixed">مبلغ ثابت (ج.م)</option>
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {newCouponForm.discountType === 'percent' ? (
                         <input
-                          type="text"
-                          value={st.name}
-                          onChange={(e) => {
-                            const next = normalizedStages.map((s) =>
-                              s.id === st.id ? { ...s, name: e.target.value } : s
-                            );
-                            setSettings({ ...settings, stages: next });
-                          }}
-                          className="flex-1 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-xs"
+                          type="number"
+                          value={newCouponForm.discountPercent}
+                          onChange={(e) =>
+                            setNewCouponForm({
+                              ...newCouponForm,
+                              discountPercent: e.target.value
+                            })
+                          }
+                          placeholder="نسبة الخصم %"
+                          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
                         />
-                        <div className="flex items-center gap-1 shrink-0">
+                      ) : (
+                        <input
+                          type="number"
+                          value={newCouponForm.fixedAmount}
+                          onChange={(e) =>
+                            setNewCouponForm({ ...newCouponForm, fixedAmount: e.target.value })
+                          }
+                          placeholder="قيمة الخصم (ج.م)"
+                          className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                        />
+                      )}
+                      <input
+                        type="number"
+                        value={newCouponForm.maxDiscount}
+                        onChange={(e) =>
+                          setNewCouponForm({ ...newCouponForm, maxDiscount: e.target.value })
+                        }
+                        placeholder="الحد الأقصى للخصم"
+                        className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer"
+                    >
+                      إضافة كوبون
+                    </button>
+                  </form>
+
+                  <div className="space-y-2 pt-2">
+                    {coupons.map((cp) => (
+                      <div
+                        key={cp.id}
+                        className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <span className="font-black text-slate-900">{cp.code}</span>
+                          <span className="text-slate-600 mr-2">
+                            {cp.discountType === 'fixed'
+                              ? `خصم ${cp.fixedAmount} ج.م`
+                              : `خصم ${cp.discountPercent}%`}
+                            {cp.singleUse ? ' • لمرة واحدة' : ''}
+                            {cp.used ? ' (مستخدم)' : ''}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
                           <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => {
-                              const copy = [...normalizedStages];
-                              [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
-                              setSettings({ ...settings, stages: copy });
-                            }}
-                            className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
+                            onClick={() => handleToggleCoupon(cp)}
+                            className={`px-2.5 py-1 rounded-lg font-black cursor-pointer ${
+                              cp.active !== false
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
                           >
-                            <ArrowUp className="w-3.5 h-3.5" />
+                            {cp.active !== false ? 'مفعّل' : 'متوقف'}
                           </button>
                           <button
-                            type="button"
-                            disabled={idx === normalizedStages.length - 1}
-                            onClick={() => {
-                              const copy = [...normalizedStages];
-                              [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
-                              setSettings({ ...settings, stages: copy });
-                            }}
-                            className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = normalizedStages.filter((s) => s.id !== st.id);
-                              setSettings({ ...settings, stages: next });
-                            }}
-                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
+                            onClick={() => handleDeleteCoupon(cp.id)}
+                            className="p-1.5 rounded-lg bg-red-50 text-red-700 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -5292,1604 +4511,221 @@ function MuzakkiratiPlatformContent() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-black text-sm sm:text-base text-slate-900">الصفوف الدراسية</h3>
-                    <button
-                      type="button"
-                      onClick={handleSaveAllAdminChanges}
-                      className="px-3 py-1 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer"
-                    >
-                      حفظ
-                    </button>
-                  </div>
+                <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+                  <h2 className="font-black text-lg">عروض التعدد وكوبون الطلب القادم</h2>
 
-                  <div className="space-y-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
-                    <label className="block text-xs font-bold text-slate-700">
-                      إضافة صف جديد وتحديد مرحلته:
-                    </label>
+                  <div className="space-y-2 text-xs font-bold">
+                    <label className="block text-slate-700">قاعدة احتساب الكوبون مع عرض التعدد</label>
                     <select
-                      value={newGradeStageId}
-                      onChange={(e) => setNewGradeStageId(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
+                      value={settings.couponAndBulkMode || 'highest_only'}
+                      onChange={(e) =>
+                        saveSettings({ ...settings, couponAndBulkMode: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-black"
                     >
-                      {normalizedStages.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="اسم صف دراسي جديد..."
-                        value={newGradeName}
-                        onChange={(e) => setNewGradeName(e.target.value)}
-                        className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!newGradeName.trim()) return;
-                          const targetStage =
-                            newGradeStageId || normalizedStages[0]?.id || 'stg_prep';
-                          const next = [
-                            ...normalizedGrades,
-                            {
-                              id: `grd_${Date.now()}`,
-                              stageId: targetStage,
-                              name: newGradeName.trim()
-                            }
-                          ];
-                          setSettings({ ...settings, grades: next });
-                          setNewGradeName('');
-                          showToast('تمت إضافة الصف الدراسي — اضغط حفظ للنشر');
-                        }}
-                        className="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white font-black cursor-pointer"
-                      >
-                        + إضافة
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="block text-xs font-bold text-blue-900">
-                      تصفية الصفوف حسب المرحلة:
-                    </label>
-                    <select
-                      value={adminGradeFilterStage}
-                      onChange={(e) => setAdminGradeFilterStage(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50/60 font-black text-blue-950"
-                    >
-                      <option value="all">عرض صفوف جميع المراحل</option>
-                      {normalizedStages.map((st) => (
-                        <option key={st.id} value={st.id}>
-                          صفوف {st.name} فقط
-                        </option>
-                      ))}
+                      <option value="highest_only">الأعلى قيمة فقط</option>
+                      <option value="combine">الجمع بين الكوبون وعرض التعدد</option>
+                      <option value="per_note">خصم لكل مذكرة من العروض المجمعة</option>
+                      <option value="coupon_only">الكوبون فقط</option>
+                      <option value="bulk_only">عرض التعدد فقط</option>
                     </select>
                   </div>
 
-                  <div className="space-y-2 max-h-[360px] overflow-y-auto">
-                    {normalizedGrades
-                      .filter(
-                        (gr) =>
-                          adminGradeFilterStage === 'all' || gr.stageId === adminGradeFilterStage
-                      )
-                      .map((gr) => {
-                        const realIdx = normalizedGrades.findIndex((item) => item.id === gr.id);
-                        return (
-                          <div
-                            key={gr.id}
-                            className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <input
-                                type="text"
-                                value={gr.name}
-                                onChange={(e) => {
-                                  const next = normalizedGrades.map((g) =>
-                                    g.id === gr.id ? { ...g, name: e.target.value } : g
-                                  );
-                                  setSettings({ ...settings, grades: next });
-                                }}
-                                className="flex-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200 font-bold text-xs"
-                              />
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  disabled={realIdx <= 0}
-                                  onClick={() => {
-                                    if (realIdx <= 0) return;
-                                    const copy = [...normalizedGrades];
-                                    [copy[realIdx - 1], copy[realIdx]] = [
-                                      copy[realIdx],
-                                      copy[realIdx - 1]
-                                    ];
-                                    setSettings({ ...settings, grades: copy });
-                                  }}
-                                  className="p-1 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
-                                >
-                                  <ArrowUp className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={realIdx >= normalizedGrades.length - 1}
-                                  onClick={() => {
-                                    if (realIdx >= normalizedGrades.length - 1) return;
-                                    const copy = [...normalizedGrades];
-                                    [copy[realIdx + 1], copy[realIdx]] = [
-                                      copy[realIdx],
-                                      copy[realIdx + 1]
-                                    ];
-                                    setSettings({ ...settings, grades: copy });
-                                  }}
-                                  className="p-1 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"
-                                >
-                                  <ArrowDown className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const next = normalizedGrades.filter((g) => g.id !== gr.id);
-                                    setSettings({ ...settings, grades: next });
-                                  }}
-                                  className="p-1 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center justify-between gap-2 text-xs">
-                              <span className="text-slate-600 font-bold">المرحلة التابعة:</span>
-                              <select
-                                value={gr.stageId || normalizedStages[0]?.id || 'stg_prep'}
-                                onChange={(e) => {
-                                  const next = normalizedGrades.map((g) =>
-                                    g.id === gr.id ? { ...g, stageId: e.target.value } : g
-                                  );
-                                  setSettings({ ...settings, grades: next });
-                                }}
-                                className="px-2 py-1 rounded-lg border border-slate-200 bg-white font-bold text-xs text-blue-900"
-                              >
-                                {normalizedStages.map((st) => (
-                                  <option key={st.id} value={st.id}>
-                                    {st.name}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* تبويب 4: الكوبونات وعروض تعدد المذكرات وكوبون الطلب القادم */}
-            {adminSubTab === 'coupons' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 text-xs sm:text-sm">
-                <div className="lg:col-span-7 bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                    <div>
-                      <h3 className="text-sm sm:text-base font-black text-slate-900">
-                        عروض تعدد المذكرات التلقائية المتدرّجة
-                      </h3>
-                      <p className="text-xs text-slate-600">
-                        تحكم مستقل في كل عرض وقاعدة احتسابه مع الكوبونات وكوبون الطلب القادم
-                      </p>
-                    </div>
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-black text-emerald-900 cursor-pointer">
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <label className="flex items-center gap-2 text-xs font-black text-slate-900 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={settings.bulkDiscountEnabled !== false}
+                        checked={settings.nextOrderCouponEnabled !== false}
                         onChange={(e) =>
-                          setSettings({ ...settings, bulkDiscountEnabled: e.target.checked })
+                          saveSettings({ ...settings, nextOrderCouponEnabled: e.target.checked })
                         }
                       />
-                      <span>تفعيل عروض التعدد</span>
+                      <span>تفعيل كوبون خصم للطلب القادم لكل معلم</span>
                     </label>
-                  </div>
-
-                  {/* إعدادات كوبون الخصم على الطلب القادم لكل معلم لمرة واحدة + عدد المذكرات */}
-                  <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-black text-indigo-950 text-xs sm:text-sm">
-                        كوبون خصم للطلب القادم لكل معلم (كود مختلف لمرة واحدة)
-                      </span>
-                      <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-indigo-200 font-black text-indigo-800 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={settings.nextOrderCouponEnabled !== false}
-                          onChange={(e) =>
-                            setSettings({ ...settings, nextOrderCouponEnabled: e.target.checked })
-                          }
-                        />
-                        <span>
-                          {settings.nextOrderCouponEnabled !== false ? 'مفعّل' : 'متوقف'}
-                        </span>
-                      </label>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 gap-2 text-xs">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          عدد المذكرات المطلوبة
+                        <label className="block font-bold text-slate-600 mb-1">
+                          الحد الأدنى للمذكرات
                         </label>
                         <input
                           type="number"
                           min={1}
                           value={settings.nextOrderCouponMinItems ?? 1}
                           onChange={(e) =>
-                            setSettings({
+                            saveSettings({
                               ...settings,
-                              nextOrderCouponMinItems: Math.max(1, Number(e.target.value || 1))
+                              nextOrderCouponMinItems: Number(e.target.value || 1)
                             })
                           }
-                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          نوع الخصم القادم
-                        </label>
-                        <select
-                          value={settings.nextOrderCouponDiscountType || 'percent'}
-                          onChange={(e) =>
-                            setSettings({
-                              ...settings,
-                              nextOrderCouponDiscountType: e.target.value
-                            })
-                          }
-                          className="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
-                        >
-                          <option value="percent">نسبة مئوية (%)</option>
-                          <option value="fixed">مبلغ ثابت (ج.م)</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          قيمة الخصم
+                        <label className="block font-bold text-slate-600 mb-1">
+                          قيمة الخصم (%)
                         </label>
                         <input
                           type="number"
                           value={settings.nextOrderCouponValue ?? 10}
                           onChange={(e) =>
-                            setSettings({
+                            saveSettings({
                               ...settings,
-                              nextOrderCouponValue: Number(e.target.value || 0)
+                              nextOrderCouponValue: Number(e.target.value || 10)
                             })
                           }
-                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          حد أقصى (ج.م)
-                        </label>
-                        <input
-                          type="number"
-                          value={settings.nextOrderCouponMaxDiscount ?? 150}
-                          onChange={(e) =>
-                            setSettings({
-                              ...settings,
-                              nextOrderCouponMaxDiscount: Number(e.target.value || 0)
-                            })
-                          }
-                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold"
                         />
                       </div>
                     </div>
-
-                    <input
-                      type="text"
-                      value={settings.nextOrderCouponLabel || ''}
-                      onChange={(e) =>
-                        setSettings({ ...settings, nextOrderCouponLabel: e.target.value })
-                      }
-                      placeholder="نص تقديم كوبون الطلب القادم..."
-                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                    />
-                  </div>
-
-                  <div className="space-y-3">
-                    {safeBulkTiers.map((tier, idx) => (
-                      <div
-                        key={tier.id || idx}
-                        className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <input
-                            type="text"
-                            value={tier.title || ''}
-                            onChange={(e) => {
-                              const next = safeBulkTiers.map((t, i) =>
-                                i === idx ? { ...t, title: e.target.value } : t
-                              );
-                              setSettings({ ...settings, bulkTiers: next });
-                            }}
-                            placeholder="اسم العرض (مثال: عرض 3 مذكرات فأكثر)"
-                            className="font-black bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs"
-                          />
-                          <div className="flex items-center gap-1.5">
-                            <label className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-slate-200 font-bold text-xs cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={tier.enabled !== false}
-                                onChange={(e) => {
-                                  const next = safeBulkTiers.map((t, i) =>
-                                    i === idx ? { ...t, enabled: e.target.checked } : t
-                                  );
-                                  setSettings({ ...settings, bulkTiers: next });
-                                }}
-                              />
-                              <span>مفعّل</span>
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = safeBulkTiers.filter((_, i) => i !== idx);
-                                setSettings({ ...settings, bulkTiers: next });
-                              }}
-                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1">
-                          <label className="block text-xs font-black text-amber-950">
-                            قاعدة احتساب الخصم مع الكوبون (لهذا العرض):
-                          </label>
-                          <select
-                            value={
-                              tier.couponAndBulkMode || settings.couponAndBulkMode || 'highest_only'
-                            }
-                            onChange={(e) => {
-                              const next = safeBulkTiers.map((t, i) =>
-                                i === idx ? { ...t, couponAndBulkMode: e.target.value } : t
-                              );
-                              setSettings({ ...settings, bulkTiers: next });
-                            }}
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-bold text-xs text-slate-900"
-                          >
-                            <option value="per_note">
-                              لكل مذكرة من العروض المجمعة (خصم الكوبون + التعدد لكل مذكرة)
-                            </option>
-                            <option value="highest_only">
-                              احتساب القيمة الأعلى فقط (الأكبر بين الكوبون وعرض التعدد)
-                            </option>
-                            <option value="combine">الجمع بينهما (الكوبون + عرض التعدد معاً)</option>
-                            <option value="coupon_only">الكوبون فقط عند اجتماع الكوبون مع العرض</option>
-                            <option value="bulk_only">عرض التعدد فقط عند اجتماع الكوبون مع العرض</option>
-                          </select>
-                        </div>
-
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          <div>
-                            <label className="block text-xs font-bold text-slate-600 mb-1">
-                              الحد الأدنى للمذكرات
-                            </label>
-                            <input
-                              type="number"
-                              min={2}
-                              value={tier.minItems || 2}
-                              onChange={(e) => {
-                                const next = safeBulkTiers.map((t, i) =>
-                                  i === idx ? { ...t, minItems: Number(e.target.value || 2) } : t
-                                );
-                                setSettings({ ...settings, bulkTiers: next });
-                              }}
-                              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-bold text-slate-600 mb-1">
-                              نوع الخصم
-                            </label>
-                            <select
-                              value={tier.discountType || 'percent'}
-                              onChange={(e) => {
-                                const next = safeBulkTiers.map((t, i) =>
-                                  i === idx ? { ...t, discountType: e.target.value } : t
-                                );
-                                setSettings({ ...settings, bulkTiers: next });
-                              }}
-                              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
-                            >
-                              <option value="percent">نسبة مئوية (%)</option>
-                              <option value="fixed">مبلغ ثابت (ج.م)</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block text-xs font-bold text-slate-600 mb-1">
-                              {tier.discountType === 'fixed' ? 'قيمة الخصم (ج.م)' : 'النسبة (%)'}
-                            </label>
-                            <input
-                              type="number"
-                              value={tier.discountValue ?? 15}
-                              onChange={(e) => {
-                                const next = safeBulkTiers.map((t, i) =>
-                                  i === idx
-                                    ? { ...t, discountValue: Number(e.target.value || 0) }
-                                    : t
-                                );
-                                setSettings({ ...settings, bulkTiers: next });
-                              }}
-                              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-bold text-slate-600 mb-1">
-                              حد أقصى للخصم (ج.م)
-                            </label>
-                            <input
-                              type="number"
-                              value={tier.maxDiscount ?? 0}
-                              onChange={(e) => {
-                                const next = safeBulkTiers.map((t, i) =>
-                                  i === idx
-                                    ? { ...t, maxDiscount: Number(e.target.value || 0) }
-                                    : t
-                                );
-                                setSettings({ ...settings, bulkTiers: next });
-                              }}
-                              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <input
-                            type="text"
-                            value={tier.description || ''}
-                            onChange={(e) => {
-                              const next = safeBulkTiers.map((t, i) =>
-                                i === idx ? { ...t, description: e.target.value } : t
-                              );
-                              setSettings({ ...settings, bulkTiers: next });
-                            }}
-                            placeholder="وصف العرض داخل السلة وصفحة العروض"
-                            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                          />
-                          <input
-                            type="text"
-                            value={tier.conditionsText || ''}
-                            onChange={(e) => {
-                              const next = safeBulkTiers.map((t, i) =>
-                                i === idx ? { ...t, conditionsText: e.target.value } : t
-                              );
-                              setSettings({ ...settings, bulkTiers: next });
-                            }}
-                            placeholder="شروط العرض"
-                            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
-                    <h4 className="font-black text-xs sm:text-sm text-blue-950">
-                      + إضافة عرض تعدد جديد
-                    </h4>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      <input
-                        type="text"
-                        placeholder="اسم العرض"
-                        value={newTierForm.title}
-                        onChange={(e) => setNewTierForm({ ...newTierForm, title: e.target.value })}
-                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                      />
-                      <input
-                        type="number"
-                        min={2}
-                        placeholder="عدد المذكرات"
-                        value={newTierForm.minItems}
-                        onChange={(e) =>
-                          setNewTierForm({ ...newTierForm, minItems: Number(e.target.value || 2) })
-                        }
-                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                      />
-                      <select
-                        value={newTierForm.discountType}
-                        onChange={(e) =>
-                          setNewTierForm({ ...newTierForm, discountType: e.target.value })
-                        }
-                        className="px-2 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold"
-                      >
-                        <option value="percent">نسبة %</option>
-                        <option value="fixed">مبلغ ثابت ج.م</option>
-                      </select>
-                      <input
-                        type="number"
-                        placeholder="قيمة الخصم"
-                        value={newTierForm.discountValue}
-                        onChange={(e) =>
-                          setNewTierForm({
-                            ...newTierForm,
-                            discountValue: Number(e.target.value || 0)
-                          })
-                        }
-                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!newTierForm.title.trim()) return;
-                        const next = [
-                          ...safeBulkTiers,
-                          {
-                            id: `tier_${Date.now()}`,
-                            ...newTierForm,
-                            conditionsText:
-                              newTierForm.conditionsText ||
-                              `يسري تلقائياً عند طلب ${newTierForm.minItems} مذكرات فأكثر`
-                          }
-                        ];
-                        setSettings({ ...settings, bulkTiers: next });
-                        setNewTierForm({
-                          minItems: 2,
-                          title: '',
-                          description: '',
-                          conditionsText: '',
-                          discountType: 'percent',
-                          discountValue: 15,
-                          maxDiscount: 150,
-                          couponAndBulkMode: 'highest_only',
-                          enabled: true
-                        });
-                        showToast('تمت إضافة عرض التعدد — اضغط حفظ ونشر');
-                      }}
-                      className="w-full py-2 rounded-xl bg-blue-600 text-white font-black text-xs cursor-pointer"
-                    >
-                      إضافة العرض للقائمة
-                    </button>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4 h-fit">
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">
-                    أكواد وكوبونات الخصم
-                  </h3>
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      if (!newCouponForm.code.trim()) return;
-                      const cpObj = {
-                        id: `cp_${Date.now()}`,
-                        code: newCouponForm.code.trim().toUpperCase(),
-                        discountType: newCouponForm.discountType,
-                        discountPercent: Number(newCouponForm.discountPercent || 0),
-                        fixedAmount: Number(newCouponForm.fixedAmount || 0),
-                        maxDiscount: Number(newCouponForm.maxDiscount || 0),
-                        allowWithBundles: Boolean(newCouponForm.allowWithBundles),
-                        allowWithBulk: Boolean(newCouponForm.allowWithBulk),
-                        active: true
-                      };
-                      const next = [cpObj, ...coupons];
-                      setCoupons(next);
-                      await idbSet('coupons_v5', next);
-                      if (db) {
-                        try {
-                          await setDoc(
-                            doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cpObj.id),
-                            cpObj,
-                            { merge: true }
-                          );
-                        } catch {}
-                      }
-                      setNewCouponForm({ ...newCouponForm, code: '' });
-                      showToast('تمت إضافة كوبون الخصم');
-                    }}
-                    className="space-y-2.5"
-                  >
-                    <input
-                      type="text"
-                      required
-                      placeholder="كود الخصم (مثال: SAVE25)"
-                      value={newCouponForm.code}
-                      onChange={(e) => setNewCouponForm({ ...newCouponForm, code: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 uppercase font-bold"
-                    />
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-600 mb-1">
-                          النسبة (%)
-                        </label>
-                        <input
-                          type="number"
-                          value={newCouponForm.discountPercent}
-                          onChange={(e) =>
-                            setNewCouponForm({ ...newCouponForm, discountPercent: e.target.value })
-                          }
-                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-slate-600 mb-1">
-                          حد أقصى (ج.م)
-                        </label>
-                        <input
-                          type="number"
-                          value={newCouponForm.maxDiscount}
-                          onChange={(e) =>
-                            setNewCouponForm({ ...newCouponForm, maxDiscount: e.target.value })
-                          }
-                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50"
-                        />
-                      </div>
-                    </div>
-                    <button
-                      type="submit"
-                      className="w-full py-2 rounded-xl bg-slate-900 text-white font-black cursor-pointer"
-                    >
-                      + إضافة كوبون
-                    </button>
-                  </form>
-
-                  <div className="space-y-2 max-h-80 overflow-y-auto">
-                    {coupons.map((cp) => (
-                      <div
-                        key={cp.id}
-                        className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <span className="font-black text-slate-900">{cp.code}</span>
-                          <span className="text-xs text-emerald-700 font-bold mr-2">
-                            {cp.discountType === 'fixed'
-                              ? `خصم ${cp.fixedAmount || 0} ج.م`
-                              : `خصم ${cp.discountPercent || 0}%`}
-                          </span>
-                          {cp.singleUse && (
-                            <span
-                              className={`mr-2 px-2 py-0.5 rounded-full text-[10px] font-black ${
-                                cp.used
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : 'bg-indigo-100 text-indigo-800'
-                              }`}
-                            >
-                              {cp.used ? 'مستخدم' : 'لمرة واحدة'}
-                            </span>
-                          )}
-                          {cp.ownerTeacher && (
-                            <div className="text-[11px] text-slate-600 truncate">
-                              المعلم: {cp.ownerTeacher}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const next = coupons.map((item) =>
-                                item.id === cp.id
-                                  ? {
-                                      ...item,
-                                      active: item.active === false,
-                                      used: item.active === false ? false : item.used
-                                    }
-                                  : item
-                              );
-                              setCoupons(next);
-                              await idbSet('coupons_v5', next);
-                            }}
-                            className={`px-2 py-1 rounded-lg text-[11px] font-black cursor-pointer ${
-                              cp.active !== false
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-slate-200 text-slate-700'
-                            }`}
-                          >
-                            {cp.active !== false ? 'مفعّل' : 'متوقف'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const next = coupons.filter((c) => c.id !== cp.id);
-                              setCoupons(next);
-                              await idbSet('coupons_v5', next);
-                              if (db) {
-                                try {
-                                  await deleteDoc(
-                                    doc(
-                                      db,
-                                      'artifacts',
-                                      PRIMARY_APP_ID,
-                                      'public', 'data',
-                                      'coupons',
-                                      cp.id
-                                    )
-                                  );
-                                } catch {}
-                              }
-                              showToast('تم حذف الكوبون');
-                            }}
-                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
                   </div>
                 </div>
               </div>
             )}
 
-            {/* تبويب 5: الطلبات + زر حذف المكتملة + عداد إجمالي المسلمة وتصفيره */}
-            {adminSubTab === 'orders' && (
-              <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4 text-xs sm:text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm sm:text-base font-black text-slate-900">
-                      سجل طلبات المعلمين ({cleanOrders.length})
-                    </h3>
-                    {newOrdersCount > 0 && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black">
-                        {newOrdersCount} طلب جديد غير مراجع
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 font-black text-xs flex items-center gap-2">
-                      <span>إجمالي الطلبات المسلمة ({deliveredOrdersDisplayCount}):</span>
-                      <span className="text-emerald-700">{deliveredRevenueTotal} ج.م</span>
-                      <button
-                        type="button"
-                        onClick={handleResetDeliveredCounter}
-                        title="تصفير عدّاد الطلبات المسلمة"
-                        className="px-2 py-0.5 rounded-lg bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        <span>تصفير</span>
-                      </button>
-                    </div>
-
+            {adminSubTab === 'structure' && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+                  <h3 className="font-black text-base">المراحل الدراسية</h3>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newStageName}
+                      onChange={(e) => setNewStageName(e.target.value)}
+                      placeholder="اسم المرحلة"
+                      className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                    />
                     <button
-                      type="button"
-                      onClick={handleDeleteDeliveredOrders}
-                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      onClick={handleAddStage}
+                      className="px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>حذف الطلبات المكتملة ({deliveredOrders.length})</span>
+                      إضافة
                     </button>
                   </div>
-                </div>
-
-                {cleanOrders.length === 0 ? (
-                  <p className="text-xs sm:text-sm text-slate-600">لا توجد طلبات مسجلة حالياً.</p>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-                    {cleanOrders.map((ord) => {
-                      const isNew = isOrderNew(ord);
-                      return (
-                        <div
-                          key={ord.id}
-                          onClick={() => markOrderAsReviewed(ord.id)}
-                          className={`p-3.5 sm:p-5 rounded-2xl border flex flex-col justify-between gap-2.5 transition ${
-                            isNew
-                              ? 'bg-amber-50/80 border-2 border-amber-400 shadow-md'
-                              : 'bg-slate-50 border-slate-200'
-                          }`}
-                        >
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-black text-xs sm:text-sm text-slate-900">
-                                  {ord.id}
-                                </span>
-                                {isNew && (
-                                  <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black">
-                                    جديد
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-xs text-slate-600 font-semibold">
-                                {formatOrderDateSafe(ord.createdAt)}
-                              </span>
-                            </div>
-
-                            <div className="font-black text-xs sm:text-sm text-slate-900">
-                              {safeText(ord.teacherName, 'معلم')} ({safeText(ord.phone1, '-')})
-                            </div>
-                            <div className="text-xs text-slate-700">
-                              السلسلة: {safeText(ord.seriesName, 'غير محدد')} • الإجمالي:{' '}
-                              <span className="font-black text-blue-600">{ord.total || 0} ج.م</span>
-                            </div>
-                            {ord.nextOrderCoupon && (
-                              <div className="text-xs text-indigo-800 font-bold bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
-                                كوبون الطلب القادم: {safeText(ord.nextOrderCoupon)}
-                              </div>
-                            )}
-                            {ord.textLogo && (
-                              <div className="text-xs text-emerald-800 font-bold bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                                شعار نصي: {safeText(ord.textLogo)}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-slate-600">حالة الطلب:</span>
-                            <select
-                              value={ord.status || 'قيد المراجعة والتجهيز'}
-                              onChange={async (e) => {
-                                const newStatus = e.target.value;
-                                markOrderAsReviewed(ord.id);
-                                const prevStatus = String(ord.status || '');
-                                const wasDelivered = prevStatus.includes('تم التسليم');
-                                const nowDelivered = newStatus.includes('تم التسليم');
-
-                                let nextRecordedRevenue = Number(settings.deliveredRevenueRecorded || 0);
-                                let nextRecordedCount = Number(settings.deliveredCountRecorded || 0);
-                                if (!wasDelivered && nowDelivered) {
-                                  nextRecordedRevenue += Number(ord.total || 0);
-                                  nextRecordedCount += 1;
-                                  await saveSettings({
-                                    ...settings,
-                                    deliveredRevenueRecorded: nextRecordedRevenue,
-                                    deliveredCountRecorded: nextRecordedCount
-                                  });
-                                }
-
-                                const updated = orders.map((o) =>
-                                  o.id === ord.id ? { ...o, status: newStatus } : o
-                                );
-                                setOrders(updated);
-                                if (db) {
-                                  await setDoc(
-                                    doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', ord.id),
-                                    { status: newStatus },
-                                    { merge: true }
-                                  );
-                                }
-                                showToast('تم تحديث حالة الطلب');
-                              }}
-                              className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
-                            >
-                              <option value="طلب جديد — قيد المراجعة والتجهيز">
-                                طلب جديد — قيد المراجعة والتجهيز
-                              </option>
-                              <option value="قيد المراجعة والتجهيز">قيد المراجعة والتجهيز</option>
-                              <option value="جارٍ التنفيذ والطباعة">جارٍ التنفيذ والطباعة</option>
-                              <option value="تم الانتهاء وجاهز للتسليم">
-                                تم الانتهاء وجاهز للتسليم
-                              </option>
-                              <option value="تم التسليم للعميل">تم التسليم للعميل</option>
-                            </select>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* تبويب 6: الرئيسية والإحصائيات ولماذا يثق بنا وما الجديد وقيد التجهيز والآراء */}
-            {adminSubTab === 'sections' && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 text-xs sm:text-sm">
-                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-3.5">
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">
-                    الشاشة الرئيسية وأحدث المذكرات والتثبيت
-                  </h3>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      عدد المذكرات الظاهرة في الرئيسية
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={24}
-                      value={settings.homeLatestCount ?? 6}
-                      onChange={(e) =>
-                        setSettings({ ...settings, homeLatestCount: Number(e.target.value || 6) })
-                      }
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5 max-h-52 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="text-xs font-black text-slate-700 mb-1">
-                      تثبيت مذكرات في المقدمة أو إضافتها للعرض بالرئيسية:
-                    </div>
-                    {visibleProducts.map((prod) => {
-                      const pinned = (settings.pinnedProductIds || []).includes(prod.id);
-                      const featured = (settings.homeFeaturedProductIds || []).includes(prod.id);
-                      return (
-                        <div
-                          key={prod.id}
-                          className="flex items-center justify-between gap-2 py-1 border-b border-slate-200/60 last:border-0"
-                        >
-                          <span className="text-xs font-bold text-slate-800 truncate">
-                            {prod.title}
-                          </span>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <label className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={pinned}
-                                onChange={(e) => {
-                                  const cur = settings.pinnedProductIds || [];
-                                  const next = e.target.checked
-                                    ? [...cur, prod.id]
-                                    : cur.filter((id) => id !== prod.id);
-                                  setSettings({ ...settings, pinnedProductIds: next });
-                                }}
-                              />
-                              <span>تثبيت</span>
-                            </label>
-                            <label className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={featured}
-                                onChange={(e) => {
-                                  const cur = settings.homeFeaturedProductIds || [];
-                                  const next = e.target.checked
-                                    ? [...cur, prod.id]
-                                    : cur.filter((id) => id !== prod.id);
-                                  setSettings({ ...settings, homeFeaturedProductIds: next });
-                                }}
-                              />
-                              <span>عرض</span>
-                            </label>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-black text-slate-900">شريط الإحصائيات</h4>
-                      <label className="inline-flex items-center gap-1.5 font-bold text-xs cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={settings.statsVisible !== false}
-                          onChange={(e) =>
-                            setSettings({ ...settings, statsVisible: e.target.checked })
-                          }
-                        />
-                        <span>إظهار الشريط</span>
-                      </label>
-                    </div>
-                    {safeStatsItems.map((st, idx) => (
-                      <div key={st.id || idx} className="grid grid-cols-12 gap-2 items-center">
-                        <input
-                          type="text"
-                          value={st.value || ''}
-                          onChange={(e) => {
-                            const next = safeStatsItems.map((s, i) =>
-                              i === idx ? { ...s, value: e.target.value } : s
-                            );
-                            setSettings({ ...settings, statsItems: next });
-                          }}
-                          className="col-span-4 px-2 py-1.5 rounded-xl border border-slate-200 bg-slate-50 font-black text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={st.label || ''}
-                          onChange={(e) => {
-                            const next = safeStatsItems.map((s, i) =>
-                              i === idx ? { ...s, label: e.target.value } : s
-                            );
-                            setSettings({ ...settings, statsItems: next });
-                          }}
-                          className="col-span-6 px-2 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                        />
+                  <div className="space-y-1.5">
+                    {normalizedStages.map((st) => (
+                      <div
+                        key={st.id}
+                        className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 text-xs font-bold"
+                      >
+                        <span>{safeText(st.name)}</span>
                         <button
-                          type="button"
-                          onClick={() => {
-                            const next = safeStatsItems.filter((_, i) => i !== idx);
-                            setSettings({ ...settings, statsItems: next });
-                          }}
-                          className="col-span-2 p-1.5 rounded-xl bg-rose-50 text-rose-700 flex justify-center cursor-pointer"
+                          onClick={() => handleDeleteStage(st.id)}
+                          className="text-red-600 hover:bg-red-50 p-1 rounded cursor-pointer"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     ))}
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="الرقم (مثلاً +100)"
-                        value={newStatForm.value}
-                        onChange={(e) => setNewStatForm({ ...newStatForm, value: e.target.value })}
-                        className="w-1/3 px-2 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                      />
-                      <input
-                        type="text"
-                        placeholder="العنوان"
-                        value={newStatForm.label}
-                        onChange={(e) => setNewStatForm({ ...newStatForm, label: e.target.value })}
-                        className="flex-1 px-2 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!newStatForm.value.trim() || !newStatForm.label.trim()) return;
-                          setSettings({
-                            ...settings,
-                            statsItems: [
-                              ...safeStatsItems,
-                              { id: `st_${Date.now()}`, ...newStatForm }
-                            ]
-                          });
-                          setNewStatForm({ value: '', label: '', color: 'amber' });
-                        }}
-                        className="px-3 py-1.5 rounded-xl bg-slate-900 text-white font-bold text-xs cursor-pointer"
-                      >
-                        + إضافة
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-black text-slate-900">بطاقة «لماذا يثق بنا المعلمون؟»</h4>
-                      <label className="inline-flex items-center gap-1.5 font-bold text-xs cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={settings.trustVisible !== false}
-                          onChange={(e) =>
-                            setSettings({ ...settings, trustVisible: e.target.checked })
-                          }
-                        />
-                        <span>إظهار البطاقة</span>
-                      </label>
-                    </div>
-                    <input
-                      type="text"
-                      value={settings.trustHeading || ''}
-                      onChange={(e) => setSettings({ ...settings, trustHeading: e.target.value })}
-                      placeholder="عنوان البطاقة"
-                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-xs"
-                    />
-                    <input
-                      type="text"
-                      value={settings.trustSubheading || ''}
-                      onChange={(e) =>
-                        setSettings({ ...settings, trustSubheading: e.target.value })
-                      }
-                      placeholder="العنوان الفرعي"
-                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                    />
-                    {safeTrustFeatures.map((feat, idx) => (
-                      <div
-                        key={feat.id || idx}
-                        className="p-2 rounded-xl bg-slate-50 border border-slate-200 space-y-1"
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            value={feat.title || ''}
-                            onChange={(e) => {
-                              const next = safeTrustFeatures.map((f, i) =>
-                                i === idx ? { ...f, title: e.target.value } : f
-                              );
-                              setSettings({ ...settings, trustFeatures: next });
-                            }}
-                            className="flex-1 px-2 py-1 rounded-lg border border-slate-200 bg-white font-bold text-xs"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = safeTrustFeatures.filter((_, i) => i !== idx);
-                              setSettings({ ...settings, trustFeatures: next });
-                            }}
-                            className="p-1 text-rose-700 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <input
-                          type="text"
-                          value={feat.desc || ''}
-                          onChange={(e) => {
-                            const next = safeTrustFeatures.map((f, i) =>
-                              i === idx ? { ...f, desc: e.target.value } : f
-                            );
-                            setSettings({ ...settings, trustFeatures: next });
-                          }}
-                          className="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs"
-                        />
-                      </div>
-                    ))}
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="نقطة جديدة..."
-                        value={newTrustForm.title}
-                        onChange={(e) => setNewTrustForm({ ...newTrustForm, title: e.target.value })}
-                        className="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!newTrustForm.title.trim()) return;
-                          setSettings({
-                            ...settings,
-                            trustFeatures: [
-                              ...safeTrustFeatures,
-                              {
-                                id: `tr_${Date.now()}`,
-                                title: newTrustForm.title.trim(),
-                                desc: newTrustForm.desc.trim()
-                              }
-                            ]
-                          });
-                          setNewTrustForm({ title: '', desc: '' });
-                        }}
-                        className="px-3 py-1.5 rounded-xl bg-slate-900 text-white font-bold text-xs cursor-pointer"
-                      >
-                        + إضافة
-                      </button>
-                    </div>
                   </div>
                 </div>
 
-                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4">
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm sm:text-base font-black text-slate-900">ركن «ما الجديد»</h3>
-                      <label className="inline-flex items-center gap-1.5 font-bold text-xs cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={settings.whatsNewEnabled !== false}
-                          onChange={(e) =>
-                            setSettings({ ...settings, whatsNewEnabled: e.target.checked })
-                          }
-                        />
-                        <span>إظهار الركن</span>
-                      </label>
-                    </div>
+                <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+                  <h3 className="font-black text-base">الصفوف الدراسية</h3>
+                  <select
+                    value={newGradeStageId}
+                    onChange={(e) => setNewGradeStageId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-black bg-white"
+                  >
+                    {normalizedStages.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {safeText(st.name)}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex gap-2">
                     <input
                       type="text"
-                      value={settings.whatsNewTitle || ''}
-                      onChange={(e) => setSettings({ ...settings, whatsNewTitle: e.target.value })}
-                      placeholder="عنوان ركن ما الجديد"
-                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-xs"
+                      value={newGradeName}
+                      onChange={(e) => setNewGradeName(e.target.value)}
+                      placeholder="اسم الصف"
+                      className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
                     />
-                    <div className="space-y-1.5">
-                      {safeWhatsNew.map((wn, idx) => (
-                        <div
-                          key={wn.id || idx}
-                          className="p-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0">
-                            <div className="font-bold text-xs text-slate-900 truncate">{wn.title}</div>
-                            <div className="text-xs text-slate-600 truncate">{wn.desc}</div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = safeWhatsNew.filter((_, i) => i !== idx);
-                              setSettings({ ...settings, whatsNewItems: next });
-                            }}
-                            className="p-1 text-rose-700 cursor-pointer shrink-0"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        placeholder="عنوان الخبر أو الإضافة"
-                        value={newWhatsNewForm.title}
-                        onChange={(e) =>
-                          setNewWhatsNewForm({ ...newWhatsNewForm, title: e.target.value })
-                        }
-                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                      />
-                      <input
-                        type="text"
-                        placeholder="تاريخ أو شارة (مثلاً: جديد)"
-                        value={newWhatsNewForm.dateText}
-                        onChange={(e) =>
-                          setNewWhatsNewForm({ ...newWhatsNewForm, dateText: e.target.value })
-                        }
-                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                      />
-                    </div>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="وصف مختصر..."
-                        value={newWhatsNewForm.desc}
-                        onChange={(e) =>
-                          setNewWhatsNewForm({ ...newWhatsNewForm, desc: e.target.value })
-                        }
-                        className="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!newWhatsNewForm.title.trim()) return;
-                          setSettings({
-                            ...settings,
-                            whatsNewItems: [
-                              ...safeWhatsNew,
-                              { id: `wn_${Date.now()}`, ...newWhatsNewForm }
-                            ]
-                          });
-                          setNewWhatsNewForm({
-                            badge: 'جديد',
-                            title: '',
-                            desc: '',
-                            dateText: 'الآن'
-                          });
-                        }}
-                        className="px-3.5 py-1.5 rounded-xl bg-blue-600 text-white font-bold text-xs cursor-pointer"
-                      >
-                        + إضافة
-                      </button>
-                    </div>
+                    <button
+                      onClick={handleAddGrade}
+                      className="px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer"
+                    >
+                      إضافة
+                    </button>
                   </div>
-
-                  <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-black text-slate-900">
-                        «المذكرات قيد التجهيز» وموعد الإصدار
-                      </h4>
-                      <label className="inline-flex items-center gap-1.5 font-bold text-xs cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={settings.upcomingVisible !== false}
-                          onChange={(e) =>
-                            setSettings({ ...settings, upcomingVisible: e.target.checked })
-                          }
-                        />
-                        <span>إظهار الركن</span>
-                      </label>
-                    </div>
-
-                    {safeUpcoming.map((up, idx) => (
+                  <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                    {normalizedGrades.map((gr) => (
                       <div
-                        key={up.id || idx}
-                        className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5"
+                        key={gr.id}
+                        className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 text-xs font-bold"
+                      >
+                        <span>
+                          {safeText(gr.name)}{' '}
+                          <span className="text-[11px] text-slate-500">
+                            ({getStageName(gr.stageId)})
+                          </span>
+                        </span>
+                        <button
+                          onClick={() => handleDeleteGrade(gr.id)}
+                          className="text-red-600 hover:bg-red-50 p-1 rounded cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+                  <h3 className="font-black text-base">الأقسام</h3>
+                  <input
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="اسم القسم"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newCategorySubtitle}
+                      onChange={(e) => setNewCategorySubtitle(e.target.value)}
+                      placeholder="وصف مختصر للقسم"
+                      className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                    />
+                    <button
+                      onClick={handleAddCategory}
+                      className="px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer"
+                    >
+                      إضافة
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    {normalizedCategories.map((cat) => (
+                      <div
+                        key={cat.id}
+                        className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 text-xs font-bold"
+                      >
+                        <span>{safeText(cat.name)}</span>
+                        <button
+                          onClick={() => handleDeleteCategory(cat.id)}
+                          className="text-red-600 hover:bg-red-50 p-1 rounded cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {adminSubTab === 'payments' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+                  <h2 className="font-black text-lg">وسائل الدفع وملحوظة التحويل</h2>
+
+                  <div className="space-y-2.5">
+                    {effectivePaymentMethods.map((pm, idx) => (
+                      <div
+                        key={pm.id || idx}
+                        className="p-3 rounded-2xl border border-slate-200 space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-xs text-slate-900 truncate">{up.title}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = safeUpcoming.filter((_, i) => i !== idx);
-                              setSettings({ ...settings, upcomingNotebooks: next });
-                            }}
-                            className="p-1 text-rose-700 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            value={up.expectedDate || ''}
-                            onChange={(e) => {
-                              const next = safeUpcoming.map((u, i) =>
-                                i === idx ? { ...u, expectedDate: e.target.value } : u
-                              );
-                              setSettings({ ...settings, upcomingNotebooks: next });
-                            }}
-                            placeholder="موعد الإصدار (مثلاً: 15 ديسمبر)"
-                            className="flex-1 px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs"
-                          />
-                          <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={up.showDate !== false}
-                              onChange={(e) => {
-                                const next = safeUpcoming.map((u, i) =>
-                                  i === idx ? { ...u, showDate: e.target.checked } : u
-                                );
-                                setSettings({ ...settings, upcomingNotebooks: next });
-                              }}
-                            />
-                            <span>إظهار التاريخ</span>
-                          </label>
-                        </div>
-                      </div>
-                    ))}
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        placeholder="عنوان المذكرة القادمة"
-                        value={newUpcomingForm.title}
-                        onChange={(e) =>
-                          setNewUpcomingForm({ ...newUpcomingForm, title: e.target.value })
-                        }
-                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                      />
-                      <input
-                        type="text"
-                        placeholder="تاريخ الإصدار المتوقع"
-                        value={newUpcomingForm.expectedDate}
-                        onChange={(e) =>
-                          setNewUpcomingForm({ ...newUpcomingForm, expectedDate: e.target.value })
-                        }
-                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!newUpcomingForm.title.trim()) return;
-                        setSettings({
-                          ...settings,
-                          upcomingNotebooks: [
-                            ...safeUpcoming,
-                            { id: `up_${Date.now()}`, ...newUpcomingForm }
-                          ]
-                        });
-                        setNewUpcomingForm({
-                          title: '',
-                          stage: 'المرحلة الإعدادية',
-                          status: 'جاري التجهيز والتنسيق',
-                          expectedDate: 'قريباً',
-                          showDate: true
-                        });
-                      }}
-                      className="w-full py-2 rounded-xl bg-slate-900 text-white font-bold text-xs cursor-pointer"
-                    >
-                      + إضافة مذكرة قيد التجهيز
-                    </button>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                    <h4 className="font-black text-slate-900">
-                      آراء وتقييمات المعلمين (رابط صورة مباشر URL أو مسار)
-                    </h4>
-                    {safeTestimonials.map((rev, idx) => (
-                      <div
-                        key={rev.id || idx}
-                        className="p-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-bold text-xs text-slate-900 truncate">
-                            {rev.teacherName || 'تقييم معلم'}
-                          </div>
-                          <div className="text-xs text-slate-600 truncate">
-                            {rev.text || rev.image}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = safeTestimonials.filter((_, i) => i !== idx);
-                            setSettings({ ...settings, testimonials: next });
-                          }}
-                          className="p-1 text-rose-700 cursor-pointer shrink-0"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        placeholder="اسم المعلم"
-                        value={newTestimonialForm.teacherName}
-                        onChange={(e) =>
-                          setNewTestimonialForm({
-                            ...newTestimonialForm,
-                            teacherName: e.target.value
-                          })
-                        }
-                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                      />
-                      <input
-                        type="text"
-                        placeholder="/images/... أو رابط صورة مباشر"
-                        value={newTestimonialForm.image}
-                        onChange={(e) =>
-                          setNewTestimonialForm({ ...newTestimonialForm, image: e.target.value })
-                        }
-                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-left"
-                        dir="ltr"
-                      />
-                    </div>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="نص الرأي أو التقييم..."
-                        value={newTestimonialForm.text}
-                        onChange={(e) =>
-                          setNewTestimonialForm({ ...newTestimonialForm, text: e.target.value })
-                        }
-                        className="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!newTestimonialForm.text.trim() && !newTestimonialForm.image.trim())
-                            return;
-                          setSettings({
-                            ...settings,
-                            testimonials: [
-                              ...safeTestimonials,
-                              {
-                                id: `rev_${Date.now()}`,
-                                ...newTestimonialForm,
-                                image: resolveDirectImageUrl(newTestimonialForm.image)
-                              }
-                            ]
-                          });
-                          setNewTestimonialForm({ teacherName: '', role: '', text: '', image: '' });
-                        }}
-                        className="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-pointer"
-                      >
-                        + إضافة رأي
-                      </button>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleSaveAllAdminChanges}
-                    className="w-full py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow-md cursor-pointer"
-                  >
-                    حفظ ونشر جميع تعديلات الأقسام
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* تبويب 7: الهوية والتعتيم ووسائل الدفع ورسالة الواتساب والسلة والتواصل */}
-            {adminSubTab === 'settings' && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 text-xs sm:text-sm">
-                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm sm:text-base font-black text-slate-900">
-                      الهوية والشعار وخلفية الرئيسية والتعتيم
-                    </h3>
-                    <button
-                      onClick={handleSaveAllAdminChanges}
-                      className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer shadow-sm"
-                    >
-                      حفظ التعديلات
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                      <label className="block font-bold text-slate-700">شعار المنصة</label>
-                      <img
-                        src={resolvedLogo}
-                        alt=""
-                        className="w-14 h-14 rounded-xl object-cover border"
-                      />
-                      <input
-                        type="text"
-                        value={isDirectOrLocalAssetUrl(settings.logoImage) ? settings.logoImage : ''}
-                        onChange={(e) =>
-                          setSettings((prev) => ({ ...prev, logoImage: e.target.value }))
-                        }
-                        placeholder="/images/logo.png أو رابط"
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-left"
-                        dir="ltr"
-                      />
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          const img = await compressImageFile(f, 350, 0.8);
-                          setSettings((prev) => ({ ...prev, logoImage: img }));
-                          showToast('تم تجهيز الشعار — اضغط على زر "حفظ التعديلات" لاعتماده');
-                        }}
-                      />
-                    </div>
-
-                    <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                      <label className="block font-bold text-slate-700">خلفية الشاشة الرئيسية</label>
-                      {settings.heroBgImage && (
-                        <img
-                          src={resolveDirectImageUrl(settings.heroBgImage)}
-                          alt=""
-                          className="w-full h-14 rounded-xl object-cover border"
-                        />
-                      )}
-                      <input
-                        type="text"
-                        value={
-                          isDirectOrLocalAssetUrl(settings.heroBgImage) ? settings.heroBgImage : ''
-                        }
-                        onChange={(e) =>
-                          setSettings((prev) => ({ ...prev, heroBgImage: e.target.value }))
-                        }
-                        placeholder="/images/hero-bg.png أو https://..."
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-left"
-                        dir="ltr"
-                      />
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          const img = await compressImageFile(f, 900, 0.68);
-                          setSettings((prev) => ({ ...prev, heroBgImage: img }));
-                          showToast('تم تجهيز صورة الخلفية — اضغط على زر "حفظ التعديلات" لاعتمادها');
-                        }}
-                      />
-                      <div className="pt-0.5">
-                        <div className="flex justify-between text-xs font-black text-blue-900 mb-1">
-                          <span>شفافية التعتيم على الخلفية</span>
-                          <span>{settings.heroOverlayOpacity ?? 75}%</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={95}
-                          value={settings.heroOverlayOpacity ?? 75}
-                          onChange={(e) =>
-                            setSettings((prev) => ({
-                              ...prev,
-                              heroOverlayOpacity: Number(e.target.value)
-                            }))
-                          }
-                          className="w-full accent-blue-600 cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">اسم المنصة</label>
-                    <input
-                      type="text"
-                      value={settings.platformName}
-                      onChange={(e) => setSettings({ ...settings, platformName: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">رقم الواتساب</label>
-                      <input
-                        type="text"
-                        value={settings.whatsappNumber}
-                        onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">رمز مرور الإدارة</label>
-                      <input
-                        type="text"
-                        value={settings.adminPin || '7906'}
-                        onChange={(e) => setSettings({ ...settings, adminPin: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold"
-                      />
-                    </div>
-                  </div>
-
-                  {/* إدارة وسائل الدفع (إضافة، إظهار/إخفاء، حذف) وملحوظة التحويل */}
-                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                    <span className="font-black text-slate-900 flex items-center gap-1.5">
-                      <CreditCard className="w-4 h-4 text-blue-600" />
-                      <span>وسائل الدفع (فودافون كاش / إنستا باي / وي باي...)</span>
-                    </span>
-
-                    <div className="space-y-2">
-                      {effectivePaymentMethods.map((pm, idx) => (
-                        <div
-                          key={pm.id || idx}
-                          className={`p-2 rounded-xl border flex flex-wrap items-center gap-1.5 ${
-                            pm.visible !== false
-                              ? 'bg-white border-slate-200'
-                              : 'bg-slate-100 border-slate-200 opacity-75'
-                          }`}
-                        >
                           <input
                             type="text"
                             value={pm.label || ''}
@@ -6897,435 +4733,216 @@ function MuzakkiratiPlatformContent() {
                               const next = effectivePaymentMethods.map((item, i) =>
                                 i === idx ? { ...item, label: e.target.value } : item
                               );
-                              setSettings({ ...settings, paymentMethods: next });
+                              saveSettings({ ...settings, paymentMethods: next });
                             }}
-                            placeholder="اسم الوسيلة"
-                            className="w-32 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 font-bold text-xs"
+                            className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-black"
                           />
-                          <input
-                            type="text"
-                            value={pm.value || ''}
-                            onChange={(e) => {
-                              const next = effectivePaymentMethods.map((item, i) =>
-                                i === idx ? { ...item, value: e.target.value } : item
-                              );
-                              const firstVal = next[0]?.value || settings.vodafoneCashNumber;
-                              setSettings({
-                                ...settings,
-                                paymentMethods: next,
-                                vodafoneCashNumber: firstVal
-                              });
-                            }}
-                            placeholder="الرقم أو الحساب"
-                            className="flex-1 min-w-[110px] px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 font-bold text-xs"
-                          />
+                          <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={pm.visible !== false}
+                              onChange={(e) => {
+                                const next = effectivePaymentMethods.map((item, i) =>
+                                  i === idx ? { ...item, visible: e.target.checked } : item
+                                );
+                                saveSettings({ ...settings, paymentMethods: next });
+                              }}
+                            />
+                            <span>إظهار</span>
+                          </label>
                           <button
-                            type="button"
-                            onClick={() => {
-                              const next = effectivePaymentMethods.map((item, i) =>
-                                i === idx ? { ...item, visible: item.visible === false } : item
-                              );
-                              setSettings({ ...settings, paymentMethods: next });
-                            }}
-                            className={`px-2 py-1 rounded-lg text-xs font-black inline-flex items-center gap-1 cursor-pointer ${
-                              pm.visible !== false
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-slate-200 text-slate-700'
-                            }`}
-                          >
-                            {pm.visible !== false ? (
-                              <>
-                                <Eye className="w-3 h-3" />
-                                <span>ظاهر</span>
-                              </>
-                            ) : (
-                              <>
-                                <EyeOff className="w-3 h-3" />
-                                <span>مخفي</span>
-                              </>
-                            )}
-                          </button>
-                          <button
-                            type="button"
                             onClick={() => {
                               const next = effectivePaymentMethods.filter((_, i) => i !== idx);
-                              setSettings({ ...settings, paymentMethods: next });
+                              saveSettings({ ...settings, paymentMethods: next });
                             }}
-                            className="p-1 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
-                            title="حذف وسيلة الدفع"
+                            className="p-1.5 rounded-lg bg-red-50 text-red-700 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                      ))}
-                    </div>
+                        <input
+                          type="text"
+                          value={pm.value || ''}
+                          onChange={(e) => {
+                            const next = effectivePaymentMethods.map((item, i) =>
+                              i === idx ? { ...item, value: e.target.value } : item
+                            );
+                            saveSettings({
+                              ...settings,
+                              paymentMethods: next,
+                              ...(idx === 0 ? { vodafoneCashNumber: e.target.value } : {})
+                            });
+                          }}
+                          placeholder="رقم المحفظة أو حساب إنستا باي / وي باي"
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold"
+                        />
+                      </div>
+                    ))}
+                  </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 pt-1">
+                  <div className="pt-2 border-t border-slate-100 space-y-2">
+                    <div className="text-xs font-black text-slate-700">إضافة وسيلة دفع جديدة</div>
+                    <div className="grid grid-cols-2 gap-2">
                       <input
                         type="text"
-                        placeholder="اسم الوسيلة (مثلاً: وي باي)"
                         value={newPaymentForm.label}
                         onChange={(e) =>
                           setNewPaymentForm({ ...newPaymentForm, label: e.target.value })
                         }
-                        className="sm:col-span-4 px-2 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
+                        placeholder="اسم الوسيلة"
+                        className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
                       />
                       <input
                         type="text"
-                        placeholder="الرقم أو رابط / حساب الدفع"
                         value={newPaymentForm.value}
                         onChange={(e) =>
                           setNewPaymentForm({ ...newPaymentForm, value: e.target.value })
                         }
-                        className="sm:col-span-5 px-2 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!newPaymentForm.label.trim() || !newPaymentForm.value.trim()) {
-                            showToast('أدخل اسم وسيلة الدفع والرقم/الحساب أولاً', 'error');
-                            return;
-                          }
-                          const next = [
-                            ...effectivePaymentMethods,
-                            {
-                              id: `pm_${Date.now()}`,
-                              label: newPaymentForm.label.trim(),
-                              value: newPaymentForm.value.trim(),
-                              visible: true
-                            }
-                          ];
-                          setSettings({ ...settings, paymentMethods: next });
-                          setNewPaymentForm({ label: '', value: '', visible: true });
-                          showToast('تمت إضافة وسيلة الدفع — اضغط حفظ التعديلات');
-                        }}
-                        className="sm:col-span-3 py-1.5 rounded-xl bg-slate-900 text-white font-black text-xs cursor-pointer"
-                      >
-                        + إضافة وسيلة
-                      </button>
-                    </div>
-
-                    <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="font-bold text-slate-800 text-xs">
-                          ملحوظة وسائل الدفع:
-                        </label>
-                        <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 font-bold text-xs text-blue-700 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={settings.paymentNoteEnabled !== false}
-                            onChange={(e) =>
-                              setSettings({ ...settings, paymentNoteEnabled: e.target.checked })
-                            }
-                          />
-                          <span>
-                            {settings.paymentNoteEnabled !== false
-                              ? 'إظهار الملحوظة'
-                              : 'إخفاء الملحوظة'}
-                          </span>
-                        </label>
-                      </div>
-                      <textarea
-                        rows={2}
-                        value={settings.paymentNoteText ?? ''}
-                        onChange={(e) =>
-                          setSettings({ ...settings, paymentNoteText: e.target.value })
-                        }
-                        placeholder="اكتب ملحوظة الدفع أو التحويل هنا..."
-                        className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
+                        placeholder="الرقم أو الحساب"
+                        className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
                       />
                     </div>
-                  </div>
-
-                  {/* التحكم الكامل في مضمون رسالة الواتساب */}
-                  <div className="p-3 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="font-black text-emerald-950 text-xs">
-                        مضمون وقالب رسالة الواتساب:
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSettings({
-                            ...settings,
-                            whatsappMessageTemplate: DEFAULT_WHATSAPP_TEMPLATE
-                          });
-                          showToast('تم استعادة القالب الافتراضي لرسالة الواتساب');
-                        }}
-                        className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
-                      >
-                        استعادة الافتراضي
-                      </button>
-                    </div>
-                    <textarea
-                      rows={8}
-                      value={settings.whatsappMessageTemplate ?? DEFAULT_WHATSAPP_TEMPLATE}
-                      onChange={(e) =>
-                        setSettings({ ...settings, whatsappMessageTemplate: e.target.value })
-                      }
-                      className="w-full px-2.5 py-2 rounded-xl border border-emerald-200 bg-white text-xs leading-relaxed"
-                    />
-                    <div className="text-[11px] text-slate-600 leading-relaxed bg-white p-2 rounded-xl border border-slate-200">
-                      <span className="font-black text-slate-800">المتغيرات: </span>
-                      <code>{'{orderId}'}</code>، <code>{'{fieldsSummary}'}</code>،{' '}
-                      <code>{'{items}'}</code>، <code>{'{subtotal}'}</code>،{' '}
-                      <code>{'{discountLine}'}</code>، <code>{'{total}'}</code>،{' '}
-                      <code>{'{paymentSummary}'}</code>، <code>{'{nextCouponLine}'}</code>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleSaveAllAdminChanges}
-                    className="w-full py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow-md cursor-pointer"
-                  >
-                    حفظ ونشر تعديلات الهوية والدفع والواتساب
-                  </button>
-                </div>
-
-                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-black text-slate-900">
-                      إعدادات السلة وبيانات المعلم وروابط التواصل
-                    </h4>
                     <button
-                      type="button"
-                      onClick={handleSaveAllAdminChanges}
-                      className="px-3 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black cursor-pointer"
+                      onClick={() => {
+                        if (!newPaymentForm.label.trim() || !newPaymentForm.value.trim()) return;
+                        const next = [
+                          ...effectivePaymentMethods,
+                          {
+                            id: `pm_${Date.now()}`,
+                            label: newPaymentForm.label.trim(),
+                            value: newPaymentForm.value.trim(),
+                            visible: true
+                          }
+                        ];
+                        setNewPaymentForm({ label: '', value: '', visible: true });
+                        saveSettings({ ...settings, paymentMethods: next });
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-black cursor-pointer"
                     >
-                      حفظ التعديلات
+                      إضافة وسيلة الدفع
                     </button>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-black text-slate-900 text-xs">
-                        حقول بيانات المعلم في السلة:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const current = Array.isArray(settings.checkoutFields)
-                            ? settings.checkoutFields
-                            : DEFAULT_CHECKOUT_FIELDS;
-                          const newField = {
-                            id: `fld_${Date.now()}`,
-                            key: `custom_${Date.now().toString().slice(-4)}`,
-                            label: 'حقل مخصص جديد',
-                            placeholder: 'أدخل البيانات المطلوبة...',
-                            type: 'text',
-                            required: false,
-                            visible: true
-                          };
-                          setSettings({ ...settings, checkoutFields: [...current, newField] });
-                        }}
-                        className="px-2.5 py-1 rounded-xl bg-slate-900 text-white text-xs font-black cursor-pointer shrink-0"
-                      >
-                        + إضافة حقل
-                      </button>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      {(settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS).map((fld, idx) => (
-                        <div
-                          key={fld.id}
-                          className="p-2 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-1.5"
-                        >
-                          <input
-                            type="text"
-                            value={fld.label || ''}
-                            onChange={(e) => {
-                              const next = (
-                                settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS
-                              ).map((item, i) =>
-                                i === idx
-                                  ? { ...item, label: e.target.value, placeholder: e.target.value }
-                                  : item
-                              );
-                              setSettings({ ...settings, checkoutFields: next });
-                            }}
-                            className="flex-1 min-w-[120px] px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 font-bold text-xs"
-                          />
-
-                          <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-bold cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(fld.required)}
-                              onChange={(e) => {
-                                const next = (
-                                  settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS
-                                ).map((item, i) =>
-                                  i === idx ? { ...item, required: e.target.checked } : item
-                                );
-                                setSettings({ ...settings, checkoutFields: next });
-                              }}
-                            />
-                            <span>إلزامي</span>
-                          </label>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => {
-                                const copy = [
-                                  ...(settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS)
-                                ];
-                                [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
-                                setSettings({ ...settings, checkoutFields: copy });
-                              }}
-                              className="p-1 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer"
-                            >
-                              <ArrowUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={
-                                idx === (settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS).length - 1
-                              }
-                              onClick={() => {
-                                const copy = [
-                                  ...(settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS)
-                                ];
-                                [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
-                                setSettings({ ...settings, checkoutFields: copy });
-                              }}
-                              className="p-1 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer"
-                            >
-                              <ArrowDown className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = (
-                                  settings.checkoutFields || DEFAULT_CHECKOUT_FIELDS
-                                ).filter((_, i) => i !== idx);
-                                setSettings({ ...settings, checkoutFields: next });
-                              }}
-                              className="p-1 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
+                  <div className="pt-2 border-t border-slate-100 space-y-2">
+                    <label className="flex items-center gap-2 text-xs font-black cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={settings.paymentNoteEnabled !== false}
+                        onChange={(e) =>
+                          saveSettings({ ...settings, paymentNoteEnabled: e.target.checked })
+                        }
+                      />
+                      <span>إظهار ملحوظة الدفع في السلة والواتساب</span>
+                    </label>
                     <textarea
                       rows={2}
-                      value={settings.checkoutFormConfig?.whatsappAlertText || ''}
+                      value={settings.paymentNoteText || ''}
                       onChange={(e) =>
-                        setSettings({
+                        saveSettings({ ...settings, paymentNoteText: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-black text-lg">قالب رسالة الواتساب</h2>
+                    <button
+                      onClick={() =>
+                        saveSettings({
                           ...settings,
-                          checkoutFormConfig: {
-                            ...(settings.checkoutFormConfig || {}),
-                            whatsappAlertText: e.target.value
-                          }
+                          whatsappMessageTemplate: DEFAULT_WHATSAPP_TEMPLATE
                         })
                       }
-                      placeholder="نص تنبيه السلة والواتساب..."
-                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-black cursor-pointer"
+                    >
+                      استعادة الافتراضي
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      رقم الواتساب المستقبِل للطلبات
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.whatsappNumber || ''}
+                      onChange={(e) =>
+                        saveSettings({ ...settings, whatsappNumber: e.target.value })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
-                      <input
-                        type="text"
-                        placeholder="اسم الرابط"
-                        value={newSocialLabel}
-                        onChange={(e) => setNewSocialLabel(e.target.value)}
-                        className="sm:col-span-5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50"
-                      />
-                      <input
-                        type="url"
-                        placeholder="https://..."
-                        value={newSocialUrl}
-                        onChange={(e) => setNewSocialUrl(e.target.value)}
-                        className="sm:col-span-5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50"
-                        dir="ltr"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!newSocialLabel.trim() || !newSocialUrl.trim()) return;
-                          const next = [
-                            ...(settings.socialLinks || []),
-                            {
-                              id: `soc_${Date.now()}`,
-                              label: newSocialLabel.trim(),
-                              url: newSocialUrl.trim()
-                            }
-                          ];
-                          setSettings({ ...settings, socialLinks: next });
-                          setNewSocialLabel('');
-                          setNewSocialUrl('');
-                          showToast('تمت إضافة الرابط — اضغط حفظ التعديلات لاعتماده');
-                        }}
-                        className="sm:col-span-2 py-1.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer"
-                      >
-                        إضافة
-                      </button>
-                    </div>
-                    <div className="space-y-1.5">
-                      {(settings.socialLinks || []).map((soc) => (
-                        <div
-                          key={soc.id}
-                          className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200"
-                        >
-                          <span className="font-bold flex items-center gap-2">
-                            {renderSocialIcon(`${soc.label} ${soc.url}`)}
-                            <span>{soc.label}</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = (settings.socialLinks || []).filter(
-                                (s) => s.id !== soc.id
-                              );
-                              setSettings({ ...settings, socialLinks: next });
-                              showToast('تم حذف الرابط — اضغط حفظ التعديلات لاعتماده');
-                            }}
-                            className="text-rose-700 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <textarea
+                    rows={12}
+                    value={settings.whatsappMessageTemplate || DEFAULT_WHATSAPP_TEMPLATE}
+                    onChange={(e) =>
+                      saveSettings({ ...settings, whatsappMessageTemplate: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono leading-relaxed"
+                  />
                 </div>
               </div>
             )}
 
-            {/* تبويب 8: النسخ الاحتياطي JSON */}
-            {adminSubTab === 'backup' && (
-              <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-8 max-w-2xl space-y-3">
-                <h3 className="text-base sm:text-lg font-black text-slate-900">
-                  النسخ الاحتياطي الكامل (JSON)
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  يمكنك تصدير نسخة احتياطية كاملة تشمل جميع المذكرات والباقات والكوبونات والإعدادات في ملف واحد، أو استيراد ملف نسخة احتياطية سابقة.
-                </p>
-                <div className="flex flex-wrap gap-2.5 pt-1">
-                  <button
-                    onClick={handleExportBackup}
-                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>تحميل نسخة احتياطية كاملة الآن</span>
-                  </button>
+            {adminSubTab === 'settings' && (
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 max-w-3xl">
+                <h2 className="font-black text-lg">هوية المنصة ورمز الإدارة</h2>
 
-                  <label className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer">
-                    <Upload className="w-4 h-4" />
-                    <span>استيراد ملف نسخة احتياطية (JSON)</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      اسم المنصة
+                    </label>
                     <input
-                      type="file"
-                      accept=".json"
-                      onChange={handleImportBackup}
-                      className="hidden"
+                      type="text"
+                      value={settings.platformName || ''}
+                      onChange={(e) =>
+                        saveSettings({ ...settings, platformName: e.target.value })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      رمز مرور الإدارة (يُحفظ في admin_secrets)
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.adminPin || ''}
+                      onChange={(e) =>
+                        saveSettings({ ...settings, adminPin: e.target.value })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    العنوان الرئيسي في الواجهة
                   </label>
+                  <input
+                    type="text"
+                    value={settings.heroTitle || ''}
+                    onChange={(e) => saveSettings({ ...settings, heroTitle: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    النص الترويجي العلوي
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.promoText || ''}
+                    onChange={(e) => saveSettings({ ...settings, promoText: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                  />
                 </div>
               </div>
             )}
@@ -7333,446 +4950,430 @@ function MuzakkiratiPlatformContent() {
         )}
       </main>
 
-      {/* الفوتر المنظم */}
-      <footer className="bg-slate-950 text-slate-300 py-6 px-3 sm:px-6 lg:px-8 mt-8 border-t border-slate-900">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <img
-              src={resolvedLogo}
-              alt={safeText(settings.platformName)}
-              loading="lazy"
-              className="w-10 h-10 rounded-xl border border-slate-800 shrink-0"
-            />
-            <div>
-              <div className="text-white font-black text-xs sm:text-base">
-                {safeText(settings.platformName)}
-              </div>
-              <div className="text-xs text-slate-400">
-                جميع المذكرات منسقة بأعلى جودة وجاهزة للطباعة والتسليم الفوري بصيغة PDF.
-              </div>
+      <footer className="bg-slate-950 text-slate-300 border-t border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 py-10 grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="space-y-2">
+            <div className="font-black text-lg text-white">
+              {safeText(settings.platformName, 'العباقرة للمذكرات التعليمية')}
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              {safeText(settings.platformTagline)}
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="font-black text-sm text-white">روابط التواصل والمنصات</div>
+            <div className="flex flex-wrap gap-2">
+              {safeSocialLinks.map((soc, i) => (
+                <a
+                  key={soc.id || i}
+                  href={soc.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-white flex items-center gap-1.5"
+                >
+                  {renderSocialIcon(soc.url || soc.label)}
+                  <span>{safeText(soc.label)}</span>
+                </a>
+              ))}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
+          <div className="space-y-2">
+            <div className="font-black text-sm text-white">الإدارة والدعم</div>
             <button
-              type="button"
               onClick={() => setIsContactModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black transition cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
             >
-              <MessageCircle className="w-4 h-4" />
-              <span>{safeText(settings.supportLabel, 'التواصل مع الإدارة / خدمة العملاء')}</span>
+              {safeText(settings.supportLabel, 'التواصل مع الإدارة / خدمة العملاء')}
             </button>
-
-            {safeSocialLinks.map((soc) => (
-              <a
-                key={soc.id}
-                href={soc.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-amber-400 border border-slate-800 transition"
-              >
-                {renderSocialIcon(`${soc.label} ${soc.url}`)}
-                <span>{safeText(soc.label)}</span>
-              </a>
-            ))}
           </div>
         </div>
       </footer>
 
-      {/* سلة الطلبات بالحقول الديناميكية وتطبيق الكوبون الفوري ووسائل الدفع */}
-      {isCartOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex justify-end">
-          <div className="bg-white w-full max-w-lg h-full flex flex-col shadow-2xl">
-            <div className="bg-slate-900 text-white px-4 sm:px-6 py-3.5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ShoppingCart className="w-5 h-5 text-amber-400" />
-                <h3 className="font-black text-sm sm:text-base">
-                  {safeText(settings.checkoutFormConfig?.cartTitle, 'سلة الطلبات والتخصيص')} (
-                  {cart.length})
+      {/* نافذة معاينة المذكرة وعينة PDF / الصور */}
+      {previewProduct && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+          <div
+            className={`bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-2xl flex flex-col ${
+              isSampleFullscreen ? 'w-full h-full max-w-none' : 'max-w-3xl w-full max-h-[90vh]'
+            }`}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-black text-base sm:text-lg text-slate-900">
+                  {safeText(previewProduct.title)}
                 </h3>
+                <p className="text-xs text-slate-600">
+                  {getStageName(previewProduct.stageId)} • {getGradeName(previewProduct.gradeId)}
+                </p>
               </div>
-              <button
-                onClick={() => setIsCartOpen(false)}
-                className="p-1.5 rounded-xl bg-white/15 text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs sm:text-sm">
-              {cart.length === 0 ? (
-                <div className="text-center py-10 space-y-2.5">
-                  <ShoppingCart className="w-10 h-10 text-slate-300 mx-auto" />
-                  <p className="font-bold text-slate-600">سلة الطلبات فارغة حالياً</p>
-                </div>
-              ) : (
-                <>
-                  <div className="space-y-2">
-                    {cart.map((item) => (
-                      <div
-                        key={item.id}
-                        className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2.5"
-                      >
-                        <div>
-                          <div className="font-black text-slate-900">{safeText(item.title)}</div>
-                          <div className="text-blue-600 font-bold mt-0.5">{item.price} ج.م</div>
-                        </div>
-                        <button
-                          onClick={() => removeFromCart(item.id)}
-                          className="p-2 rounded-xl bg-rose-50 text-rose-700 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-
-                  {cartCalculations.activeTier && cartCalculations.bulkDiscount > 0 && (
-                    <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-1">
-                      <div className="font-black flex items-center gap-1.5">
-                        <Sparkles className="w-4 h-4 text-emerald-600" />
-                        <span>تم تطبيق: {safeText(cartCalculations.activeTier.title)}</span>
-                      </div>
-                      {cartCalculations.activeTier.description && (
-                        <p className="text-xs text-emerald-900">
-                          {safeText(cartCalculations.activeTier.description)}
-                        </p>
-                      )}
-                      {cartCalculations.activeTier.conditionsText && (
-                        <p className="text-xs font-bold text-emerald-800">
-                          {safeText(cartCalculations.activeTier.conditionsText)}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {settings.checkoutFormConfig?.couponSectionEnabled !== false && (
-                    <div className="space-y-2">
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={couponInput}
-                          onChange={(e) => setCouponInput(e.target.value)}
-                          placeholder="لديك كود خصم؟ (مثال: M20)"
-                          className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 uppercase"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleApplyCoupon}
-                          className="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-bold cursor-pointer"
-                        >
-                          تطبيق
-                        </button>
-                      </div>
-                      {appliedCoupon && (
-                        <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-black">
-                          <span>الكوبون المفعّل: {appliedCoupon.code}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAppliedCoupon(null);
-                              setCouponInput('');
-                            }}
-                            className="text-rose-700 hover:underline cursor-pointer"
-                          >
-                            إزالة
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="space-y-2.5 pt-2.5 border-t border-slate-200">
-                    <h4 className="font-black text-xs sm:text-sm text-slate-900">
-                      {safeText(
-                        settings.checkoutFormConfig?.teacherSectionTitle,
-                        'بيانات المعلم التي ستُطبع على المذكرة:'
-                      )}
-                    </h4>
-
-                    {activeCheckoutFields.map((fld) => {
-                      const val = getFieldValue(fld);
-                      const labelWithReq = `${safeText(fld.label)}${fld.required ? ' *' : ''}`;
-                      if (fld.type === 'textarea') {
-                        return (
-                          <textarea
-                            key={fld.id}
-                            rows={2}
-                            placeholder={labelWithReq}
-                            value={val}
-                            onChange={(e) => setFieldValue(fld, e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                          />
-                        );
-                      }
-                      return (
-                        <input
-                          key={fld.id}
-                          type="text"
-                          placeholder={labelWithReq}
-                          value={val}
-                          onChange={(e) => setFieldValue(fld, e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
-                        />
-                      );
-                    })}
-
-                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs font-bold leading-relaxed">
-                      {safeText(
-                        settings.checkoutFormConfig?.whatsappAlertText,
-                        'تنبيه: إذا كان لديك شعار مصوّر (لوجو)، يرجى إرساله على الواتساب مباشرة بعد تأكيد الطلب.'
-                      )}
-                    </div>
-                  </div>
-
-                  {(visiblePaymentMethods.length > 0 || showPaymentNote) && (
-                    <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
-                      <div className="font-black text-xs text-blue-950 flex items-center gap-1.5">
-                        <CreditCard className="w-4 h-4 text-blue-600" />
-                        <span>وسائل الدفع المتاحة (اضغط على الرقم للنسخ):</span>
-                      </div>
-                      {visiblePaymentMethods.map((pm) => (
-                        <button
-                          type="button"
-                          key={pm.id}
-                          onClick={() => copyTextToClipboard(pm.value, `تم نسخ ${pm.label}`)}
-                          title="اضغط لنسخ الرقم أو الحساب"
-                          className="w-full flex items-center justify-between gap-2 bg-white hover:bg-blue-50 px-3 py-2 rounded-xl border border-blue-100 text-xs transition cursor-pointer"
-                        >
-                          <span className="font-bold text-slate-800">{safeText(pm.label)}</span>
-                          <span
-                            className="font-black text-blue-700 inline-flex items-center gap-1.5"
-                            dir="ltr"
-                          >
-                            <Copy className="w-3.5 h-3.5 text-slate-500" />
-                            <span>{safeText(pm.value)}</span>
-                          </span>
-                        </button>
-                      ))}
-                      {showPaymentNote && (
-                        <p className="text-xs text-slate-700 font-semibold leading-relaxed pt-0.5">
-                          {paymentNoteTextValue}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-                    <div className="flex justify-between">
-                      <span>الإجمالي قبل الخصم:</span>
-                      <span className="font-bold">{cartCalculations.subtotal} ج.م</span>
-                    </div>
-                    {cartCalculations.couponNotice && (
-                      <div className="text-xs text-amber-800 font-bold bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
-                        {cartCalculations.couponNotice}
-                      </div>
-                    )}
-                    {cartCalculations.activeDiscount > 0 && (
-                      <div className="flex justify-between text-emerald-700 font-bold">
-                        <span>{cartCalculations.discountLabel}:</span>
-                        <span>-{cartCalculations.activeDiscount} ج.م</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between text-sm sm:text-base font-black text-slate-900 pt-1.5 border-t border-slate-200">
-                      <span>الصافي المطلوب:</span>
-                      <span className="text-blue-600">{cartCalculations.total} ج.م</span>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {cart.length > 0 && (
-              <div className="p-3.5 border-t border-slate-200 bg-white">
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={handleCheckoutWhatsApp}
-                  className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer"
+                  onClick={() => setIsSampleFullscreen((prev) => !prev)}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-black text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
-                  تأكيد الطلب وإرساله عبر واتساب
+                  {isSampleFullscreen ? 'تصغير' : 'ملء الشاشة'}
+                </button>
+                <button
+                  onClick={() => {
+                    setPreviewProduct(null);
+                    setIsSampleFullscreen(false);
+                  }}
+                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* نافذة تأكيد الطلب مع وسائل الدفع والملحوظة وكوبون الطلب القادم وزر الواتساب */}
-      {lastSubmittedOrder && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full p-5 sm:p-8 shadow-2xl border border-slate-200 text-center space-y-3.5 max-h-[92vh] overflow-y-auto">
-            <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-8 h-8" />
             </div>
-            <div className="space-y-1">
-              <h3 className="text-lg sm:text-xl font-black text-slate-900">تم تسجيل طلبك بنجاح!</h3>
-              <p className="text-xs sm:text-sm text-slate-600">
-                رقم الطلب:{' '}
-                <span className="font-black text-blue-600">{lastSubmittedOrder.orderId}</span> •
-                الإجمالي:{' '}
-                <span className="font-black text-slate-900">{lastSubmittedOrder.total} ج.م</span>
+
+            <div
+              onTouchStart={handlePreviewTouchStart}
+              onTouchEnd={handlePreviewTouchEnd}
+              className="flex-1 overflow-y-auto p-5 space-y-4"
+            >
+              {previewSlides.length > 0 ? (
+                <>
+                  <div className="relative bg-slate-900 rounded-2xl overflow-hidden min-h-[300px] sm:min-h-[420px] flex items-center justify-center">
+                    {previewSlides[activeSampleIndex]?.type === 'pdf' ? (
+                      <iframe
+                        src={previewSlides[activeSampleIndex].url}
+                        title={safeText(previewProduct.title)}
+                        className="w-full h-[380px] sm:h-[480px] border-0 bg-white"
+                      />
+                    ) : (
+                      <img
+                        src={previewSlides[activeSampleIndex]?.url}
+                        alt={safeText(previewProduct.title)}
+                        className="max-h-[460px] w-full object-contain"
+                      />
+                    )}
+
+                    {previewSlides.length > 1 && (
+                      <>
+                        <button
+                          onClick={() =>
+                            setActiveSampleIndex(
+                              (prev) => (prev - 1 + previewSlides.length) % previewSlides.length
+                            )
+                          }
+                          className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/90 text-slate-900 shadow cursor-pointer"
+                        >
+                          <ChevronRight className="w-5 h-5" />
+                        </button>
+                        <button
+                          onClick={() =>
+                            setActiveSampleIndex((prev) => (prev + 1) % previewSlides.length)
+                          }
+                          className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/90 text-slate-900 shadow cursor-pointer"
+                        >
+                          <ChevronLeft className="w-5 h-5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  {previewSlides.length > 1 && (
+                    <div className="flex items-center justify-center gap-2 flex-wrap">
+                      {previewSlides.map((sl, i) => (
+                        <button
+                          key={i}
+                          onClick={() => setActiveSampleIndex(i)}
+                          className={`px-3 py-1 rounded-xl text-xs font-black cursor-pointer ${
+                            activeSampleIndex === i
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {sl.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
+                  <FileText className="w-10 h-10 text-slate-400 mx-auto" />
+                  <p className="text-sm font-bold text-slate-700">
+                    {safeText(previewProduct.description)}
+                  </p>
+                </div>
+              )}
+
+              <p className="text-sm text-slate-700 leading-relaxed">
+                {safeText(previewProduct.description)}
               </p>
             </div>
 
-            {lastSubmittedOrder.nextCoupon && (
-              <div className="p-3 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950 space-y-1.5 text-xs">
-                <div className="font-black">
-                  {safeText(
-                    settings.nextOrderCouponLabel,
-                    'كوبون خصم لطلبك القادم (صالح لمرة واحدة):'
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyTextToClipboard(
-                      lastSubmittedOrder.nextCoupon,
-                      'تم نسخ كوبون الطلب القادم'
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>{lastSubmittedOrder.nextCoupon}</span>
-                  {lastSubmittedOrder.nextCouponDesc && (
-                    <span>({lastSubmittedOrder.nextCouponDesc})</span>
-                  )}
-                </button>
+            <div className="px-5 py-4 border-t border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+              <div className="text-lg font-black text-slate-900">
+                {Number(previewProduct.price || 0)} ج.م
               </div>
-            )}
-
-            {(visiblePaymentMethods.length > 0 || showPaymentNote) && (
-              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-right space-y-2 text-xs">
-                <div className="font-black text-slate-900 flex items-center gap-1.5">
-                  <CreditCard className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span>وسائل الدفع والتحويل (اضغط للنسخ):</span>
-                </div>
-                {visiblePaymentMethods.map((pm) => (
-                  <button
-                    type="button"
-                    key={pm.id}
-                    onClick={() => copyTextToClipboard(pm.value, `تم نسخ ${pm.label}`)}
-                    title="اضغط لنسخ الرقم أو الحساب"
-                    className="w-full flex items-center justify-between gap-2 bg-white hover:bg-blue-50 px-3 py-1.5 rounded-xl border border-slate-200 transition cursor-pointer"
-                  >
-                    <span className="font-bold text-slate-800">{safeText(pm.label)}</span>
-                    <span
-                      className="font-black text-blue-700 inline-flex items-center gap-1.5"
-                      dir="ltr"
-                    >
-                      <Copy className="w-3.5 h-3.5 text-slate-500" />
-                      <span>{safeText(pm.value)}</span>
-                    </span>
-                  </button>
-                ))}
-                {showPaymentNote && (
-                  <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-bold leading-relaxed">
-                    {paymentNoteTextValue}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-950 font-bold leading-relaxed">
-              إذا لم يفتح تطبيق الواتساب تلقائياً، اضغط على الزر الأخضر بالأسفل لإرسال تفاصيل طلبك والشعار الخاص بك فوراً:
+              <button
+                onClick={() => {
+                  addToCart(previewProduct, 'product');
+                  setPreviewProduct(null);
+                  setIsSampleFullscreen(false);
+                }}
+                className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black cursor-pointer"
+              >
+                أضف إلى السلة
+              </button>
             </div>
-            <a
-              href={lastSubmittedOrder.waUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition"
-            >
-              <MessageCircle className="w-5 h-5" />
-              <span>فتح واتساب الآن لإرسال الطلب والشعار</span>
-            </a>
-            <button
-              type="button"
-              onClick={() => setLastSubmittedOrder(null)}
-              className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
-            >
-              إغلاق النافذة
-            </button>
           </div>
         </div>
       )}
 
-      {/* نافذة تواصل معنا */}
-      {isContactModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full p-5 sm:p-7 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
-                  <MessageCircle className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">
-                    تواصل مع {settings.platformName}
-                  </h3>
-                  <p className="text-xs text-slate-600">اختر وسيلة التواصل المناسبة لك</p>
-                </div>
-              </div>
+      {/* نافذة سلة الطلبات والتخصيص */}
+      {isCartOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+          <div className="bg-white rounded-3xl border border-slate-200 max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <h2 className="font-black text-xl text-slate-900">
+                {safeText(settings.checkoutFormConfig?.cartTitle, 'سلة الطلبات والتخصيص')}
+              </h2>
               <button
-                onClick={() => setIsContactModalOpen(false)}
-                className="p-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
+                onClick={() => setIsCartOpen(false)}
+                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-2">
+            {cart.length === 0 ? (
+              <div className="py-10 text-center space-y-3">
+                <ShoppingCart className="w-10 h-10 text-slate-400 mx-auto" />
+                <p className="text-sm font-bold text-slate-600">السلة فارغة حالياً</p>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2.5">
+                  {cart.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200"
+                    >
+                      <div>
+                        <div className="font-black text-sm text-slate-900">
+                          {safeText(item.title)}
+                        </div>
+                        <div className="text-xs font-bold text-blue-700">
+                          {Number(item.price || 0)} ج.م
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => removeFromCart(item.id)}
+                        className="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {settings.checkoutFormConfig?.couponSectionEnabled !== false && (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value)}
+                      placeholder="هل لديك كود خصم؟"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-black"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyCoupon}
+                      className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-black cursor-pointer"
+                    >
+                      تطبيق
+                    </button>
+                  </div>
+                )}
+
+                {cartCalculations.couponNotice && (
+                  <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+                    {cartCalculations.couponNotice}
+                  </p>
+                )}
+
+                <div className="space-y-3 pt-2 border-t border-slate-100">
+                  <div className="font-black text-sm text-slate-900">
+                    {safeText(
+                      settings.checkoutFormConfig?.teacherSectionTitle,
+                      'بيانات المعلم التي ستُطبع على المذكرة:'
+                    )}
+                  </div>
+                  {activeCheckoutFields.map((fld) => (
+                    <div key={fld.id}>
+                      {fld.type === 'textarea' ? (
+                        <textarea
+                          rows={2}
+                          value={getFieldValue(fld)}
+                          onChange={(e) => setFieldValue(fld, e.target.value)}
+                          placeholder={safeText(fld.placeholder || fld.label)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          value={getFieldValue(fld)}
+                          onChange={(e) => setFieldValue(fld, e.target.value)}
+                          placeholder={safeText(fld.placeholder || fld.label)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {visiblePaymentMethods.length > 0 && (
+                  <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
+                    <div className="font-black text-xs text-blue-950">
+                      وسائل الدفع المتاحة (اضغط لنسخ الرقم/الحساب):
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {visiblePaymentMethods.map((pm, i) => (
+                        <button
+                          key={pm.id || i}
+                          type="button"
+                          onClick={() => copyTextToClipboard(pm.value, `تم نسخ ${pm.label}`)}
+                          className="px-3 py-1.5 rounded-xl bg-white border border-blue-200 text-xs font-black text-slate-900 flex items-center gap-1.5 hover:bg-blue-50 cursor-pointer"
+                        >
+                          <span>{safeText(pm.label)}:</span>
+                          <span className="text-blue-700">{safeText(pm.value)}</span>
+                          <Copy className="w-3.5 h-3.5 text-slate-500" />
+                        </button>
+                      ))}
+                    </div>
+                    {showPaymentNote && (
+                      <p className="text-xs font-bold text-blue-900 pt-1">{paymentNoteTextValue}</p>
+                    )}
+                  </div>
+                )}
+
+                <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-1.5 text-xs">
+                  <div className="flex justify-between">
+                    <span>الإجمالي قبل الخصم:</span>
+                    <span className="font-black">{cartCalculations.subtotal} ج.م</span>
+                  </div>
+                  {cartCalculations.activeDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-300 font-bold">
+                      <span>{cartCalculations.discountLabel}:</span>
+                      <span>-{cartCalculations.activeDiscount} ج.م</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-sm font-black text-amber-300 pt-1.5 border-t border-white/15">
+                    <span>الصافي المطلوب:</span>
+                    <span>{cartCalculations.total} ج.م</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCheckoutWhatsApp}
+                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                >
+                  <MessageCircle className="w-5 h-5" />
+                  <span>تأكيد الطلب وإرسال التفاصيل عبر واتساب</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* نافذة تأكيد الطلب بعد الإرسال */}
+      {lastSubmittedOrder && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 text-center space-y-4 shadow-2xl">
+            <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
+            <h3 className="font-black text-xl text-slate-900">تم تسجيل طلبك بنجاح</h3>
+            <p className="text-xs font-bold text-slate-600">
+              رقم الطلب: <span className="text-slate-900 font-black">{lastSubmittedOrder.orderId}</span>{' '}
+              • الإجمالي: <span className="text-blue-700 font-black">{lastSubmittedOrder.total} ج.م</span>
+            </p>
+            {lastSubmittedOrder.nextCoupon && (
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
+                <div className="text-xs font-black text-amber-900">
+                  كوبون خصم لطلبك القادم ({lastSubmittedOrder.nextCouponDesc}):
+                </div>
+                <button
+                  onClick={() =>
+                    copyTextToClipboard(lastSubmittedOrder.nextCoupon, 'تم نسخ كوبون الطلب القادم')
+                  }
+                  className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>{lastSubmittedOrder.nextCoupon}</span>
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+            <div className="flex flex-col gap-2">
               <a
-                href={`https://wa.me/${String(settings.whatsappNumber || '').replace(/\D/g, '')}`}
+                href={lastSubmittedOrder.waUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="w-full p-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm flex items-center justify-between shadow-sm transition"
+                className="w-full py-3 rounded-xl bg-emerald-600 text-white font-black text-xs"
               >
-                <span className="flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4" />
-                  <span>محادثة واتساب مباشرة ({settings.vodafoneCashNumber})</span>
-                </span>
-                <ExternalLink className="w-4 h-4" />
+                فتح محادثة واتساب مرة أخرى
               </a>
-
-              {safeSocialLinks.map((soc) => (
-                <a
-                  key={soc.id}
-                  href={soc.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full p-3 rounded-2xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-slate-800 hover:text-blue-700 font-bold text-xs sm:text-sm flex items-center justify-between transition"
-                >
-                  <span className="flex items-center gap-2">
-                    {renderSocialIcon(`${soc.label} ${soc.url}`)}
-                    <span>{safeText(soc.label)}</span>
-                  </span>
-                  <ExternalLink className="w-4 h-4 text-slate-500" />
-                </a>
-              ))}
+              <button
+                onClick={() => setLastSubmittedOrder(null)}
+                className="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 font-black text-xs cursor-pointer"
+              >
+                إغلاق
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* نافذة تسجيل دخول الإدارة الآمنة مع زر إظهار الرقم السري */}
-      {isAdminModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full p-5 sm:p-8 shadow-2xl border border-slate-200 space-y-4">
+      {/* نافذة التواصل مع الإدارة */}
+      {isContactModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">دخول لوحة الإدارة</h3>
-                  <p className="text-xs text-slate-600">مخصص لمدير المنصة فقط</p>
-                </div>
+              <h3 className="font-black text-lg text-slate-900">
+                {safeText(settings.supportLabel, 'التواصل مع الإدارة / خدمة العملاء')}
+              </h3>
+              <button
+                onClick={() => setIsContactModalOpen(false)}
+                className="p-2 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              للاستفسار عن المذكرات أو إرسال الشعار الخاص بك أو متابعة طلبك، تواصل معنا مباشرة عبر
+              واتساب.
+            </p>
+            <a
+              href={`https://wa.me/${String(
+                settings.supportWhatsappNumber || settings.whatsappNumber || ''
+              ).replace(/\D/g, '')}`}
+              target="_blank"
+              rel="noreferrer"
+              className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-2"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>مراسلة الإدارة على واتساب</span>
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* نافذة دخول الإدارة */}
+      {isAdminModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Lock className="w-5 h-5 text-blue-600" />
+                <h3 className="font-black text-lg text-slate-900">دخول لوحة الإدارة</h3>
               </div>
               <button
-                onClick={() => {
-                  setIsAdminModalOpen(false);
-                  setShowAdminPin(false);
-                }}
-                className="p-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
+                onClick={() => setIsAdminModalOpen(false)}
+                className="p-2 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -7781,311 +5382,52 @@ function MuzakkiratiPlatformContent() {
             <button
               type="button"
               onClick={handleGoogleAdminSignIn}
-              className="w-full py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow cursor-pointer"
+              className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
-              <ShieldCheck className="w-4 h-4" />
+              <UserCheck className="w-4 h-4" />
               <span>تسجيل الدخول بحساب جوجل للمدير (موصى به)</span>
             </button>
 
-            <form onSubmit={handleAdminLogin} className="space-y-3">
+            <div className="relative pt-2 border-t border-slate-100 space-y-2.5">
+              <div className="text-xs font-bold text-slate-600">أو الدخول برمز المرور:</div>
               <div className="relative">
                 <input
                   type={showAdminPin ? 'text' : 'password'}
-                  required
                   value={adminPinInput}
                   onChange={(e) => setAdminPinInput(e.target.value)}
-                  placeholder="أدخل رمز المرور الخاص بالإدارة..."
-                  className="w-full pl-11 pr-3.5 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-600"
+                  placeholder="أدخل رمز المرور"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowAdminPin((prev) => !prev)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1 cursor-pointer"
-                  title={showAdminPin ? 'إخفاء رمز المرور' : 'إظهار رمز المرور'}
+                  onClick={() => setShowAdminPin((p) => !p)}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 cursor-pointer"
                 >
                   {showAdminPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
               <button
-                type="submit"
-                className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow cursor-pointer"
+                type="button"
+                onClick={() => {
+                  const expectedPin = String(settings.adminPin || '7906').trim();
+                  if (adminPinInput.trim() === expectedPin) {
+                    setIsAdminAuthenticated(true);
+                    try {
+                      localStorage.removeItem('el3bakera_explicit_logout');
+                      localStorage.setItem('el3bakera_admin_auth', 'true');
+                    } catch {}
+                    setAdminPinInput('');
+                    setIsAdminModalOpen(false);
+                    navigateToTabWithHistory('admin');
+                    showToast('تم الدخول إلى لوحة الإدارة');
+                  } else {
+                    showToast('رمز المرور غير صحيح', 'error');
+                  }
+                }}
+                className="w-full py-2.5 rounded-xl bg-slate-900 text-white font-black text-xs cursor-pointer"
               >
-                دخول لوحة التحكم
+                دخول بالرمز
               </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* معاينة المذكرة وعارض عينة PDF الخاص بـ GitHub داخل المنصة + صور المعاينة */}
-      {previewProduct && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-          <div
-            className={`bg-white overflow-hidden shadow-2xl border border-slate-200 flex flex-col ${
-              isSampleFullscreen
-                ? 'fixed inset-0 w-full h-full rounded-none z-[60]'
-                : 'rounded-2xl sm:rounded-3xl max-w-3xl w-full my-auto max-h-[92vh]'
-            }`}
-          >
-            <div className="bg-slate-900 text-white px-4 sm:px-6 py-3 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <Eye className="w-4 h-4 text-amber-400 shrink-0" />
-                <h3 className="font-black text-xs sm:text-base truncate">
-                  {safeText(previewProduct.title)}
-                </h3>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsSampleFullscreen((prev) => !prev)}
-                  className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 hover:bg-amber-300 text-xs font-black cursor-pointer touch-manipulation"
-                >
-                  {isSampleFullscreen ? 'تصغير العرض' : 'ملء الشاشة'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPreviewProduct(null);
-                    setIsSampleFullscreen(false);
-                    setPreviewMode('auto');
-                  }}
-                  className="p-1.5 rounded-xl bg-white/15 text-white cursor-pointer touch-manipulation"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="p-3.5 sm:p-6 space-y-4 overflow-y-auto flex-1">
-              {(() => {
-                const allGallery = [
-                  ...(previewProduct.coverImage ? [previewProduct.coverImage] : []),
-                  ...(Array.isArray(previewProduct.sampleImages) ? previewProduct.sampleImages : [])
-                ].map((u) => resolveDirectImageUrl(u));
-
-                const rawSamplePdf = String(previewProduct.samplePdfUrl || '').trim();
-                const samplePdfEmbedUrl = resolveGithubSamplePdfUrl(rawSamplePdf);
-                const hasImages = allGallery.length > 0;
-                const hasSamplePdf = Boolean(samplePdfEmbedUrl);
-                const activeView =
-                  previewMode === 'pdf' && hasSamplePdf
-                    ? 'pdf'
-                    : previewMode === 'images' && hasImages
-                    ? 'images'
-                    : hasSamplePdf && (previewProduct.sampleImages || []).length === 0
-                    ? 'pdf'
-                    : hasImages
-                    ? 'images'
-                    : hasSamplePdf
-                    ? 'pdf'
-                    : 'none';
-
-                return (
-                  <div className="space-y-2.5">
-                    {hasImages && hasSamplePdf && (
-                      <div className="flex items-center gap-2 p-1 rounded-2xl bg-slate-100 border border-slate-200">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewMode('pdf')}
-                          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                            activeView === 'pdf'
-                              ? 'bg-rose-600 text-white shadow-sm'
-                              : 'text-slate-700 hover:bg-white'
-                          }`}
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>عينة PDF المذكرة</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewMode('images')}
-                          className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                            activeView === 'images'
-                              ? 'bg-blue-600 text-white shadow-sm'
-                              : 'text-slate-700 hover:bg-white'
-                          }`}
-                        >
-                          <ImageIcon className="w-3.5 h-3.5" />
-                          <span>صور المعاينة ({allGallery.length})</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {activeView === 'pdf' && hasSamplePdf && (
-                      <div className="space-y-2">
-                        <div className="rounded-2xl overflow-hidden border border-slate-300 bg-slate-100">
-                          <iframe
-                            src={samplePdfEmbedUrl}
-                            title={`عينة PDF ${safeText(previewProduct.title)}`}
-                            className={`w-full border-0 ${
-                              isSampleFullscreen ? 'h-[72vh]' : 'h-[380px] sm:h-[500px]'
-                            }`}
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {activeView === 'images' && hasImages && (
-                      <>
-                        <div
-                          onTouchStart={(e) => {
-                            touchStartXRef.current = e.touches?.[0]?.clientX ?? null;
-                          }}
-                          onTouchEnd={(e) => {
-                            const startX = touchStartXRef.current;
-                            const endX = e.changedTouches?.[0]?.clientX ?? null;
-                            touchStartXRef.current = null;
-                            if (startX === null || endX === null || allGallery.length <= 1) return;
-                            const diff = endX - startX;
-                            if (Math.abs(diff) > 35) {
-                              if (diff > 0) {
-                                setActiveSampleIndex((prev) =>
-                                  prev > 0 ? prev - 1 : allGallery.length - 1
-                                );
-                              } else {
-                                setActiveSampleIndex((prev) =>
-                                  prev < allGallery.length - 1 ? prev + 1 : 0
-                                );
-                              }
-                            }
-                          }}
-                          className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center select-none touch-pan-y"
-                        >
-                          <img
-                            src={allGallery[activeSampleIndex] || allGallery[0]}
-                            alt={safeText(previewProduct.title)}
-                            loading="lazy"
-                            className={`w-full object-contain mx-auto transition-all pointer-events-none ${
-                              isSampleFullscreen ? 'max-h-[72vh]' : 'max-h-72 sm:max-h-96'
-                            }`}
-                          />
-                          {renderDiscountBadge(previewProduct)}
-
-                          {allGallery.length > 1 && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setActiveSampleIndex((prev) =>
-                                    prev > 0 ? prev - 1 : allGallery.length - 1
-                                  )
-                                }
-                                className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
-                              >
-                                <ChevronRight className="w-5 h-5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setActiveSampleIndex((prev) =>
-                                    prev < allGallery.length - 1 ? prev + 1 : 0
-                                  )
-                                }
-                                className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-slate-900 shadow-lg flex items-center justify-center cursor-pointer touch-manipulation z-10"
-                              >
-                                <ChevronLeft className="w-5 h-5" />
-                              </button>
-                              <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-slate-900/85 text-white text-xs font-black z-10">
-                                صفحة {activeSampleIndex + 1} من {allGallery.length}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                        {allGallery.length > 1 && (
-                          <div className="flex gap-2 overflow-x-auto pb-1">
-                            {allGallery.map((img, idx) => (
-                              <button
-                                type="button"
-                                key={idx}
-                                onClick={() => setActiveSampleIndex(idx)}
-                                className={`w-14 h-16 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer touch-manipulation ${
-                                  activeSampleIndex === idx
-                                    ? 'border-blue-600'
-                                    : 'border-transparent opacity-70'
-                                }`}
-                              >
-                                <img
-                                  src={img}
-                                  alt=""
-                                  loading="lazy"
-                                  className="w-full h-full object-cover"
-                                />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </>
-                    )}
-
-                    {activeView === 'none' && (
-                      <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 text-center text-xs text-slate-700 font-bold">
-                        لا توجد عينة PDF مرفوعة لهذه المذكرة حالياً.
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {settings.generalNoticePosition === 'top' && renderGeneralNoticeBox()}
-              {settings.tipNoticePosition === 'above-desc' &&
-                renderProductTipBox(previewProduct.tipText, false)}
-
-              <div className="space-y-1.5">
-                <h4 className="text-base sm:text-xl font-black text-slate-900">
-                  {safeText(previewProduct.title)}
-                </h4>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  {safeText(previewProduct.description)}
-                </p>
-              </div>
-
-              {(settings.tipNoticePosition === 'below-desc' || !settings.tipNoticePosition) &&
-                renderProductTipBox(previewProduct.tipText, false)}
-
-              {(settings.generalNoticePosition === 'bottom' || !settings.generalNoticePosition) &&
-                renderGeneralNoticeBox()}
-
-              {settings.tipNoticePosition === 'before-actions' &&
-                renderProductTipBox(previewProduct.tipText, false)}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
-                <div>
-                  <span className="text-xl sm:text-2xl font-black text-blue-600">
-                    {previewProduct.price} ج.م
-                  </span>
-                  {Number(previewProduct.oldPrice) > Number(previewProduct.price) && (
-                    <span className="text-xs sm:text-sm text-slate-500 line-through mr-2">
-                      {previewProduct.oldPrice} ج.م
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {previewProduct.driveSampleUrl && (
-                    <a
-                      href={previewProduct.driveSampleUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-black inline-flex items-center gap-1 hover:bg-emerald-100"
-                    >
-                      <span>معاينة Google Drive</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      addToCart(previewProduct, 'product');
-                      setPreviewProduct(null);
-                      setIsSampleFullscreen(false);
-                      setPreviewMode('auto');
-                    }}
-                    className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow cursor-pointer"
-                  >
-                    اطلبها مخصصة باسمك
-                  </button>
-                </div>
-              </div>
             </div>
           </div>
         </div>
