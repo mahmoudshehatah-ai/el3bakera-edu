@@ -758,13 +758,21 @@ function compressImageFile(file, maxWidth = 650, quality = 0.72) {
 
 function isDirectOrLocalAssetUrl(url) {
   const trimmed = String(url || '').trim();
-  return trimmed.startsWith('http') || trimmed.startsWith('/');
+  return (
+    trimmed.startsWith('http') ||
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('images/') ||
+    trimmed.startsWith('samples/')
+  );
 }
 
 function resolveDirectImageUrl(url) {
   const trimmed = String(url || '').trim();
   if (!trimmed) return '';
   if (trimmed.startsWith('/')) return trimmed;
+  if (trimmed.startsWith('images/') || trimmed.startsWith('samples/')) {
+    return `/${trimmed}`;
+  }
   const driveMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
   if (driveMatch && driveMatch[1]) {
     return `https://lh3.googleusercontent.com/d/${driveMatch[1]}`;
@@ -1482,11 +1490,12 @@ function MuzakkiratiPlatformContent() {
               Array.isArray(cloudData.categories) && cloudData.categories.length > 0
                 ? cloudData.categories
                 : prev.categories || []
-            ).map((cat) => {
+            ).map((cat, cIdx) => {
               const existingCat = (prev.categories || []).find((c) => c.id === cat.id);
               const cloudCatCover =
                 String(cat.coverImage || '').trim() ||
-                String(mediaMap[`media_cat_${cat.id}`] || '').trim();
+                String(mediaMap[`media_cat_${cat.id}`] || '').trim() ||
+                String(mediaMap[`media_cat_cat_${cIdx}`] || '').trim();
               return {
                 ...cat,
                 coverImage:
@@ -1883,8 +1892,6 @@ function MuzakkiratiPlatformContent() {
       isSavingRef.current = false;
     }, 2000);
   };
-الجزء الثاني من src/App.jsx الكامل المعدّل (أكمله مباشرة بعد نهاية الجزء الأول)
-JavaScript
   const filteredProducts = useMemo(() => {
     return visibleProducts.filter((item) => {
       const matchesCategory = selectedCategory === 'all' || item.categoryId === selectedCategory;
@@ -2347,6 +2354,9 @@ JavaScript
     if (!trimmed) return '';
     if (trimmed.startsWith('/')) {
       return `${trimmed}#toolbar=1&view=FitH`;
+    }
+    if (trimmed.startsWith('samples/') || trimmed.startsWith('images/')) {
+      return `/${trimmed}#toolbar=1&view=FitH`;
     }
     if (trimmed.includes('github.com') && trimmed.includes('/blob/')) {
       return `${trimmed.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/')}#toolbar=1&view=FitH`;
