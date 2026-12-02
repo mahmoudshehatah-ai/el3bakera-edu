@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   X,
   Plus,
-  Minus,
   Trash2,
   Edit3,
   Copy,
@@ -16,7 +15,6 @@ import {
   ExternalLink,
   ShieldCheck,
   Package,
-  Tag,
   Lock,
   Upload,
   Download,
@@ -29,20 +27,14 @@ import {
   EyeOff,
   ArrowRight,
   Layers,
-  Image as ImageIcon,
-  Sliders,
   Truck,
-  Database,
   Star,
   UserCheck,
   Bell,
   Calendar,
-  ArrowUp,
-  ArrowDown,
-  Pin,
   Send,
-  CreditCard,
-  RotateCcw
+  RotateCcw,
+  Save
 } from 'lucide-react';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
@@ -723,6 +715,23 @@ function normalizeItems(rawList, fallbackList, prefix) {
   });
 }
 
+function normalizeBundlesList(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  return rawList.map((bnd, idx) => ({
+    ...bnd,
+    id: bnd.id || `bnd_${idx}`,
+    title: safeText(bnd.title || bnd.name, `باقة ${idx + 1}`),
+    subtitle: safeText(bnd.subtitle || bnd.description),
+    price: Number(bnd.price ?? bnd.bundlePrice ?? 0),
+    originalPrice: Number(bnd.originalPrice ?? bnd.oldPrice ?? 0),
+    productIds: Array.isArray(bnd.productIds)
+      ? bnd.productIds
+      : Array.isArray(bnd.notebookIds)
+      ? bnd.notebookIds
+      : []
+  }));
+}
+
 function compressImageFile(file, maxWidth = 650, quality = 0.72) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -891,6 +900,13 @@ function MuzakkiratiPlatformContent() {
     }
   });
 
+  // مسودة إعدادات قابلة للتحرير داخل تبويب "الهوية والواجهة" ثم حفظها بزر واحد
+  const [settingsDraft, setSettingsDraft] = useState(settings);
+
+  useEffect(() => {
+    setSettingsDraft(settings);
+  }, [settings]);
+
   useEffect(() => {
     const name = safeText(settings.platformName, 'العباقرة للمذكرات التعليمية').trim();
     document.title = `${name} — مذكرات دراسية احترافية باسمك وشعارك`;
@@ -908,7 +924,7 @@ function MuzakkiratiPlatformContent() {
   const [bundles, setBundles] = useState(() => {
     try {
       const saved = localStorage.getItem('el3bakera_bundles_v5');
-      return saved ? JSON.parse(saved) : DEFAULT_BUNDLES;
+      return saved ? normalizeBundlesList(JSON.parse(saved)) : DEFAULT_BUNDLES;
     } catch {
       return DEFAULT_BUNDLES;
     }
@@ -940,7 +956,6 @@ function MuzakkiratiPlatformContent() {
   const [previewProduct, setPreviewProduct] = useState(null);
   const [activeSampleIndex, setActiveSampleIndex] = useState(0);
   const [isSampleFullscreen, setIsSampleFullscreen] = useState(false);
-  const [previewMode, setPreviewMode] = useState('auto');
   const touchStartXRef = useRef(null);
 
   const [cart, setCart] = useState([]);
@@ -1121,7 +1136,9 @@ function MuzakkiratiPlatformContent() {
       if (!mounted || isSavingRef.current) return;
       if (idbSettings) setSettings((prev) => ({ ...prev, ...idbSettings }));
       if (Array.isArray(idbProducts) && idbProducts.length > 0) setProducts(idbProducts);
-      if (Array.isArray(idbBundles) && idbBundles.length > 0) setBundles(idbBundles);
+      if (Array.isArray(idbBundles) && idbBundles.length > 0) {
+        setBundles(normalizeBundlesList(idbBundles));
+      }
       if (Array.isArray(idbCoupons) && idbCoupons.length > 0) setCoupons(idbCoupons);
     })();
     return () => {
@@ -1174,18 +1191,6 @@ function MuzakkiratiPlatformContent() {
     active: true
   });
 
-  const [newTierForm, setNewTierForm] = useState({
-    minItems: 2,
-    title: '',
-    description: '',
-    conditionsText: '',
-    discountType: 'percent',
-    discountValue: 15,
-    maxDiscount: 150,
-    couponAndBulkMode: 'highest_only',
-    enabled: true
-  });
-
   const [newPaymentForm, setNewPaymentForm] = useState({
     label: '',
     value: '',
@@ -1195,7 +1200,6 @@ function MuzakkiratiPlatformContent() {
   const [newStageName, setNewStageName] = useState('');
   const [newGradeName, setNewGradeName] = useState('');
   const [newGradeStageId, setNewGradeStageId] = useState('stg_prep');
-  const [adminGradeFilterStage, setAdminGradeFilterStage] = useState('all');
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategorySubtitle, setNewCategorySubtitle] = useState('');
   const [newSocialLabel, setNewSocialLabel] = useState('');
@@ -1206,27 +1210,6 @@ function MuzakkiratiPlatformContent() {
     status: 'جاري التجهيز والتنسيق',
     expectedDate: 'قريباً',
     showDate: true
-  });
-  const [newWhatsNewForm, setNewWhatsNewForm] = useState({
-    badge: 'جديد',
-    title: '',
-    desc: '',
-    dateText: 'الآن'
-  });
-  const [newTestimonialForm, setNewTestimonialForm] = useState({
-    teacherName: '',
-    role: '',
-    text: '',
-    image: ''
-  });
-  const [newStatForm, setNewStatForm] = useState({
-    value: '+100',
-    label: 'إصدار تعليمي',
-    color: 'amber'
-  });
-  const [newTrustForm, setNewTrustForm] = useState({
-    title: '',
-    desc: ''
   });
   const [cloudSyncStatus, setCloudSyncStatus] = useState('checking');
 
@@ -1500,6 +1483,14 @@ function MuzakkiratiPlatformContent() {
             });
           } catch {}
 
+          // دعم قراءة الباقات المخزنة في cachedPackages إذا لم تكن متوفرة في مجموعة bundles
+          if (Array.isArray(cloudData.cachedPackages) && cloudData.cachedPackages.length > 0) {
+            setBundles((prevBundles) => {
+              const normalizedCached = normalizeBundlesList(cloudData.cachedPackages);
+              return prevBundles.length > 0 ? prevBundles : normalizedCached;
+            });
+          }
+
           setSettings((prev) => {
             const mergedCategories = (
               Array.isArray(cloudData.categories) && cloudData.categories.length > 0
@@ -1614,6 +1605,7 @@ function MuzakkiratiPlatformContent() {
               return {
                 ...item,
                 samplePdfUrl: item.samplePdfUrl || existing?.samplePdfUrl || '',
+                driveSampleUrl: item.driveSampleUrl || existing?.driveSampleUrl || '',
                 coverImage:
                   cloudCover ||
                   (isDirectOrLocalAssetUrl(existing?.coverImage) ? existing.coverImage : ''),
@@ -1634,7 +1626,7 @@ function MuzakkiratiPlatformContent() {
       bundlesCol,
       (snap) => {
         if (!snap.empty && !isSavingRef.current) {
-          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          const list = normalizeBundlesList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
           setBundles(list);
           idbSet('bundles_v5', list);
         }
@@ -1756,7 +1748,6 @@ function MuzakkiratiPlatformContent() {
           'حفظ الإعدادات'
         );
 
-        // حفظ رمز الإدارة في مستند منفصل محمي بقواعد Firestore للمدير فقط
         const cleanPin = String(adminPin || '').trim();
         if (cleanPin && isAuthorizedAdminEmail(auth?.currentUser?.email)) {
           await withTimeout(
@@ -1840,6 +1831,7 @@ function MuzakkiratiPlatformContent() {
           {
             ...lightProduct,
             samplePdfUrl: String(productObj.samplePdfUrl || '').trim(),
+            driveSampleUrl: String(productObj.driveSampleUrl || '').trim(),
             coverImage: isDirectCoverUrl ? cleanCover : '',
             sampleImages: directSamples
           },
@@ -2320,6 +2312,7 @@ function MuzakkiratiPlatformContent() {
     setIsCartOpen(false);
     showToast('تم تسجيل طلبك وتحويلك إلى واتساب الإدارة لإرسال الشعار وتأكيد الطلب');
   };
+
   const resetProductForm = () => {
     setEditingProductId(null);
     setProductForm({
@@ -2816,24 +2809,6 @@ function MuzakkiratiPlatformContent() {
     showToast('تمت إضافة المذكرة القادمة');
   };
 
-  const handleAddWhatsNew = async (e) => {
-    e.preventDefault();
-    if (!newWhatsNewForm.title.trim()) return;
-    const nextWn = [{ id: `wn_${Date.now()}`, ...newWhatsNewForm }, ...safeWhatsNew];
-    setNewWhatsNewForm({ badge: 'جديد', title: '', desc: '', dateText: 'الآن' });
-    await saveSettings({ ...settings, whatsNewItems: nextWn });
-    showToast('تمت إضافة عنصر في قسم ما الجديد');
-  };
-
-  const handleAddTestimonial = async (e) => {
-    e.preventDefault();
-    if (!newTestimonialForm.teacherName.trim() || !newTestimonialForm.text.trim()) return;
-    const nextRev = [{ id: `rev_${Date.now()}`, ...newTestimonialForm }, ...safeTestimonials];
-    setNewTestimonialForm({ teacherName: '', role: '', text: '', image: '' });
-    await saveSettings({ ...settings, testimonials: nextRev });
-    showToast('تمت إضافة رأي المعلم');
-  };
-
   const handleExportBackup = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -2869,11 +2844,12 @@ function MuzakkiratiPlatformContent() {
         }
       }
       if (Array.isArray(parsed.bundles) && parsed.bundles.length > 0) {
-        setBundles(parsed.bundles);
-        await idbSet('bundles_v5', parsed.bundles);
-        safeLocalSet('el3bakera_bundles_v5', parsed.bundles);
+        const normBnd = normalizeBundlesList(parsed.bundles);
+        setBundles(normBnd);
+        await idbSet('bundles_v5', normBnd);
+        safeLocalSet('el3bakera_bundles_v5', normBnd);
         if (db) {
-          for (const b of parsed.bundles) {
+          for (const b of normBnd) {
             await setDoc(
               doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', b.id),
               b,
@@ -2932,7 +2908,11 @@ function MuzakkiratiPlatformContent() {
     if (driveOpenMatch && driveOpenMatch[1]) {
       return `https://drive.google.com/file/d/${driveOpenMatch[1]}/preview`;
     }
-    if (raw.toLowerCase().endsWith('.pdf') || raw.includes('raw.githubusercontent.com') || raw.includes('blob.githubusercontent.com')) {
+    if (
+      raw.toLowerCase().endsWith('.pdf') ||
+      raw.includes('raw.githubusercontent.com') ||
+      raw.includes('blob.githubusercontent.com')
+    ) {
       return `https://docs.google.com/gview?url=${encodeURIComponent(raw)}&embedded=true`;
     }
     return raw;
@@ -2979,7 +2959,6 @@ function MuzakkiratiPlatformContent() {
     setPreviewProduct(prod);
     setActiveSampleIndex(0);
     setIsSampleFullscreen(false);
-    setPreviewMode('auto');
   };
 
   const handlePreviewTouchStart = (e) => {
@@ -4888,8 +4867,23 @@ function MuzakkiratiPlatformContent() {
             )}
 
             {adminSubTab === 'settings' && (
-              <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 max-w-3xl">
-                <h2 className="font-black text-lg">هوية المنصة ورمز الإدارة</h2>
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-6 max-w-4xl">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                  <h2 className="font-black text-lg">هوية المنصة ورمز الإدارة والواجهة</h2>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await saveSettings(settingsDraft);
+                      if (ok || !db) {
+                        showToast('تم حفظ جميع إعدادات الهوية والواجهة بنجاح ✓');
+                      }
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>حفظ جميع الإعدادات</span>
+                  </button>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -4898,9 +4892,9 @@ function MuzakkiratiPlatformContent() {
                     </label>
                     <input
                       type="text"
-                      value={settings.platformName || ''}
+                      value={settingsDraft.platformName || ''}
                       onChange={(e) =>
-                        saveSettings({ ...settings, platformName: e.target.value })
+                        setSettingsDraft({ ...settingsDraft, platformName: e.target.value })
                       }
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
                     />
@@ -4912,11 +4906,78 @@ function MuzakkiratiPlatformContent() {
                     </label>
                     <input
                       type="text"
-                      value={settings.adminPin || ''}
+                      value={settingsDraft.adminPin || ''}
                       onChange={(e) =>
-                        saveSettings({ ...settings, adminPin: e.target.value })
+                        setSettingsDraft({ ...settingsDraft, adminPin: e.target.value })
                       }
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      الشعار المختصر أسفل اسم المنصة
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.platformTagline || ''}
+                      onChange={(e) =>
+                        setSettingsDraft({ ...settingsDraft, platformTagline: e.target.value })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      رابط صورة الشعار (Logo URL)
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.logoImage || ''}
+                      onChange={(e) =>
+                        setSettingsDraft({ ...settingsDraft, logoImage: e.target.value })
+                      }
+                      placeholder="https://... أو /images/logo.png"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      رابط صورة الخلفية في الواجهة (Hero BG URL)
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.heroBgImage || ''}
+                      onChange={(e) =>
+                        setSettingsDraft({ ...settingsDraft, heroBgImage: e.target.value })
+                      }
+                      placeholder="https://... أو /images/hero-bg.png"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      درجة تعتيم الخلفية ({Number(settingsDraft.heroOverlayOpacity || 75)}%)
+                    </label>
+                    <input
+                      type="range"
+                      min={20}
+                      max={95}
+                      value={Number(settingsDraft.heroOverlayOpacity || 75)}
+                      onChange={(e) =>
+                        setSettingsDraft({
+                          ...settingsDraft,
+                          heroOverlayOpacity: Number(e.target.value)
+                        })
+                      }
+                      className="w-full mt-2"
                     />
                   </div>
                 </div>
@@ -4927,9 +4988,25 @@ function MuzakkiratiPlatformContent() {
                   </label>
                   <input
                     type="text"
-                    value={settings.heroTitle || ''}
-                    onChange={(e) => saveSettings({ ...settings, heroTitle: e.target.value })}
+                    value={settingsDraft.heroTitle || ''}
+                    onChange={(e) =>
+                      setSettingsDraft({ ...settingsDraft, heroTitle: e.target.value })
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">
+                    النص التعريفي أسفل العنوان الرئيسي
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={settingsDraft.heroSubtitle || ''}
+                    onChange={(e) =>
+                      setSettingsDraft({ ...settingsDraft, heroSubtitle: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
                   />
                 </div>
 
@@ -4939,10 +5016,122 @@ function MuzakkiratiPlatformContent() {
                   </label>
                   <input
                     type="text"
-                    value={settings.promoText || ''}
-                    onChange={(e) => saveSettings({ ...settings, promoText: e.target.value })}
+                    value={settingsDraft.promoText || ''}
+                    onChange={(e) =>
+                      setSettingsDraft({ ...settingsDraft, promoText: e.target.value })
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
                   />
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 space-y-2">
+                  <label className="flex items-center gap-2 text-xs font-black cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={settingsDraft.generalNoticeEnabled !== false}
+                      onChange={(e) =>
+                        setSettingsDraft({
+                          ...settingsDraft,
+                          generalNoticeEnabled: e.target.checked
+                        })
+                      }
+                    />
+                    <span>إظهار التنبيه العام للمعلمين</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={settingsDraft.generalNoticeText || ''}
+                    onChange={(e) =>
+                      setSettingsDraft({ ...settingsDraft, generalNoticeText: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+                  />
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 space-y-3">
+                  <div className="text-xs font-black text-slate-800">
+                    روابط التواصل والمنصات (الفوتر)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      value={newSocialLabel}
+                      onChange={(e) => setNewSocialLabel(e.target.value)}
+                      placeholder="اسم الرابط (مثال: يوتيوب)"
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                    />
+                    <input
+                      type="text"
+                      value={newSocialUrl}
+                      onChange={(e) => setNewSocialUrl(e.target.value)}
+                      placeholder="https://..."
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddSocialLink}
+                      className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-black cursor-pointer"
+                    >
+                      إضافة رابط
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    {(settingsDraft.socialLinks || []).map((soc, i) => (
+                      <div
+                        key={soc.id || i}
+                        className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 text-xs font-bold"
+                      >
+                        <span className="truncate">
+                          {safeText(soc.label)} — {safeText(soc.url)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextSoc = (settingsDraft.socialLinks || []).filter(
+                              (_, idx) => idx !== i
+                            );
+                            setSettingsDraft({ ...settingsDraft, socialLinks: nextSoc });
+                            saveSettings({ ...settingsDraft, socialLinks: nextSoc });
+                          }}
+                          className="text-red-600 hover:bg-red-50 p-1 rounded cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 space-y-3">
+                  <div className="text-xs font-black text-slate-800">
+                    مذكرات قيد التجهيز (قسم قريباً)
+                  </div>
+                  <form onSubmit={handleAddUpcoming} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      value={newUpcomingForm.title}
+                      onChange={(e) =>
+                        setNewUpcomingForm({ ...newUpcomingForm, title: e.target.value })
+                      }
+                      placeholder="عنوان المذكرة القادمة"
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                    />
+                    <input
+                      type="text"
+                      value={newUpcomingForm.status}
+                      onChange={(e) =>
+                        setNewUpcomingForm({ ...newUpcomingForm, status: e.target.value })
+                      }
+                      placeholder="الحالة (مثال: جاري التنسيق)"
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-2 rounded-xl bg-purple-600 text-white text-xs font-black cursor-pointer"
+                    >
+                      إضافة إصدار قادم
+                    </button>
+                  </form>
                 </div>
               </div>
             )}
