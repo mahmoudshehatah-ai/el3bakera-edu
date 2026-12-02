@@ -1883,6 +1883,8 @@ function MuzakkiratiPlatformContent() {
       isSavingRef.current = false;
     }, 2000);
   };
+الجزء الثاني من src/App.jsx الكامل المعدّل (أكمله مباشرة بعد نهاية الجزء الأول)
+JavaScript
   const filteredProducts = useMemo(() => {
     return visibleProducts.filter((item) => {
       const matchesCategory = selectedCategory === 'all' || item.categoryId === selectedCategory;
