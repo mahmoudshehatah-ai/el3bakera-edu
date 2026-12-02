@@ -518,6 +518,7 @@ const DEFAULT_PRODUCTS = [
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep3',
     samplePdfUrl: '',
     coverImage: '',
+    coverUrl: '',
     sampleImages: [],
     hidden: false
   },
@@ -538,6 +539,7 @@ const DEFAULT_PRODUCTS = [
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep2',
     samplePdfUrl: '',
     coverImage: '',
+    coverUrl: '',
     sampleImages: [],
     hidden: false
   },
@@ -558,6 +560,7 @@ const DEFAULT_PRODUCTS = [
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep2-booklet',
     samplePdfUrl: '',
     coverImage: '',
+    coverUrl: '',
     sampleImages: [],
     hidden: false
   },
@@ -578,6 +581,7 @@ const DEFAULT_PRODUCTS = [
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep1',
     samplePdfUrl: '',
     coverImage: '',
+    coverUrl: '',
     sampleImages: [],
     hidden: false
   },
@@ -598,6 +602,7 @@ const DEFAULT_PRODUCTS = [
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep3-booklet',
     samplePdfUrl: '',
     coverImage: '',
+    coverUrl: '',
     sampleImages: [],
     hidden: false
   },
@@ -618,6 +623,7 @@ const DEFAULT_PRODUCTS = [
     driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-sec3',
     samplePdfUrl: '',
     coverImage: '',
+    coverUrl: '',
     sampleImages: [],
     hidden: false
   }
@@ -1145,6 +1151,7 @@ function MuzakkiratiPlatformContent() {
     driveSampleUrl: 'https://drive.google.com/',
     samplePdfUrl: '',
     coverImage: '',
+    coverUrl: '',
     coverImageUrlInput: '',
     sampleImages: [],
     sampleImageUrlsText: '',
@@ -1555,28 +1562,63 @@ function MuzakkiratiPlatformContent() {
             });
           } catch {}
 
+          let samplesColMap = {};
+          try {
+            const samplesSnap = await getDocs(
+              collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebook_samples')
+            );
+            samplesSnap.forEach((sDoc) => {
+              const sData = sDoc.data() || {};
+              const noteId = sData.notebookId || sData.productId || sDoc.id;
+              const imgs = Array.isArray(sData.images)
+                ? sData.images
+                : Array.isArray(sData.sampleImages)
+                ? sData.sampleImages
+                : sData.dataUrl
+                ? [sData.dataUrl]
+                : [];
+              if (noteId && imgs.length > 0) {
+                samplesColMap[noteId] = [...(samplesColMap[noteId] || []), ...imgs];
+              }
+            });
+          } catch {}
+
           setProducts((prev) => {
             const merged = cloudList.map((item) => {
               const existing = prev.find((p) => p.id === item.id);
-              const cloudCover = item.coverImage || mediaMap[`media_prod_cover_${item.id}`] || '';
-              const hasExplicitSamplesField = Array.isArray(item.sampleImages);
-              const cloudSamplesFromDoc = hasExplicitSamplesField
+              const cloudCover =
+                item.coverImage ||
+                item.coverUrl ||
+                mediaMap[`media_prod_cover_${item.id}`] ||
+                '';
+
+              const cloudSamplesFromDoc = Array.isArray(item.sampleImages)
                 ? item.sampleImages.filter(Boolean)
                 : [];
-              const cloudSamplesFromMedia = [];
-              if (!hasExplicitSamplesField) {
-                for (let i = 0; i < 12; i++) {
-                  const mSample = mediaMap[`media_prod_sample_${item.id}_${i}`];
-                  if (mSample) cloudSamplesFromMedia.push(mSample);
-                }
-              }
-              const mergedCloudSamples = hasExplicitSamplesField
-                ? cloudSamplesFromDoc
-                : cloudSamplesFromMedia.length > 0
-                ? cloudSamplesFromMedia
-                : Array.isArray(existing?.sampleImages)
-                ? existing.sampleImages
+              const cloudSampleUrlsFromDoc = Array.isArray(item.sampleUrls)
+                ? item.sampleUrls.filter(Boolean)
                 : [];
+
+              const cloudSamplesFromMedia = [];
+              for (let i = 0; i < 15; i++) {
+                const mSample = mediaMap[`media_prod_sample_${item.id}_${i}`];
+                if (mSample) cloudSamplesFromMedia.push(mSample);
+              }
+
+              const fromSamplesCol = samplesColMap[item.id] || [];
+
+              const mergedCloudSamples =
+                cloudSamplesFromDoc.length > 0
+                  ? cloudSamplesFromDoc
+                  : cloudSampleUrlsFromDoc.length > 0
+                  ? cloudSampleUrlsFromDoc
+                  : fromSamplesCol.length > 0
+                  ? fromSamplesCol
+                  : cloudSamplesFromMedia.length > 0
+                  ? cloudSamplesFromMedia
+                  : Array.isArray(existing?.sampleImages)
+                  ? existing.sampleImages
+                  : [];
 
               return {
                 ...item,
@@ -1659,20 +1701,20 @@ function MuzakkiratiPlatformContent() {
 
   const sanitizeSettingsForCloud = (raw) => {
     const clean = { ...raw };
-    if (typeof clean.heroBgImage === 'string' && clean.heroBgImage.length > 250000) {
-      clean.heroBgImage = '/images/hero-bg.png';
+    if (typeof clean.heroBgImage === 'string' && clean.heroBgImage.length > 750000) {
+      clean.heroBgImage = '';
     }
-    if (typeof clean.logoImage === 'string' && clean.logoImage.length > 200000) {
-      clean.logoImage = '/images/logo.png';
+    if (typeof clean.logoImage === 'string' && clean.logoImage.length > 750000) {
+      clean.logoImage = '';
     }
-    if (typeof clean.heroImage === 'string' && clean.heroImage.length > 250000) {
+    if (typeof clean.heroImage === 'string' && clean.heroImage.length > 750000) {
       clean.heroImage = '';
     }
     if (Array.isArray(clean.categories)) {
       clean.categories = clean.categories.map((c) => ({
         ...c,
         coverImage:
-          typeof c.coverImage === 'string' && c.coverImage.length > 250000
+          typeof c.coverImage === 'string' && c.coverImage.length > 750000
             ? ''
             : String(c.coverImage || '').trim()
       }));
@@ -1776,8 +1818,8 @@ function MuzakkiratiPlatformContent() {
     if (!db) return;
     isSavingRef.current = true;
     try {
-      const { sampleImages, coverImage, ...lightProduct } = productObj;
-      const cleanCover = String(coverImage || '').trim();
+      const { sampleImages, coverImage, coverUrl, ...lightProduct } = productObj;
+      const cleanCover = String(coverImage || coverUrl || '').trim();
       const isDirectCoverUrl = isDirectOrLocalAssetUrl(cleanCover);
       const allResolvedSamples = Array.isArray(sampleImages)
         ? sampleImages.map((s) => resolveDirectImageUrl(s)).filter(Boolean)
@@ -1785,7 +1827,7 @@ function MuzakkiratiPlatformContent() {
       const directSamples = allResolvedSamples.filter((s) => isDirectOrLocalAssetUrl(s));
       const uploadedSamples = allResolvedSamples
         .filter((s) => !isDirectOrLocalAssetUrl(s))
-        .slice(0, 8);
+        .slice(0, 12);
 
       await withTimeout(
         setDoc(
@@ -1794,6 +1836,7 @@ function MuzakkiratiPlatformContent() {
             ...lightProduct,
             samplePdfUrl: String(productObj.samplePdfUrl || '').trim(),
             coverImage: isDirectCoverUrl ? cleanCover : '',
+            coverUrl: isDirectCoverUrl ? cleanCover : '',
             sampleImages: directSamples
           },
           { merge: true }
@@ -1840,7 +1883,6 @@ function MuzakkiratiPlatformContent() {
       isSavingRef.current = false;
     }, 2000);
   };
-
   const filteredProducts = useMemo(() => {
     return visibleProducts.filter((item) => {
       const matchesCategory = selectedCategory === 'all' || item.categoryId === selectedCategory;
@@ -2167,7 +2209,8 @@ function MuzakkiratiPlatformContent() {
               db,
               'artifacts',
               PRIMARY_APP_ID,
-              'public', 'data',
+              'public',
+              'data',
               'coupons',
               nextOrderCouponObj.id
             ),
@@ -2272,6 +2315,7 @@ function MuzakkiratiPlatformContent() {
     setIsCartOpen(false);
     showToast('تم تسجيل طلبك وتحويلك إلى واتساب الإدارة لإرسال الشعار وتأكيد الطلب');
   };
+
   const handleAdminLogin = (e) => {
     e.preventDefault();
     const entered = adminPinInput.trim();
@@ -2335,7 +2379,7 @@ function MuzakkiratiPlatformContent() {
       .map((line) => resolveDirectImageUrl(line))
       .filter(Boolean);
 
-    const finalCover = directCover || productForm.coverImage || '';
+    const finalCover = directCover || productForm.coverImage || productForm.coverUrl || '';
     const existingSamples = Array.isArray(productForm.sampleImages)
       ? productForm.sampleImages.map((s) => resolveDirectImageUrl(s)).filter(Boolean)
       : [];
@@ -2355,6 +2399,7 @@ function MuzakkiratiPlatformContent() {
       categoryId: resolvedCategoryId,
       samplePdfUrl: String(productForm.samplePdfUrl || '').trim(),
       coverImage: finalCover,
+      coverUrl: finalCover,
       sampleImages: mergedSamples,
       coverImageUrlInput: '',
       sampleImageUrlsText: '',
@@ -2390,6 +2435,7 @@ function MuzakkiratiPlatformContent() {
       driveSampleUrl: 'https://drive.google.com/',
       samplePdfUrl: '',
       coverImage: '',
+      coverUrl: '',
       coverImageUrlInput: '',
       sampleImages: [],
       sampleImageUrlsText: '',
@@ -2569,10 +2615,24 @@ function MuzakkiratiPlatformContent() {
         }
         const importedProducts = root.products || root.notes;
         if (Array.isArray(importedProducts)) {
-          setProducts(importedProducts);
-          await idbSet('products_v5', importedProducts);
-          safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(importedProducts));
-          for (const prod of importedProducts) {
+          const normalizedImported = importedProducts.map((p) => {
+            const cov = p.coverImage || p.coverUrl || '';
+            const imgs = Array.isArray(p.sampleImages)
+              ? p.sampleImages
+              : Array.isArray(p.sampleUrls)
+              ? p.sampleUrls
+              : [];
+            return {
+              ...p,
+              coverImage: cov,
+              coverUrl: cov,
+              sampleImages: imgs
+            };
+          });
+          setProducts(normalizedImported);
+          await idbSet('products_v5', normalizedImported);
+          safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(normalizedImported));
+          for (const prod of normalizedImported) {
             await saveProductToCloud(prod);
           }
         }
@@ -2749,7 +2809,6 @@ function MuzakkiratiPlatformContent() {
           </div>
         )}
 
-        {/* هيدر احترافي نظيف يبرز اسم المنصة وهويتها */}
         <header className="w-full bg-white/98 backdrop-blur border-b border-slate-200/90">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-20 flex items-center justify-between gap-2">
             <div
@@ -3213,6 +3272,7 @@ function MuzakkiratiPlatformContent() {
                   const gradeObj = normalizedGrades.find((g) => g.id === product.gradeId);
                   const catObj = normalizedCategories.find((c) => c.id === product.categoryId);
                   const isPinned = (settings.pinnedProductIds || []).includes(product.id);
+                  const coverSrc = resolveDirectImageUrl(product.coverImage || product.coverUrl);
 
                   return (
                     <div
@@ -3228,9 +3288,9 @@ function MuzakkiratiPlatformContent() {
                         }}
                         className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group"
                       >
-                        {product.coverImage ? (
+                        {coverSrc ? (
                           <img
-                            src={resolveDirectImageUrl(product.coverImage)}
+                            src={coverSrc}
                             alt={safeText(product.title)}
                             loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -3714,6 +3774,7 @@ function MuzakkiratiPlatformContent() {
                 {libraryDisplayProducts.map((product) => {
                   const gradeObj = normalizedGrades.find((g) => g.id === product.gradeId);
                   const catObj = normalizedCategories.find((c) => c.id === product.categoryId);
+                  const coverSrc = resolveDirectImageUrl(product.coverImage || product.coverUrl);
 
                   return (
                     <div
@@ -3729,9 +3790,9 @@ function MuzakkiratiPlatformContent() {
                         }}
                         className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group"
                       >
-                        {product.coverImage ? (
+                        {coverSrc ? (
                           <img
-                            src={resolveDirectImageUrl(product.coverImage)}
+                            src={coverSrc}
                             alt={product.title}
                             loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -3919,6 +3980,7 @@ function MuzakkiratiPlatformContent() {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {(bundle.productIds || []).map((pid) => {
                           const prod = products.find((p) => p.id === pid);
+                          const pCover = resolveDirectImageUrl(prod?.coverImage || prod?.coverUrl);
                           return prod ? (
                             <div
                               key={pid}
@@ -3931,9 +3993,9 @@ function MuzakkiratiPlatformContent() {
                               className="group rounded-xl border border-slate-200 bg-slate-50 hover:border-blue-400 hover:bg-blue-50/40 overflow-hidden cursor-pointer transition flex flex-col"
                             >
                               <div className="aspect-[4/3] w-full bg-slate-200 overflow-hidden relative">
-                                {prod.coverImage ? (
+                                {pCover ? (
                                   <img
-                                    src={resolveDirectImageUrl(prod.coverImage)}
+                                    src={pCover}
                                     alt={prod.title}
                                     loading="lazy"
                                     className="w-full h-full object-cover group-hover:scale-105 transition"
@@ -4597,15 +4659,21 @@ function MuzakkiratiPlatformContent() {
                             const f = e.target.files?.[0];
                             if (!f) return;
                             const compressed = await compressImageFile(f, 700, 0.72);
-                            setProductForm((prev) => ({ ...prev, coverImage: compressed }));
+                            setProductForm((prev) => ({
+                              ...prev,
+                              coverImage: compressed,
+                              coverUrl: compressed
+                            }));
                           }}
                           className="block w-full text-xs"
                         />
-                        {(productForm.coverImageUrlInput || productForm.coverImage) && (
+                        {(productForm.coverImageUrlInput ||
+                          productForm.coverImage ||
+                          productForm.coverUrl) && (
                           <img
                             src={
                               resolveDirectImageUrl(productForm.coverImageUrlInput) ||
-                              productForm.coverImage
+                              resolveDirectImageUrl(productForm.coverImage || productForm.coverUrl)
                             }
                             alt="معاينة الغلاف"
                             className="h-20 rounded-xl object-cover border"
@@ -4715,6 +4783,7 @@ function MuzakkiratiPlatformContent() {
                                 driveSampleUrl: 'https://drive.google.com/',
                                 samplePdfUrl: '',
                                 coverImage: '',
+                                coverUrl: '',
                                 coverImageUrlInput: '',
                                 sampleImages: [],
                                 sampleImageUrlsText: '',
@@ -4731,80 +4800,91 @@ function MuzakkiratiPlatformContent() {
                   </form>
 
                   <div className="lg:col-span-7 space-y-2.5">
-                    {products.map((prod) => (
-                      <div
-                        key={prod.id}
-                        className={`bg-white rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-3 shadow-2xs transition ${
-                          prod.hidden ? 'border-amber-300 bg-amber-50/30 opacity-80' : 'border-slate-200'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <img
-                            src={resolveDirectImageUrl(prod.coverImage) || resolvedLogo}
-                            alt={prod.title}
-                            loading="lazy"
-                            className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl object-cover border border-slate-200 shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <h4 className="font-black text-xs sm:text-sm text-slate-900 truncate">
-                                {prod.title}
-                              </h4>
-                              {prod.hidden && (
-                                <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-xs font-black shrink-0">
-                                  مخفية
+                    {products.map((prod) => {
+                      const rowCover =
+                        resolveDirectImageUrl(prod.coverImage || prod.coverUrl) || resolvedLogo;
+                      return (
+                        <div
+                          key={prod.id}
+                          className={`bg-white rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-3 shadow-2xs transition ${
+                            prod.hidden
+                              ? 'border-amber-300 bg-amber-50/30 opacity-80'
+                              : 'border-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={rowCover}
+                              alt={prod.title}
+                              loading="lazy"
+                              className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl object-cover border border-slate-200 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <h4 className="font-black text-xs sm:text-sm text-slate-900 truncate">
+                                  {prod.title}
+                                </h4>
+                                {prod.hidden && (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-xs font-black shrink-0">
+                                    مخفية
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-slate-600 mt-0.5">
+                                {prod.price} ج.م • {prod.pagesCount} صفحة •{' '}
+                                <span className="text-emerald-700 font-bold">
+                                  {(prod.sampleImages || []).length} عينة
                                 </span>
-                              )}
-                            </div>
-                            <div className="text-xs text-slate-600 mt-0.5">
-                              {prod.price} ج.م • {prod.pagesCount} صفحة •{' '}
-                              <span className="text-emerald-700 font-bold">
-                                {(prod.sampleImages || []).length} عينة
-                              </span>
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            onClick={() => handleToggleProductVisibility(prod)}
-                            title={prod.hidden ? 'إظهار المذكرة' : 'إخفاء المذكرة'}
-                            className={`p-2 rounded-xl transition cursor-pointer ${
-                              prod.hidden
-                                ? 'bg-amber-100 text-amber-900'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}
-                          >
-                            {prod.hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                          <button
-                            onClick={() => {
-                              setEditingProductId(prod.id);
-                              setProductForm({
-                                ...prod,
-                                badgeText: prod.badgeText || '',
-                                tipText: prod.tipText || '',
-                                samplePdfUrl: prod.samplePdfUrl || '',
-                                coverImageUrlInput: isDirectOrLocalAssetUrl(prod.coverImage)
-                                  ? prod.coverImage
-                                  : '',
-                                sampleImages: prod.sampleImages || [],
-                                sampleImageUrlsText: ''
-                              });
-                            }}
-                            className="p-2 rounded-xl bg-blue-50 text-blue-700 cursor-pointer"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteProduct(prod.id)}
-                            className="p-2 rounded-xl bg-rose-50 text-rose-700 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              onClick={() => handleToggleProductVisibility(prod)}
+                              title={prod.hidden ? 'إظهار المذكرة' : 'إخفاء المذكرة'}
+                              className={`p-2 rounded-xl transition cursor-pointer ${
+                                prod.hidden
+                                  ? 'bg-amber-100 text-amber-900'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {prod.hidden ? (
+                                <EyeOff className="w-4 h-4" />
+                              ) : (
+                                <Eye className="w-4 h-4" />
+                              )}
+                            </button>
+                            <button
+                              onClick={() => {
+                                const curCov = prod.coverImage || prod.coverUrl || '';
+                                setEditingProductId(prod.id);
+                                setProductForm({
+                                  ...prod,
+                                  badgeText: prod.badgeText || '',
+                                  tipText: prod.tipText || '',
+                                  samplePdfUrl: prod.samplePdfUrl || '',
+                                  coverImage: curCov,
+                                  coverUrl: curCov,
+                                  coverImageUrlInput: isDirectOrLocalAssetUrl(curCov) ? curCov : '',
+                                  sampleImages: prod.sampleImages || [],
+                                  sampleImageUrlsText: ''
+                                });
+                              }}
+                              className="p-2 rounded-xl bg-blue-50 text-blue-700 cursor-pointer"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteProduct(prod.id)}
+                              className="p-2 rounded-xl bg-rose-50 text-rose-700 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -5493,7 +5573,6 @@ function MuzakkiratiPlatformContent() {
                     </label>
                   </div>
 
-                  {/* إعدادات كوبون الخصم على الطلب القادم لكل معلم لمرة واحدة + عدد المذكرات */}
                   <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-black text-indigo-950 text-xs sm:text-sm">
@@ -5999,7 +6078,8 @@ function MuzakkiratiPlatformContent() {
                                       db,
                                       'artifacts',
                                       PRIMARY_APP_ID,
-                                      'public', 'data',
+                                      'public',
+                                      'data',
                                       'coupons',
                                       cp.id
                                     )
@@ -6873,7 +6953,6 @@ function MuzakkiratiPlatformContent() {
                     </div>
                   </div>
 
-                  {/* إدارة وسائل الدفع (إضافة، إظهار/إخفاء، حذف) وملحوظة التحويل */}
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                     <span className="font-black text-slate-900 flex items-center gap-1.5">
                       <CreditCard className="w-4 h-4 text-blue-600" />
@@ -7037,7 +7116,6 @@ function MuzakkiratiPlatformContent() {
                     </div>
                   </div>
 
-                  {/* التحكم الكامل في مضمون رسالة الواتساب */}
                   <div className="p-3 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <label className="font-black text-emerald-950 text-xs">
@@ -7858,8 +7936,9 @@ function MuzakkiratiPlatformContent() {
 
             <div className="p-3.5 sm:p-6 space-y-4 overflow-y-auto flex-1">
               {(() => {
+                const rawCover = previewProduct.coverImage || previewProduct.coverUrl || '';
                 const allGallery = [
-                  ...(previewProduct.coverImage ? [previewProduct.coverImage] : []),
+                  ...(rawCover ? [rawCover] : []),
                   ...(Array.isArray(previewProduct.sampleImages) ? previewProduct.sampleImages : [])
                 ].map((u) => resolveDirectImageUrl(u));
 
