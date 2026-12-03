@@ -63,9 +63,6 @@ import {
   getDocs
 } from 'firebase/firestore';
 
-// ============================================================================
-// تهيئة Firebase الآمنة المربوطة بمشروع el3bakera-edu
-// ============================================================================
 const ADMIN_EMAILS = ['mahmoudelzaaty7@gmail.com', 'mahmoudshehatahmohamed@gmail.com'];
 const isAuthorizedAdminEmail = (email) =>
   Boolean(email && ADMIN_EMAILS.includes(String(email).toLowerCase()));
@@ -109,9 +106,6 @@ if (activeFirebaseConfig && activeFirebaseConfig.apiKey) {
   }
 }
 
-// ============================================================================
-// غلاف حماية لمنع الشاشة البيضاء
-// ============================================================================
 class PlatformErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -154,9 +148,6 @@ class PlatformErrorBoundary extends React.Component {
   }
 }
 
-// ============================================================================
-// البيانات والإعدادات الافتراضية لمنصة العباقرة
-// ============================================================================
 const DEFAULT_LOGO_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
     <rect width="120" height="120" rx="28" fill="#0f172a"/>
@@ -653,9 +644,6 @@ const DEFAULT_COUPONS = [
   { id: 'cp_vip7906', code: 'VIP7906', discountPercent: 20, maxDiscount: 250, usageCount: 0, active: true }
 ];
 
-// ============================================================================
-// دوال المساعدة والتنقية والأيقونات والتخزين الذكي
-// ============================================================================
 function safeText(val, fallback = '') {
   if (val === null || val === undefined) return fallback;
   if (typeof val === 'string' || typeof val === 'number') return String(val);
@@ -956,6 +944,7 @@ function stripHeavyProductMedia(list) {
         : ''
   }));
 }
+
 function MuzakkiratiPlatformContent() {
   const [user, setUser] = useState(null);
 
@@ -3005,6 +2994,7 @@ function MuzakkiratiPlatformContent() {
       </div>
     );
   };
+
   return (
     <div
       dir="rtl"
@@ -3783,7 +3773,6 @@ function MuzakkiratiPlatformContent() {
           </div>
         )}
 
-        {/* 2. مكتبة المذكرات والأقسام والمراحل والصفوف */}
         {activeTab === 'library' && (
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6">
             <div className="space-y-2.5">
@@ -4145,7 +4134,6 @@ function MuzakkiratiPlatformContent() {
           </div>
         )}
 
-        {/* 3. العروض والباقات */}
         {activeTab === 'bundles' && (
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-8">
             <div className="bg-gradient-to-l from-blue-900 to-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-8 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -4319,7 +4307,6 @@ function MuzakkiratiPlatformContent() {
           </div>
         )}
 
-        {/* 4. سجل وتتبع الطلبات */}
         {activeTab === 'track' && (
           <div className="max-w-3xl mx-auto px-3 sm:px-6 py-5 sm:py-10 space-y-4">
             <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-8 shadow-sm space-y-4">
@@ -4387,7 +4374,6 @@ function MuzakkiratiPlatformContent() {
           </div>
         )}
 
-        {/* 5. لوحة الإدارة المتكاملة بكل تبويباتها */}
         {activeTab === 'admin' && isAdminAuthenticated && (
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6">
             <div className="bg-slate-900 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 shadow-lg">
@@ -4482,7 +4468,7 @@ function MuzakkiratiPlatformContent() {
                 );
               })}
             </div>
-            {/* تبويب 1: إدارة المذكرات */}
+
             {adminSubTab === 'products' && (
               <div className="space-y-4 sm:space-y-6">
                 <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-3.5 sm:p-6 shadow-2xs space-y-4 text-xs sm:text-sm">
@@ -4859,7 +4845,7 @@ function MuzakkiratiPlatformContent() {
 
                       <div className="p-2.5 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
                         <label className="block font-black text-blue-900">
-                          صورة غلاف المذكرة (مسار مثل /images/cover-bn-p3.jpg أو رابط URL أو رفع)
+                          صورة غلاف المذكرة (مسار مثل /images/cover-bn-sc1.jpg أو رابط URL أو رفع)
                         </label>
                         <input
                           type="text"
@@ -4867,7 +4853,7 @@ function MuzakkiratiPlatformContent() {
                           onChange={(e) =>
                             setProductForm({ ...productForm, coverImageUrlInput: e.target.value })
                           }
-                          placeholder="/images/cover-bn-p3.jpg أو https://..."
+                          placeholder="/images/cover-bn-sc1.jpg أو https://..."
                           className="w-full px-2.5 py-1.5 rounded-xl border border-blue-200 bg-white text-xs text-left"
                           dir="ltr"
                         />
@@ -4902,7 +4888,7 @@ function MuzakkiratiPlatformContent() {
 
                       <div className="p-2.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2">
                         <label className="block font-black text-rose-950">
-                          ملف عينة PDF على GitHub (مسار مثل /samples/exam-p1.pdf أو رابط GitHub)
+                          ملف عينة PDF على GitHub (مسار مثل /samples/bn-sc1.pdf أو رابط GitHub)
                         </label>
                         <input
                           type="text"
@@ -4910,7 +4896,7 @@ function MuzakkiratiPlatformContent() {
                           onChange={(e) =>
                             setProductForm({ ...productForm, samplePdfUrl: e.target.value })
                           }
-                          placeholder="/samples/exam-p1.pdf"
+                          placeholder="/samples/bn-sc1.pdf"
                           className="w-full px-2.5 py-1.5 rounded-xl border border-rose-200 bg-white text-xs font-bold text-left"
                           dir="ltr"
                         />
@@ -5111,7 +5097,6 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 2: إدارة الباقات */}
             {adminSubTab === 'bundles' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 text-xs sm:text-sm">
                 <form
@@ -5338,7 +5323,6 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 3: المراحل والصفوف والأقسام */}
             {adminSubTab === 'taxonomy' && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 text-xs sm:text-sm">
                 <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-3">
@@ -5769,7 +5753,6 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 4: الكوبونات وعروض تعدد المذكرات وكوبون الطلب القادم */}
             {adminSubTab === 'coupons' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 text-xs sm:text-sm">
                 <div className="lg:col-span-7 bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4">
@@ -6307,7 +6290,6 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 5: الطلبات + زر حذف المكتملة + عداد إجمالي المسلمة وتصفيره */}
             {adminSubTab === 'orders' && (
               <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4 text-xs sm:text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
@@ -6358,7 +6340,6 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 6: الرئيسية والإحصائيات ولماذا يثق بنا وما الجديد وقيد التجهيز والآراء */}
             {adminSubTab === 'sections' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 text-xs sm:text-sm">
                 <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-3.5">
@@ -6929,7 +6910,6 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 7: الهوية والتعتيم ووسائل الدفع ورسالة الواتساب والسلة والتواصل */}
             {adminSubTab === 'settings' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 text-xs sm:text-sm">
                 <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4">
@@ -7485,7 +7465,6 @@ function MuzakkiratiPlatformContent() {
               </div>
             )}
 
-            {/* تبويب 8: النسخ الاحتياطي JSON */}
             {adminSubTab === 'backup' && (
               <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-8 max-w-2xl space-y-3">
                 <h3 className="text-base sm:text-lg font-black text-slate-900">
@@ -7521,7 +7500,6 @@ function MuzakkiratiPlatformContent() {
         )}
       </main>
 
-      {/* الفوتر المنظم */}
       <footer className="bg-slate-950 text-slate-300 py-6 px-3 sm:px-6 lg:px-8 mt-8 border-t border-slate-900">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -7566,7 +7544,6 @@ function MuzakkiratiPlatformContent() {
         </div>
       </footer>
 
-      {/* سلة الطلبات بالحقول الديناميكية وتطبيق الكوبون الفوري ووسائل الدفع */}
       {isCartOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex justify-end">
           <div className="bg-white w-full max-w-lg h-full flex flex-col shadow-2xl">
@@ -7789,7 +7766,6 @@ function MuzakkiratiPlatformContent() {
         </div>
       )}
 
-      {/* نافذة تأكيد الطلب مع وسائل الدفع والملحوظة وكوبون الطلب القادم وزر الواتساب */}
       {lastSubmittedOrder && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
           <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full p-5 sm:p-8 shadow-2xl border border-slate-200 text-center space-y-3.5 max-h-[92vh] overflow-y-auto">
@@ -7888,7 +7864,6 @@ function MuzakkiratiPlatformContent() {
         </div>
       )}
 
-      {/* نافذة تواصل معنا */}
       {isContactModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
           <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full p-5 sm:p-7 shadow-2xl border border-slate-200 space-y-4">
@@ -7947,7 +7922,6 @@ function MuzakkiratiPlatformContent() {
         </div>
       )}
 
-      {/* نافذة تسجيل دخول الإدارة الآمنة مع زر إظهار الرقم السري */}
       {isAdminModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
           <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full p-5 sm:p-8 shadow-2xl border border-slate-200 space-y-4">
@@ -8012,7 +7986,6 @@ function MuzakkiratiPlatformContent() {
         </div>
       )}
 
-      {/* معاينة المذكرة وفتح عينة PDF بالتوجيه الخارجي + صور المعاينة */}
       {previewProduct && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
           <div
