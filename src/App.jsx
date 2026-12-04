@@ -2574,7 +2574,8 @@ function MuzakkiratiPlatformContent() {
     } else if (cleanUrl.includes('github.com') && cleanUrl.includes('/blob/')) {
       cleanUrl = cleanUrl.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/');
     }
-    return cleanUrl;
+    const baseUrl = cleanUrl.split('#')[0];
+    return `${baseUrl}#view=FitH&navpanes=0`;
   };
 
   const matchesSelectedCategorySafe = (item, catId) => {
@@ -8187,7 +8188,7 @@ function MuzakkiratiPlatformContent() {
             className={`bg-white overflow-hidden shadow-2xl border border-slate-200 flex flex-col ${
               isSampleFullscreen
                 ? 'fixed inset-0 w-full h-full rounded-none z-[60]'
-                : 'rounded-2xl sm:rounded-3xl max-w-3xl w-full my-auto max-h-[92vh]'
+                : 'rounded-2xl sm:rounded-3xl max-w-5xl w-full my-auto max-h-[94vh]'
             }`}
           >
             <div className="bg-slate-900 text-white px-4 sm:px-6 py-3 flex items-center justify-between shrink-0">
@@ -8282,7 +8283,7 @@ function MuzakkiratiPlatformContent() {
                           <div className="flex items-center justify-between px-4 py-2.5 bg-slate-950 border-b border-white/10 text-xs">
                             <span className="font-bold text-slate-200 flex items-center gap-1.5">
                               <FileText className="w-4 h-4 text-rose-400" />
-                              <span>معاينة ملف PDF داخل النافذة</span>
+                              <span>معاينة ملف PDF بالعرض الكامل</span>
                             </span>
                             <a
                               href={samplePdfEmbedUrl}
@@ -8298,7 +8299,7 @@ function MuzakkiratiPlatformContent() {
                             src={samplePdfEmbedUrl}
                             title={`معاينة ${safeText(previewProduct.title)}`}
                             className={`w-full bg-white border-0 ${
-                              isSampleFullscreen ? 'h-[75vh]' : 'h-[440px]'
+                              isSampleFullscreen ? 'h-[82vh]' : 'h-[650px]'
                             }`}
                           />
                         </div>
