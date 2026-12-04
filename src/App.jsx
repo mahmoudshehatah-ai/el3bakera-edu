@@ -1165,11 +1165,45 @@ function MuzakkiratiPlatformContent() {
     window.scrollTo(0, 0);
   };
 
+  const openProductPreview = (product) => {
+    if (!product) return;
+    setPreviewProduct(product);
+    setActiveSampleIndex(0);
+    setIsSampleFullscreen(false);
+    setPreviewMode('auto');
+    try {
+      const nextHash = `#notebook=${encodeURIComponent(String(product.id))}`;
+      if (window.location.hash !== nextHash) {
+        window.history.pushState({ notebookId: product.id }, '', nextHash);
+      }
+    } catch {}
+  };
+
+  const closeProductPreview = () => {
+    setPreviewProduct(null);
+    setIsSampleFullscreen(false);
+    setPreviewMode('auto');
+    try {
+      if (window.location.hash.startsWith('#notebook=')) {
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.search
+        );
+      }
+    } catch {}
+  };
+
+  const getProductShareUrl = (product) => {
+    if (!product?.id) return window.location.origin + window.location.pathname;
+    return `${window.location.origin}${window.location.pathname}#notebook=${encodeURIComponent(
+      String(product.id)
+    )}`;
+  };
+
   const handleMobileAndUiBack = () => {
     if (previewProduct) {
-      setPreviewProduct(null);
-      setIsSampleFullscreen(false);
-      setPreviewMode('auto');
+      closeProductPreview();
       return;
     }
     if (isCartOpen) {
@@ -1571,6 +1605,25 @@ function MuzakkiratiPlatformContent() {
     settings.homeFeaturedProductIds,
     settings.homeLatestCount
   ]);
+
+  useEffect(() => {
+    const syncNotebookFromHash = () => {
+      const h = window.location.hash || '';
+      if (!h.startsWith('#notebook=')) return;
+      const targetId = decodeURIComponent(h.replace('#notebook=', '')).trim();
+      if (!targetId) return;
+      const found = visibleProducts.find((p) => String(p.id) === targetId);
+      if (found) {
+        setPreviewProduct(found);
+        setActiveSampleIndex(0);
+        setIsSampleFullscreen(false);
+        setPreviewMode('auto');
+      }
+    };
+    syncNotebookFromHash();
+    window.addEventListener('hashchange', syncNotebookFromHash);
+    return () => window.removeEventListener('hashchange', syncNotebookFromHash);
+  }, [visibleProducts]);
 
   useEffect(() => {
     const checkAdminHash = () => {
@@ -3615,12 +3668,7 @@ function MuzakkiratiPlatformContent() {
                       className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col"
                     >
                       <div
-                        onClick={() => {
-                          setPreviewProduct(product);
-                          setActiveSampleIndex(0);
-                          setIsSampleFullscreen(false);
-                          setPreviewMode('auto');
-                        }}
+                        onClick={() => openProductPreview(product)}
                         className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group"
                       >
                         {coverSrc ? (
@@ -3661,12 +3709,7 @@ function MuzakkiratiPlatformContent() {
                           </div>
 
                           <h4
-                            onClick={() => {
-                              setPreviewProduct(product);
-                              setActiveSampleIndex(0);
-                              setIsSampleFullscreen(false);
-                              setPreviewMode('auto');
-                            }}
+                            onClick={() => openProductPreview(product)}
                             className="text-base sm:text-lg font-black text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1"
                           >
                             {safeText(product.title)}
@@ -3686,10 +3729,7 @@ function MuzakkiratiPlatformContent() {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setPreviewProduct(product);
-                                setActiveSampleIndex(0);
-                                setIsSampleFullscreen(false);
-                                setPreviewMode('auto');
+                                openProductPreview(product);
                               }}
                               className="text-blue-600 font-bold hover:underline flex items-center gap-1 cursor-pointer touch-manipulation py-0.5 px-1.5"
                             >
@@ -4068,12 +4108,7 @@ function MuzakkiratiPlatformContent() {
                       className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col"
                     >
                       <div
-                        onClick={() => {
-                          setPreviewProduct(product);
-                          setActiveSampleIndex(0);
-                          setIsSampleFullscreen(false);
-                          setPreviewMode('auto');
-                        }}
+                        onClick={() => openProductPreview(product)}
                         className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group"
                       >
                         {coverSrc ? (
@@ -4107,12 +4142,7 @@ function MuzakkiratiPlatformContent() {
                           </div>
 
                           <h4
-                            onClick={() => {
-                              setPreviewProduct(product);
-                              setActiveSampleIndex(0);
-                              setIsSampleFullscreen(false);
-                              setPreviewMode('auto');
-                            }}
+                            onClick={() => openProductPreview(product)}
                             className="text-base sm:text-lg font-black text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1"
                           >
                             {product.title}
@@ -4132,10 +4162,7 @@ function MuzakkiratiPlatformContent() {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setPreviewProduct(product);
-                                setActiveSampleIndex(0);
-                                setIsSampleFullscreen(false);
-                                setPreviewMode('auto');
+                                openProductPreview(product);
                               }}
                               className="text-blue-600 font-bold hover:underline flex items-center gap-1 cursor-pointer touch-manipulation py-0.5 px-1.5"
                             >
@@ -4269,12 +4296,7 @@ function MuzakkiratiPlatformContent() {
                           return prod ? (
                             <div
                               key={pid}
-                              onClick={() => {
-                                setPreviewProduct(prod);
-                                setActiveSampleIndex(0);
-                                setIsSampleFullscreen(false);
-                                setPreviewMode('auto');
-                              }}
+                              onClick={() => openProductPreview(prod)}
                               className="group rounded-xl border border-slate-200 bg-slate-50 hover:border-blue-400 hover:bg-blue-50/40 overflow-hidden cursor-pointer transition flex flex-col"
                             >
                               <div className="aspect-[4/3] w-full bg-slate-200 overflow-hidden relative">
@@ -5866,7 +5888,7 @@ function MuzakkiratiPlatformContent() {
                               nextOrderCouponDiscountType: e.target.value
                             })
                           }
-                          className="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
+                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
                         >
                           <option value="percent">نسبة مئوية (%)</option>
                           <option value="fixed">مبلغ ثابت (ج.م)</option>
@@ -8191,7 +8213,7 @@ function MuzakkiratiPlatformContent() {
                 : 'rounded-2xl sm:rounded-3xl max-w-5xl w-full my-auto max-h-[94vh]'
             }`}
           >
-            <div className="bg-slate-900 text-white px-4 sm:px-6 py-3 flex items-center justify-between shrink-0">
+            <div className="bg-slate-900 text-white px-4 sm:px-6 py-3 flex items-center justify-between shrink-0 gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Eye className="w-4 h-4 text-amber-400 shrink-0" />
                 <h3 className="font-black text-xs sm:text-base truncate">
@@ -8201,6 +8223,19 @@ function MuzakkiratiPlatformContent() {
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  onClick={() =>
+                    copyTextToClipboard(
+                      getProductShareUrl(previewProduct),
+                      'تم نسخ رابط المذكرة'
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer touch-manipulation"
+                >
+                  <Copy className="w-3.5 h-3.5 text-amber-300" />
+                  <span>نسخ الرابط</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setIsSampleFullscreen((prev) => !prev)}
                   className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 hover:bg-amber-300 text-xs font-black cursor-pointer touch-manipulation"
                 >
@@ -8208,11 +8243,7 @@ function MuzakkiratiPlatformContent() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setPreviewProduct(null);
-                    setIsSampleFullscreen(false);
-                    setPreviewMode('auto');
-                  }}
+                  onClick={closeProductPreview}
                   className="p-1.5 rounded-xl bg-white/15 text-white cursor-pointer touch-manipulation"
                 >
                   <X className="w-4 h-4" />
@@ -8479,9 +8510,7 @@ function MuzakkiratiPlatformContent() {
                     type="button"
                     onClick={() => {
                       addToCart(previewProduct, 'product');
-                      setPreviewProduct(null);
-                      setIsSampleFullscreen(false);
-                      setPreviewMode('auto');
+                      closeProductPreview();
                     }}
                     className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow cursor-pointer"
                   >
