@@ -2348,6 +2348,17 @@ function MuzakkiratiPlatformContent() {
     }
   };
 
+  const normalizeDigits = (str) =>
+    String(str || '')
+      .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+      .replace(/[\s\-()]/g, '')
+      .trim();
+
+  const isValidPhoneNumber = (rawPhone) => {
+    const cleaned = normalizeDigits(rawPhone);
+    return /^(01[0125][0-9]{8}|(\+?20)1[0125][0-9]{8}|\+?[1-9][0-9]{9,14})$/.test(cleaned);
+  };
+
   const handleCheckoutWhatsApp = async () => {
     if (isSubmittingOrderRef.current || isSubmittingOrder) return;
     if (cart.length === 0) return;
@@ -2360,6 +2371,63 @@ function MuzakkiratiPlatformContent() {
           return;
         }
       }
+    }
+
+    const primaryTeacherField = activeCheckoutFields.find(
+      (f) => f.key === 'teacherName' || safeText(f.label).includes('اسم المعلم')
+    );
+    const primaryPhoneField = activeCheckoutFields.find(
+      (f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف')
+    );
+    const secondPhoneField = activeCheckoutFields.find(
+      (f) => f.key === 'phone2' || safeText(f.label).includes('إضافي')
+    );
+    const primarySeriesField = activeCheckoutFields.find(
+      (f) => f.key === 'seriesName' || safeText(f.label).includes('اسم السلسلة')
+    );
+    const primaryLogoField = activeCheckoutFields.find(
+      (f) =>
+        f.key === 'textLogo' ||
+        safeText(f.label).toLowerCase().includes('شعار') ||
+        safeText(f.label).toLowerCase().includes('logo')
+    );
+    const notesField = activeCheckoutFields.find(
+      (f) => f.key === 'notes' || safeText(f.label).includes('ملاحظ')
+    );
+
+    const teacherNameVal =
+      (primaryTeacherField ? String(getFieldValue(primaryTeacherField) || '').trim() : '') ||
+      String(customerForm.teacherName || '').trim() ||
+      'غير محدد';
+    const phone1Val =
+      (primaryPhoneField ? String(getFieldValue(primaryPhoneField) || '').trim() : '') ||
+      String(customerForm.phone1 || '').trim();
+    const phone2Val =
+      (secondPhoneField ? String(getFieldValue(secondPhoneField) || '').trim() : '') ||
+      String(customerForm.phone2 || '').trim();
+    const seriesNameVal =
+      (primarySeriesField ? String(getFieldValue(primarySeriesField) || '').trim() : '') ||
+      String(customerForm.seriesName || '').trim();
+    const textLogoVal =
+      (primaryLogoField ? String(getFieldValue(primaryLogoField) || '').trim() : '') ||
+      String(customerForm.textLogo || '').trim();
+    const notesVal =
+      (notesField ? String(getFieldValue(notesField) || '').trim() : '') ||
+      String(customerForm.notes || '').trim();
+
+    if (!isValidPhoneNumber(phone1Val)) {
+      showToast(
+        'يرجى إدخال رقم هاتف صحيح مكون من 11 رقماً (يبدأ بـ 010 أو 011 أو 012 أو 015)',
+        'error'
+      );
+      return;
+    }
+    if (phone2Val && !isValidPhoneNumber(phone2Val)) {
+      showToast(
+        'رقم الهاتف الإضافي غير صحيح — يرجى كتابته بشكل صحيح أو تركه فارغاً',
+        'error'
+      );
+      return;
     }
 
     isSubmittingOrderRef.current = true;
@@ -2375,48 +2443,6 @@ function MuzakkiratiPlatformContent() {
         const emptyFallback = fld.type === 'textarea' ? 'لا يوجد' : 'غير محدد';
         return `*${safeText(fld.label)}:* ${rawVal || emptyFallback}`;
       });
-
-      const primaryTeacherField = activeCheckoutFields.find(
-        (f) => f.key === 'teacherName' || safeText(f.label).includes('اسم المعلم')
-      );
-      const primaryPhoneField = activeCheckoutFields.find(
-        (f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف')
-      );
-      const secondPhoneField = activeCheckoutFields.find(
-        (f) => f.key === 'phone2' || safeText(f.label).includes('إضافي')
-      );
-      const primarySeriesField = activeCheckoutFields.find(
-        (f) => f.key === 'seriesName' || safeText(f.label).includes('اسم السلسلة')
-      );
-      const primaryLogoField = activeCheckoutFields.find(
-        (f) =>
-          f.key === 'textLogo' ||
-          safeText(f.label).toLowerCase().includes('شعار') ||
-          safeText(f.label).toLowerCase().includes('logo')
-      );
-      const notesField = activeCheckoutFields.find(
-        (f) => f.key === 'notes' || safeText(f.label).includes('ملاحظ')
-      );
-
-      const teacherNameVal =
-        (primaryTeacherField ? String(getFieldValue(primaryTeacherField) || '').trim() : '') ||
-        String(customerForm.teacherName || '').trim() ||
-        'غير محدد';
-      const phone1Val =
-        (primaryPhoneField ? String(getFieldValue(primaryPhoneField) || '').trim() : '') ||
-        String(customerForm.phone1 || '').trim();
-      const phone2Val =
-        (secondPhoneField ? String(getFieldValue(secondPhoneField) || '').trim() : '') ||
-        String(customerForm.phone2 || '').trim();
-      const seriesNameVal =
-        (primarySeriesField ? String(getFieldValue(primarySeriesField) || '').trim() : '') ||
-        String(customerForm.seriesName || '').trim();
-      const textLogoVal =
-        (primaryLogoField ? String(getFieldValue(primaryLogoField) || '').trim() : '') ||
-        String(customerForm.textLogo || '').trim();
-      const notesVal =
-        (notesField ? String(getFieldValue(notesField) || '').trim() : '') ||
-        String(customerForm.notes || '').trim();
 
       let nextCouponsList = [...coupons];
       if (snapshotAppliedCoupon) {
@@ -2633,12 +2659,33 @@ function MuzakkiratiPlatformContent() {
 
   const matchesSelectedCategorySafe = (item, catId) => {
     if (catId === 'all') return true;
-    const itemCat = String(item?.categoryId || '').trim();
-    const targetCat = String(catId || '').trim();
+    const itemCat = String(item?.categoryId || '').trim().toLowerCase();
+    const targetCat = String(catId || '').trim().toLowerCase();
     if (!itemCat) return false;
     if (itemCat === targetCat) return true;
-    const catObj = normalizedCategories.find((c) => c.id === targetCat);
-    if (catObj && safeText(catObj.name).trim() === itemCat) return true;
+
+    const catObj = normalizedCategories.find(
+      (c) => String(c.id).trim().toLowerCase() === targetCat
+    );
+    const targetName = safeText(catObj?.name).trim().toLowerCase();
+    if (
+      targetName &&
+      (itemCat === targetName || itemCat.includes(targetName) || targetName.includes(itemCat))
+    ) {
+      return true;
+    }
+    if (
+      (targetCat.includes('term1') || targetName.includes('الأول')) &&
+      (itemCat.includes('term1') || itemCat.includes('الأول'))
+    ) {
+      return true;
+    }
+    if (
+      (targetCat.includes('term2') || targetName.includes('الثاني')) &&
+      (itemCat.includes('term2') || itemCat.includes('الثاني'))
+    ) {
+      return true;
+    }
     return false;
   };
 
@@ -3041,7 +3088,14 @@ function MuzakkiratiPlatformContent() {
         safeText(item.subject).toLowerCase().includes(q);
       return matchesCategory && matchesStage && matchesGrade && matchesQuery;
     });
-  }, [visibleProducts, selectedCategory, selectedStage, selectedGrade, searchQuery, normalizedCategories]);
+  }, [
+    visibleProducts,
+    selectedCategory,
+    selectedStage,
+    selectedGrade,
+    searchQuery,
+    normalizedCategories
+  ]);
 
   const renderOrderCard = (ord) => {
     const isNew = isAdminAuthenticated && isOrderNew(ord);
@@ -5888,7 +5942,7 @@ function MuzakkiratiPlatformContent() {
                               nextOrderCouponDiscountType: e.target.value
                             })
                           }
-                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
+                          className="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
                         >
                           <option value="percent">نسبة مئوية (%)</option>
                           <option value="fixed">مبلغ ثابت (ج.م)</option>
