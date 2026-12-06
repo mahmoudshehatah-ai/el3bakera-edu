@@ -2492,8 +2492,6 @@ function MuzakkiratiPlatformContent() {
           singleUse: true,
           used: false,
           usageCount: 0,
-          ownerTeacher: teacherNameVal,
-          ownerPhone: phone1Val,
           active: true
         };
         nextCouponsList = [nextOrderCouponObj, ...nextCouponsList];
