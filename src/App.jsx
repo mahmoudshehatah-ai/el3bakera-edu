@@ -2379,22 +2379,34 @@ function MuzakkiratiPlatformContent() {
     const primaryPhoneField = activeCheckoutFields.find(
       (f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف')
     );
-    const secondPhoneField = activeCheckoutFields.find(
-      (f) => f.key === 'phone2' || safeText(f.label).includes('إضافي')
-    );
+const secondPhoneField = activeCheckoutFields.find((f) => {
+      if (primaryPhoneField && f.id === primaryPhoneField.id) return false;
+      const lbl = safeText(f.label).trim();
+      if (f.key === 'phone2' || f.id === 'fld_phone2') return true;
+      if (lbl.includes('ملاحظ') || lbl.includes('سلسل') || lbl.includes('شعار')) return false;
+      return lbl.includes('هاتف') && (lbl.includes('ثان') || lbl.includes('إضافي'));
+    });
+
     const primarySeriesField = activeCheckoutFields.find(
       (f) => f.key === 'seriesName' || safeText(f.label).includes('اسم السلسلة')
     );
+
     const primaryLogoField = activeCheckoutFields.find(
       (f) =>
         f.key === 'textLogo' ||
         safeText(f.label).toLowerCase().includes('شعار') ||
         safeText(f.label).toLowerCase().includes('logo')
     );
-    const notesField = activeCheckoutFields.find(
-      (f) => f.key === 'notes' || safeText(f.label).includes('ملاحظ')
-    );
 
+    const notesField = activeCheckoutFields.find((f) => {
+      const lbl = safeText(f.label).trim();
+      return (
+        f.key === 'notes' ||
+        f.id === 'fld_notes' ||
+        f.type === 'textarea' ||
+        lbl.includes('ملاحظ')
+      );
+    });
     const teacherNameVal =
       (primaryTeacherField ? String(getFieldValue(primaryTeacherField) || '').trim() : '') ||
       String(customerForm.teacherName || '').trim() ||
