@@ -2422,13 +2422,6 @@ function MuzakkiratiPlatformContent() {
       );
       return;
     }
-    if (phone2Val && !isValidPhoneNumber(phone2Val)) {
-      showToast(
-        'رقم الهاتف الإضافي غير صحيح — يرجى كتابته بشكل صحيح أو تركه فارغاً',
-        'error'
-      );
-      return;
-    }
 
     isSubmittingOrderRef.current = true;
     setIsSubmittingOrder(true);
