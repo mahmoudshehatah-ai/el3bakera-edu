@@ -685,15 +685,29 @@ function extractOrderDetails(ord) {
     findExtraByHint(['phone1', 'primary', 'هاتف', 'تليفون', 'واتساب']) ||
     'غير محدد';
 
+const hasDigitsPhone = (str) => {
+    const digitsOnly = String(str || '')
+      .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+      .replace(/\D/g, '');
+    return digitsOnly.length >= 7;
+  };
+
   const phonesList = [];
   if (String(ord?.phone1 || '').trim()) phonesList.push(String(ord.phone1).trim());
-  if (String(ord?.phone2 || '').trim()) phonesList.push(String(ord.phone2).trim());
+  const secondPhoneDirect = String(ord?.phone2 || '').trim();
+  if (secondPhoneDirect && hasDigitsPhone(secondPhoneDirect) && !phonesList.includes(secondPhoneDirect)) {
+    phonesList.push(secondPhoneDirect);
+  }
   for (const [k, v] of extraEntries) {
     const valStr = String(v || '').trim();
-    if (!valStr) continue;
+    if (!valStr || !hasDigitsPhone(valStr)) continue;
     const lowerK = String(k || '').toLowerCase();
     if (
-      (lowerK.includes('phone') || lowerK.includes('tel') || lowerK.includes('هاتف')) &&
+      (lowerK.includes('phone') ||
+        lowerK.includes('tel') ||
+        lowerK.includes('هاتف') ||
+        lowerK.includes('phone2') ||
+        lowerK.includes('fld_phone2')) &&
       !phonesList.includes(valStr)
     ) {
       phonesList.push(valStr);
@@ -702,7 +716,6 @@ function extractOrderDetails(ord) {
   if (phonesList.length === 0 && phone1 !== 'غير محدد') {
     phonesList.push(phone1);
   }
-
   const logoImage =
     String(ord?.logoDataUrl || ord?.logoImage || ord?.logoUrl || '').trim() ||
     findExtraByHint(['logo', 'شعار']) ||
