@@ -709,13 +709,20 @@ function extractOrderDetails(ord) {
 
   const phonesList = [];
   if (String(ord?.phone1 || '').trim()) phonesList.push(String(ord.phone1).trim());
-  if (String(ord?.phone2 || '').trim()) phonesList.push(String(ord.phone2).trim());
+  const secondPhoneDirect = String(ord?.phone2 || '').trim();
+  if (secondPhoneDirect && !phonesList.includes(secondPhoneDirect)) {
+    phonesList.push(secondPhoneDirect);
+  }
   for (const [k, v] of extraEntries) {
     const valStr = String(v || '').trim();
     if (!valStr) continue;
     const lowerK = String(k || '').toLowerCase();
     if (
-      (lowerK.includes('phone') || lowerK.includes('tel') || lowerK.includes('هاتف')) &&
+      (lowerK.includes('phone') ||
+        lowerK.includes('tel') ||
+        lowerK.includes('هاتف') ||
+        lowerK.includes('phone2') ||
+        lowerK.includes('fld_phone2')) &&
       !phonesList.includes(valStr)
     ) {
       phonesList.push(valStr);
@@ -742,8 +749,24 @@ function extractOrderDetails(ord) {
       ? logoImage
       : '';
 
+  const extraNotesFallback = extraEntries
+    .filter(([k, v]) => {
+      const valStr = String(v || '').trim();
+      if (!valStr) return false;
+      const lowerK = String(k || '').toLowerCase();
+      return (
+        lowerK.includes('note') ||
+        lowerK.includes('comment') ||
+        lowerK.includes('ملاحظ') ||
+        lowerK.includes('fld_notes')
+      );
+    })
+    .map(([, v]) => String(v).trim())
+    .join(' | ');
+
   const notes =
     String(ord?.notes || '').trim() ||
+    extraNotesFallback ||
     findExtraByHint(['note', 'comment', 'ملاحظ']) ||
     '';
 
@@ -2418,12 +2441,12 @@ function MuzakkiratiPlatformContent() {
     const primaryPhoneField = activeCheckoutFields.find(
       (f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف')
     );
-    const secondPhoneField = activeCheckoutFields.find(
-      (f) =>
-        f.key === 'phone2' ||
-        (safeText(f.label).includes('هاتف') && safeText(f.label).includes('ثان')) ||
-        (safeText(f.label).includes('هاتف') && safeText(f.label).includes('إضافي'))
-    );
+    const secondPhoneField = activeCheckoutFields.find((f) => {
+      const lbl = safeText(f.label).trim();
+      if (f.key === 'phone2' || f.id === 'fld_phone2') return true;
+      if (lbl.includes('ملاحظ') || lbl.includes('سلسل') || lbl.includes('شعار')) return false;
+      return lbl.includes('هاتف') && (lbl.includes('ثان') || lbl.includes('إضافي'));
+    });
     const primarySeriesField = activeCheckoutFields.find(
       (f) => f.key === 'seriesName' || safeText(f.label).includes('اسم السلسلة')
     );
@@ -2433,9 +2456,15 @@ function MuzakkiratiPlatformContent() {
         safeText(f.label).toLowerCase().includes('شعار') ||
         safeText(f.label).toLowerCase().includes('logo')
     );
-    const notesField = activeCheckoutFields.find(
-      (f) => f.key === 'notes' || safeText(f.label).includes('ملاحظ')
-    );
+    const notesField = activeCheckoutFields.find((f) => {
+      const lbl = safeText(f.label).trim();
+      return (
+        f.key === 'notes' ||
+        f.id === 'fld_notes' ||
+        f.type === 'textarea' ||
+        lbl.includes('ملاحظ')
+      );
+    });
 
     const teacherNameVal =
       (primaryTeacherField ? String(getFieldValue(primaryTeacherField) || '').trim() : '') ||
@@ -2559,6 +2588,7 @@ function MuzakkiratiPlatformContent() {
       }
 
       const orderId = `ORD-${Date.now().toString().slice(-6)}`;
+      const extraSnapshot = { ...dynamicFieldValues };
       const newOrder = {
         id: orderId,
         recordType: 'notebook_order',
@@ -2569,7 +2599,7 @@ function MuzakkiratiPlatformContent() {
         textLogo: textLogoVal,
         notes: notesVal,
         nextOrderCoupon: generatedNextCouponCode || '',
-        extraFields: dynamicFieldValues,
+        extraFields: extraSnapshot,
         items: snapshotCart.map((i) => ({ id: i.id, title: i.title, price: i.price })),
         subtotal: snapshotCalculations.subtotal,
         discount: snapshotCalculations.activeDiscount,
