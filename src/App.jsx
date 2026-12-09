@@ -519,8 +519,7 @@ const DEFAULT_PRODUCTS = [
     coverImage: '',
     coverUrl: '',
     sampleImages: [],
-    hidden: false,
-    createdAt: 1795789801000
+    hidden: false
   },
   {
     id: 'nb_1795789802',
@@ -541,8 +540,7 @@ const DEFAULT_PRODUCTS = [
     coverImage: '',
     coverUrl: '',
     sampleImages: [],
-    hidden: false,
-    createdAt: 1795789802000
+    hidden: false
   },
   {
     id: 'nb_1795789803',
@@ -563,8 +561,7 @@ const DEFAULT_PRODUCTS = [
     coverImage: '',
     coverUrl: '',
     sampleImages: [],
-    hidden: false,
-    createdAt: 1795789803000
+    hidden: false
   },
   {
     id: 'nb_1795789804',
@@ -585,8 +582,7 @@ const DEFAULT_PRODUCTS = [
     coverImage: '',
     coverUrl: '',
     sampleImages: [],
-    hidden: false,
-    createdAt: 1795789804000
+    hidden: false
   },
   {
     id: 'nb_1795789805',
@@ -599,7 +595,69 @@ const DEFAULT_PRODUCTS = [
     price: 99,
     oldPrice: 150,
     badgeText: 'الخيار الأمثل لتدريب الطالب على الامتحان',
-    function extractOrderDetails(ord) {
+    tipText: 'ملاحظة: تدريبات مكثفة على نظام البوكليت الجديد',
+    description:
+      'بوكليت الامتحانات النهائية للصف الثالث الإعدادي: يضم 18 امتحانًا شاملًا وفق أحدث مواصفات الورقة الامتحانية مجابة بالكامل.',
+    driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep3-booklet',
+    samplePdfUrl: '',
+    coverImage: '',
+    coverUrl: '',
+    sampleImages: [],
+    hidden: false
+  },
+  {
+    id: 'nb_1795789806',
+    title: 'منهج الترم الثاني للصف الثالث الثانوي',
+    subject: 'اللغة العربية',
+    stageId: 'stg_sec',
+    gradeId: 'grd_1795789612785',
+    categoryId: 'cat_term2',
+    pagesCount: 140,
+    price: 249,
+    oldPrice: 300,
+    badgeText: 'الاختيار الأمثل للمعلم لشرح وتدريبات الصف الثالث الثانوي',
+    tipText: 'ملاحظة: متاحة بالنسخة المحلولة ونسخة الطالب',
+    description:
+      'مذكرة الشرح والتدريبات المتكاملة للصف الثالث الثانوي: تشمل شرحًا مبسطًا وتدريبات متدرجة على كافة فروع المادة وفق أحدث مواصفات الثانوية العامة.',
+    driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-sec3',
+    samplePdfUrl: '',
+    coverImage: '',
+    coverUrl: '',
+    sampleImages: [],
+    hidden: false
+  }
+];
+
+const DEFAULT_BUNDLES = [
+  {
+    id: 'bnd_prep_master',
+    title: 'باقة مراجعات التقفيل الشاملة للمرحلة الإعدادية',
+    subtitle:
+      'تشمل بنوك المراجعة وبوكليتات الامتحانات النهائية للصفوف الأول والثاني والثالث الإعدادي مخصصة بالكامل باسمك وشعارك.',
+    price: 649,
+    originalPrice: 895,
+    badge: 'وفر 246 ج.م',
+    productIds: ['nb_1795789801', 'nb_1795789802', 'nb_1795789803', 'nb_1795789804', 'nb_1795789805'],
+    coverImage: ''
+  }
+];
+
+const DEFAULT_COUPONS = [
+  { id: 'cp_m20', code: 'M20', discountPercent: 15, maxDiscount: 200, usageCount: 0, active: true },
+  { id: 'cp_next15', code: 'NEXT15', discountPercent: 15, maxDiscount: 200, usageCount: 0, active: true },
+  { id: 'cp_vip7906', code: 'VIP7906', discountPercent: 20, maxDiscount: 250, usageCount: 0, active: true }
+];
+
+function safeText(val, fallback = '') {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val === 'string' || typeof val === 'number') return String(val);
+  if (typeof val === 'object') {
+    return val.name || val.title || val.label || fallback;
+  }
+  return fallback;
+}
+
+function extractOrderDetails(ord) {
   const extra = ord?.extraFields && typeof ord.extraFields === 'object' ? ord.extraFields : {};
   const extraEntries = Object.entries(extra);
 
@@ -701,7 +759,6 @@ const DEFAULT_PRODUCTS = [
     notes
   };
 }
-
 function renderSocialIcon(labelOrUrl = '') {
   const txt = String(labelOrUrl || '').toLowerCase();
   if (txt.includes('whatsapp') || txt.includes('wa.me') || txt.includes('واتساب')) {
@@ -951,9 +1008,9 @@ function MuzakkiratiPlatformContent() {
   const [products, setProducts] = useState(() => {
     try {
       const saved = localStorage.getItem('el3bakera_products_v5');
-      return saved ? sortProductsNewestFirst(JSON.parse(saved)) : sortProductsNewestFirst(DEFAULT_PRODUCTS);
+      return saved ? JSON.parse(saved) : DEFAULT_PRODUCTS;
     } catch {
-      return sortProductsNewestFirst(DEFAULT_PRODUCTS);
+      return DEFAULT_PRODUCTS;
     }
   });
 
@@ -1229,9 +1286,7 @@ function MuzakkiratiPlatformContent() {
       ]);
       if (!mounted || isSavingRef.current) return;
       if (idbSettings) setSettings((prev) => ({ ...prev, ...idbSettings }));
-      if (Array.isArray(idbProducts) && idbProducts.length > 0) {
-        setProducts(sortProductsNewestFirst(idbProducts));
-      }
+      if (Array.isArray(idbProducts) && idbProducts.length > 0) setProducts(idbProducts);
       if (Array.isArray(idbBundles) && idbBundles.length > 0) setBundles(idbBundles);
       if (Array.isArray(idbCoupons) && idbCoupons.length > 0) setCoupons(idbCoupons);
     })();
@@ -1260,8 +1315,7 @@ function MuzakkiratiPlatformContent() {
     coverImageUrlInput: '',
     sampleImages: [],
     sampleImageUrlsText: '',
-    hidden: false,
-    createdAt: 0
+    hidden: false
   });
 
   const [editingBundleId, setEditingBundleId] = useState(null);
@@ -1541,12 +1595,8 @@ function MuzakkiratiPlatformContent() {
       </section>
     );
   };
-
   const visibleProducts = useMemo(
-    () =>
-      sortProductsNewestFirst(Array.isArray(products) ? products : DEFAULT_PRODUCTS).filter(
-        (p) => p && !p.hidden
-      ),
+    () => (Array.isArray(products) ? products : DEFAULT_PRODUCTS).filter((p) => p && !p.hidden),
     [products]
   );
 
@@ -1717,7 +1767,9 @@ function MuzakkiratiPlatformContent() {
   useEffect(() => {
     if (!db) return;
 
-    const fetchLatestMediaMap = async () => {
+    let cachedMediaMap = null;
+    const loadMediaMapOnce = async () => {
+      if (cachedMediaMap) return cachedMediaMap;
       const map = {};
       try {
         const mediaSnap = await getDocs(
@@ -1732,6 +1784,7 @@ function MuzakkiratiPlatformContent() {
           }
         });
       } catch {}
+      cachedMediaMap = map;
       return map;
     };
 
@@ -1742,7 +1795,7 @@ function MuzakkiratiPlatformContent() {
         setCloudSyncStatus('connected');
         if (snap.exists() && !isSavingRef.current) {
           const cloudData = snap.data();
-          const mediaMap = await fetchLatestMediaMap();
+          const mediaMap = await loadMediaMapOnce();
 
           setSettings((prev) => {
             const mergedCategories = (
@@ -1814,7 +1867,7 @@ function MuzakkiratiPlatformContent() {
       async (snapshot) => {
         if (!snapshot.empty && !isSavingRef.current) {
           const cloudList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-          const mediaMap = await fetchLatestMediaMap();
+          const mediaMap = await loadMediaMapOnce();
 
           setProducts((prev) => {
             const merged = cloudList.map((item) => {
@@ -1844,14 +1897,8 @@ function MuzakkiratiPlatformContent() {
                   ? existing.sampleImages
                   : [];
 
-              const resolvedCreatedAt = extractProductTimestamp({
-                ...existing,
-                ...item
-              });
-
               return {
                 ...item,
-                createdAt: resolvedCreatedAt,
                 samplePdfUrl: item.samplePdfUrl || existing?.samplePdfUrl || '',
                 coverImage:
                   cloudCover ||
@@ -1859,10 +1906,9 @@ function MuzakkiratiPlatformContent() {
                 sampleImages: mergedCloudSamples
               };
             });
-            const sortedMerged = sortProductsNewestFirst(merged);
-            idbSet('products_v5', sortedMerged);
-            safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(sortedMerged));
-            return sortedMerged;
+            idbSet('products_v5', merged);
+            safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(merged));
+            return merged;
           });
         }
       },
@@ -1902,6 +1948,7 @@ function MuzakkiratiPlatformContent() {
       unsubCoupons();
     };
   }, [user]);
+
   useEffect(() => {
     if (!db || (activeTab !== 'admin' && activeTab !== 'track')) return;
     const ordersCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders');
@@ -2059,14 +2106,11 @@ function MuzakkiratiPlatformContent() {
         .filter((s) => !isDirectOrLocalAssetUrl(s))
         .slice(0, 12);
 
-      const resolvedCreatedAt = extractProductTimestamp(productObj) || Date.now();
-
       await withTimeout(
         setDoc(
           doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks', productObj.id),
           {
             ...lightProduct,
-            createdAt: resolvedCreatedAt,
             samplePdfUrl: String(productObj.samplePdfUrl || '').trim(),
             coverImage: isDirectCoverUrl ? cleanCover : '',
             coverUrl: isDirectCoverUrl ? cleanCover : '',
@@ -2329,18 +2373,13 @@ function MuzakkiratiPlatformContent() {
 
   const normalizeDigits = (str) =>
     String(str || '')
-      .replace(/[\u200e\u200f\u202a-\u202e]/g, '')
       .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
-      .replace(/[\s\-().]/g, '')
+      .replace(/[\s\-()]/g, '')
       .trim();
 
   const isValidPhoneNumber = (rawPhone) => {
-    const cleaned = normalizeDigits(rawPhone).replace(/^00/, '+');
-    const withoutPlus = cleaned.replace(/^\+/, '');
-    const localEgyptian = withoutPlus.startsWith('20')
-      ? '0' + withoutPlus.slice(2)
-      : withoutPlus;
-    return /^01[0125][0-9]{8}$/.test(localEgyptian) || /^[1-9][0-9]{9,14}$/.test(withoutPlus);
+    const cleaned = normalizeDigits(rawPhone);
+    return /^(01[0125][0-9]{8}|(\+?20)1[0125][0-9]{8}|\+?[1-9][0-9]{9,14})$/.test(cleaned);
   };
 
   const handleCheckoutWhatsApp = async () => {
@@ -2402,10 +2441,9 @@ function MuzakkiratiPlatformContent() {
     const phone1Val =
       (primaryPhoneField ? String(getFieldValue(primaryPhoneField) || '').trim() : '') ||
       String(customerForm.phone1 || '').trim();
-    const rawPhone2Val =
+    const phone2Val =
       (secondPhoneField ? String(getFieldValue(secondPhoneField) || '').trim() : '') ||
       String(customerForm.phone2 || '').trim();
-    const phone2Val = normalizeDigits(rawPhone2Val) ? rawPhone2Val : '';
     const seriesNameVal =
       (primarySeriesField ? String(getFieldValue(primarySeriesField) || '').trim() : '') ||
       String(customerForm.seriesName || '').trim();
