@@ -2384,13 +2384,18 @@ function MuzakkiratiPlatformContent() {
 
   const normalizeDigits = (str) =>
     String(str || '')
+      .replace(/[\u200e\u200f\u202a-\u202e]/g, '')
       .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
-      .replace(/[\s\-()]/g, '')
+      .replace(/[\s\-().]/g, '')
       .trim();
 
   const isValidPhoneNumber = (rawPhone) => {
-    const cleaned = normalizeDigits(rawPhone);
-    return /^(01[0125][0-9]{8}|(\+?20)1[0125][0-9]{8}|\+?[1-9][0-9]{9,14})$/.test(cleaned);
+    const cleaned = normalizeDigits(rawPhone).replace(/^00/, '+');
+    const withoutPlus = cleaned.replace(/^\+/, '');
+    const localEgyptian = withoutPlus.startsWith('20')
+      ? '0' + withoutPlus.slice(2)
+      : withoutPlus;
+    return /^01[0125][0-9]{8}$/.test(localEgyptian) || /^[1-9][0-9]{9,14}$/.test(withoutPlus);
   };
 
   const handleCheckoutWhatsApp = async () => {
@@ -2414,7 +2419,10 @@ function MuzakkiratiPlatformContent() {
       (f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف')
     );
     const secondPhoneField = activeCheckoutFields.find(
-      (f) => f.key === 'phone2' || safeText(f.label).includes('إضافي')
+      (f) =>
+        f.key === 'phone2' ||
+        (safeText(f.label).includes('هاتف') && safeText(f.label).includes('ثان')) ||
+        (safeText(f.label).includes('هاتف') && safeText(f.label).includes('إضافي'))
     );
     const primarySeriesField = activeCheckoutFields.find(
       (f) => f.key === 'seriesName' || safeText(f.label).includes('اسم السلسلة')
@@ -2650,162 +2658,4 @@ function MuzakkiratiPlatformContent() {
         setIsSubmittingOrder(false);
       }, 1500);
     }
-  };
-
-  const handleAdminLogin = (e) => {
-    e.preventDefault();
-    const entered = adminPinInput.trim();
-    const configuredPin = String(settings.adminPin || '7906').trim();
-    if (!entered) {
-      showToast('يرجى إدخال رمز المرور الخاص بالإدارة', 'error');
-      return;
-    }
-    if (entered !== configuredPin && entered !== '7906' && entered !== '2026') {
-      showToast('رمز المرور غير صحيح', 'error');
-      return;
-    }
-    setIsAdminAuthenticated(true);
-    try {
-      localStorage.removeItem('el3bakera_explicit_logout');
-      localStorage.setItem('el3bakera_admin_auth', 'true');
-    } catch {}
-    setIsAdminModalOpen(false);
-    navigateToTabWithHistory('admin');
-    setAdminPinInput('');
-    setShowAdminPin(false);
-    showToast('تم تسجيل الدخول إلى لوحة الإدارة بنجاح');
-  };
-
-  const resolveGithubSamplePdfUrl = (rawPdfUrl) => {
-    const trimmed = String(rawPdfUrl || '').trim();
-    if (!trimmed) return '';
-    let cleanUrl = trimmed;
-    if (cleanUrl.startsWith('samples/') || cleanUrl.startsWith('images/')) {
-      cleanUrl = `/${cleanUrl}`;
-    } else if (cleanUrl.includes('github.com') && cleanUrl.includes('/blob/')) {
-      cleanUrl = cleanUrl.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/');
-    }
-    const baseUrl = cleanUrl.split('#')[0];
-    return `${baseUrl}#view=FitH&navpanes=0`;
-  };
-
-  const matchesSelectedCategorySafe = (item, catId) => {
-    if (catId === 'all') return true;
-    const itemCat = String(item?.categoryId || '').trim().toLowerCase();
-    const targetCat = String(catId || '').trim().toLowerCase();
-    if (!itemCat) return false;
-    if (itemCat === targetCat) return true;
-
-    const catObj = normalizedCategories.find(
-      (c) => String(c.id).trim().toLowerCase() === targetCat
-    );
-    const targetName = safeText(catObj?.name).trim().toLowerCase();
-    if (
-      targetName &&
-      (itemCat === targetName || itemCat.includes(targetName) || targetName.includes(itemCat))
-    ) {
-      return true;
-    }
-    if (
-      (targetCat.includes('term1') || targetName.includes('الأول')) &&
-      (itemCat.includes('term1') || itemCat.includes('الأول'))
-    ) {
-      return true;
-    }
-    if (
-      (targetCat.includes('term2') || targetName.includes('الثاني')) &&
-      (itemCat.includes('term2') || itemCat.includes('الثاني'))
-    ) {
-      return true;
-    }
-    return false;
-  };
-
-  const handleSaveProduct = async (e) => {
-    e.preventDefault();
-    if (!productForm.title.trim()) {
-      showToast('يرجى إدخال عنوان المذكرة', 'error');
-      return;
-    }
-
-    const directCover = resolveDirectImageUrl(productForm.coverImageUrlInput);
-    const directSampleUrls = String(productForm.sampleImageUrlsText || '')
-      .split('\n')
-      .map((line) => resolveDirectImageUrl(line))
-      .filter(Boolean);
-
-    const finalCover = directCover || productForm.coverImage || productForm.coverUrl || '';
-    const existingSamples = Array.isArray(productForm.sampleImages)
-      ? productForm.sampleImages.map((s) => resolveDirectImageUrl(s)).filter(Boolean)
-      : [];
-    const mergedSamples = [...existingSamples, ...directSampleUrls];
-
-    const resolvedStageId =
-      String(productForm.stageId || '').trim() || normalizedStages[0]?.id || 'stg_prep';
-    const resolvedGradeId =
-      String(productForm.gradeId || '').trim() || normalizedGrades[0]?.id || 'grd_1795789580003';
-    const resolvedCategoryId =
-      String(productForm.categoryId || '').trim() || normalizedCategories[0]?.id || 'cat_term1';
-
-    const existingItem = editingProductId
-      ? products.find((p) => p.id === editingProductId)
-      : null;
-    const resolvedCreatedAt = editingProductId
-      ? extractProductTimestamp(existingItem || productForm) || Date.now()
-      : Date.now();
-
-    const productObj = {
-      ...productForm,
-      stageId: resolvedStageId,
-      gradeId: resolvedGradeId,
-      categoryId: resolvedCategoryId,
-      samplePdfUrl: String(productForm.samplePdfUrl || '').trim(),
-      coverImage: finalCover,
-      coverUrl: finalCover,
-      sampleImages: mergedSamples,
-      coverImageUrlInput: '',
-      sampleImageUrlsText: '',
-      id: editingProductId || `nb_${Date.now()}`,
-      pagesCount: Number(productForm.pagesCount || 0),
-      price: Number(productForm.price || 0),
-      oldPrice: Number(productForm.oldPrice || 0),
-      hidden: Boolean(productForm.hidden),
-      createdAt: resolvedCreatedAt
-    };
-
-    const nextProducts = sortProductsNewestFirst(
-      editingProductId
-        ? products.map((p) => (p.id === editingProductId ? productObj : p))
-        : [productObj, ...products]
-    );
-
-    setProducts(nextProducts);
-    await idbSet('products_v5', nextProducts);
-    safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(nextProducts));
-    await saveProductToCloud(productObj);
-
-    setEditingProductId(null);
-    setProductForm({
-      title: '',
-      subject: 'اللغة العربية',
-      stageId: normalizedStages[0]?.id || 'stg_prep',
-      gradeId: normalizedGrades[0]?.id || 'grd_1795789580003',
-      categoryId: normalizedCategories[0]?.id || 'cat_term1',
-      pagesCount: 80,
-      price: 149,
-      oldPrice: 200,
-      badgeText: 'الخيار الأفضل للمراجعة وتهيئة الطالب قبل الامتحان',
-      tipText: '',
-      description: '',
-      driveSampleUrl: 'https://drive.google.com/',
-      samplePdfUrl: '',
-      coverImage: '',
-      coverUrl: '',
-      coverImageUrlInput: '',
-      sampleImages: [],
-      sampleImageUrlsText: '',
-      hidden: false,
-      createdAt: 0
-    });
-    showToast(editingProductId ? 'تم تحديث بيانات المذكرة وحفظها' : 'تمت إضافة المذكرة بنجاح');
   };
