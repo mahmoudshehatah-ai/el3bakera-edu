@@ -1583,404 +1583,8 @@ function MuzakkiratiPlatformContent() {
               </p>
             </div>
           </div>
-          <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
-            قريباً على المنصة
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/15 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs gap-2">
-                  <span className="px-2 py-0.5 rounded-full bg-sky-400/20 text-sky-200 font-bold">
-                    {safeText(item.stage)}
-                  </span>
-                  {item.showDate !== false && item.expectedDate && (
-                    <span className="text-amber-300 font-black inline-flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5" />
-                      <span>{safeText(item.expectedDate)}</span>
-                    </span>
-                  )}
-                </div>
-                <h4 className="font-black text-xs sm:text-base text-white pt-0.5">
-                  {safeText(item.title)}
-                </h4>
-              </div>
-              <div className="text-xs text-slate-200 bg-slate-950/40 px-2.5 py-1.5 rounded-xl flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                <span>{safeText(item.status)}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-    );
-  };
-  const visibleProducts = useMemo(
-    () =>
-      sortProductsNewestFirst(Array.isArray(products) ? products : DEFAULT_PRODUCTS).filter(
-        (p) => p && !p.hidden
-      ),
-    [products]
-  );
-
-  const homeDisplayProducts = useMemo(() => {
-    const pinnedIds = Array.isArray(settings.pinnedProductIds) ? settings.pinnedProductIds : [];
-    const extraIds = Array.isArray(settings.homeFeaturedProductIds)
-      ? settings.homeFeaturedProductIds
-      : [];
-    const limit = Math.max(1, Number(settings.homeLatestCount || 6));
-
-    const pinnedList = pinnedIds
-      .map((id) => visibleProducts.find((p) => p.id === id))
-      .filter(Boolean);
-
-    const extraList = extraIds
-      .filter((id) => !pinnedIds.includes(id))
-      .map((id) => visibleProducts.find((p) => p.id === id))
-      .filter(Boolean);
-
-    const restList = visibleProducts.filter(
-      (p) => !pinnedIds.includes(p.id) && !extraIds.includes(p.id)
-    );
-
-    const combined = [...pinnedList, ...extraList, ...restList];
-    return combined.slice(0, Math.max(limit, pinnedList.length + extraList.length));
-  }, [
-    visibleProducts,
-    settings.pinnedProductIds,
-    settings.homeFeaturedProductIds,
-    settings.homeLatestCount
-  ]);
-
-  useEffect(() => {
-    const syncNotebookFromHash = () => {
-      const h = window.location.hash || '';
-      if (!h.startsWith('#notebook=')) return;
-      const targetId = decodeURIComponent(h.replace('#notebook=', '')).trim();
-      if (!targetId) return;
-      const found = visibleProducts.find((p) => String(p.id) === targetId);
-      if (found) {
-        setPreviewProduct(found);
-        setActiveSampleIndex(0);
-        setIsSampleFullscreen(false);
-        setPreviewMode('auto');
-      }
-    };
-    syncNotebookFromHash();
-    window.addEventListener('hashchange', syncNotebookFromHash);
-    return () => window.removeEventListener('hashchange', syncNotebookFromHash);
-  }, [visibleProducts]);
-
-  useEffect(() => {
-    const checkAdminHash = () => {
-      if (window.location.hash === '#admin') {
-        if (isAdminAuthenticated) {
-          navigateToTabWithHistory('admin');
-        } else {
-          setIsAdminModalOpen(true);
-        }
-      }
-    };
-    checkAdminHash();
-    window.addEventListener('hashchange', checkAdminHash);
-    return () => window.removeEventListener('hashchange', checkAdminHash);
-  }, [isAdminAuthenticated]);
-
-  const handleAdminLogout = async () => {
-    setIsAdminAuthenticated(false);
-    setIsAdminModalOpen(false);
-    try {
-      localStorage.setItem('el3bakera_explicit_logout', 'true');
-      localStorage.removeItem('el3bakera_admin_auth');
-      localStorage.setItem('el3bakera_active_tab', 'home');
-      if (window.location.hash === '#admin') {
-        window.history.replaceState(
-          { tab: 'home' },
-          '',
-          window.location.pathname + window.location.search
-        );
-      }
-      if (auth) {
-        await signOut(auth);
-      }
-    } catch {}
-    setTabHistory(['home']);
-    setActiveTab('home');
-    showToast('تم تسجيل الخروج من لوحة الإدارة وحساب المدير بأمان');
-  };
-
-  const handleLogoSecretTap = () => {
-    navigateToTabWithHistory('home');
-    logoTapCountRef.current += 1;
-    if (logoTapTimerRef.current) clearTimeout(logoTapTimerRef.current);
-    logoTapTimerRef.current = setTimeout(() => {
-      logoTapCountRef.current = 0;
-    }, 2000);
-
-    if (logoTapCountRef.current >= 5) {
-      logoTapCountRef.current = 0;
-      if (isAdminAuthenticated) {
-        navigateToTabWithHistory('admin');
-      } else {
-        setIsAdminModalOpen(true);
-      }
-    }
-  };
-
-  useEffect(() => {
-    if (!auth) {
-      setCloudSyncStatus('local-only');
-      return;
-    }
-    const unsubAuth = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      const isExplicitlyLoggedOut = localStorage.getItem('el3bakera_explicit_logout') === 'true';
-      if (u && isAuthorizedAdminEmail(u.email) && !isExplicitlyLoggedOut) {
-        setCloudSyncStatus('admin-connected');
-        setIsAdminAuthenticated(true);
-        try {
-          localStorage.setItem('el3bakera_admin_auth', 'true');
-        } catch {}
-      } else if (u) {
-        setCloudSyncStatus('connected');
-      } else {
-        signInAnonymously(auth)
-          .then(() => setCloudSyncStatus('connected'))
-          .catch(() => setCloudSyncStatus('error'));
-      }
-    });
-    return () => unsubAuth();
-  }, []);
-
-  const handleGoogleAdminSignIn = async () => {
-    if (!auth) {
-      showToast('خدمة المصادقة غير مهيأة', 'error');
-      return;
-    }
-    try {
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      const result = await signInWithPopup(auth, provider);
-      if (isAuthorizedAdminEmail(result.user?.email)) {
-        setIsAdminAuthenticated(true);
-        try {
-          localStorage.removeItem('el3bakera_explicit_logout');
-          localStorage.setItem('el3bakera_admin_auth', 'true');
-        } catch {}
-        setIsAdminModalOpen(false);
-        navigateToTabWithHistory('admin');
-        setCloudSyncStatus('admin-connected');
-        showToast(
-          'تم ربط حساب المدير الرسمي بنجاح — جميع التعديلات ستُحفظ وتظهر للعملاء فوراً ✓'
-        );
-      } else {
-        showToast(
-          `تم تسجيل الدخول بـ (${result.user?.email})، لكن قواعد Firebase تتطلب حساب المدير للكتابة`,
-          'error'
-        );
-      }
-    } catch (err) {
-      showToast(
-        `تعذر تسجيل الدخول بجوجل (${err?.code || 'تأكد من تفعيل Google Sign-In في Firebase'})`,
-        'error'
-      );
-    }
-  };
-
-  useEffect(() => {
-    if (!db) return;
-
-    const fetchLatestMediaMap = async () => {
-      const map = {};
-      try {
-        const mediaSnap = await getDocs(
-          collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config')
-        );
-        mediaSnap.forEach((mDoc) => {
-          if (mDoc.id.startsWith('media_')) {
-            const mData = mDoc.data();
-            if (mData?.dataUrl) {
-              map[mDoc.id] = mData.dataUrl;
-            }
-          }
-        });
-      } catch {}
-      return map;
-    };
-
-    const settingsRef = doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main');
-    const unsubSettings = onSnapshot(
-      settingsRef,
-      async (snap) => {
-        setCloudSyncStatus('connected');
-        if (snap.exists() && !isSavingRef.current) {
-          const cloudData = snap.data();
-          const mediaMap = await fetchLatestMediaMap();
-
-          setSettings((prev) => {
-            const mergedCategories = (
-              Array.isArray(cloudData.categories) && cloudData.categories.length > 0
-                ? cloudData.categories
-                : prev.categories || []
-            ).map((cat, cIdx) => {
-              const existingCat = (prev.categories || []).find((c) => c.id === cat.id);
-              const cloudCatCover =
-                String(cat.coverImage || '').trim() ||
-                String(mediaMap[`media_cat_${cat.id}`] || '').trim() ||
-                String(mediaMap[`media_cat_cat_${cIdx}`] || '').trim();
-              return {
-                ...cat,
-                coverImage:
-                  cloudCatCover ||
-                  (isDirectOrLocalAssetUrl(existingCat?.coverImage) ? existingCat.coverImage : '')
-              };
-            });
-
-            const cloudLogo =
-              String(cloudData.logoImage || '').trim() ||
-              String(mediaMap['media_logoImage'] || '').trim();
-            const cloudHeroBg =
-              String(cloudData.heroBgImage || '').trim() ||
-              String(mediaMap['media_heroBgImage'] || '').trim();
-            const cloudHeroImg =
-              String(cloudData.heroImage || '').trim() ||
-              String(mediaMap['media_heroImage'] || '').trim();
-
-            const merged = {
-              ...prev,
-              ...cloudData,
-              logoImage:
-                cloudLogo ||
-                (isDirectOrLocalAssetUrl(prev.logoImage) ? prev.logoImage : ''),
-              heroBgImage:
-                cloudHeroBg ||
-                (isDirectOrLocalAssetUrl(prev.heroBgImage) ? prev.heroBgImage : ''),
-              heroImage:
-                cloudHeroImg ||
-                (isDirectOrLocalAssetUrl(prev.heroImage) ? prev.heroImage : ''),
-              categories: mergedCategories,
-              paymentMethods:
-                Array.isArray(cloudData.paymentMethods) && cloudData.paymentMethods.length > 0
-                  ? cloudData.paymentMethods
-                  : prev.paymentMethods || DEFAULT_PAYMENT_METHODS,
-              checkoutFields:
-                Array.isArray(cloudData.checkoutFields) && cloudData.checkoutFields.length > 0
-                  ? cloudData.checkoutFields
-                  : prev.checkoutFields,
-              checkoutFormConfig: {
-                ...(prev.checkoutFormConfig || {}),
-                ...(cloudData.checkoutFormConfig || {})
-              }
-            };
-            idbSet('settings_v5', merged);
-            safeLocalSet('el3bakera_settings_v5', merged);
-            return merged;
-          });
-        }
-      },
-      () => setCloudSyncStatus('error')
-    );
-
-    const productsCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks');
-    const unsubProducts = onSnapshot(
-      productsCol,
-      async (snapshot) => {
-        if (!snapshot.empty && !isSavingRef.current) {
-          const cloudList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-          const mediaMap = await fetchLatestMediaMap();
-
-          setProducts((prev) => {
-            const merged = cloudList.map((item) => {
-              const existing = prev.find((p) => p.id === item.id);
-              const cloudCover =
-                item.coverImage ||
-                item.coverUrl ||
-                mediaMap[`media_prod_cover_${item.id}`] ||
-                '';
-
-              const cloudSamplesFromDoc = Array.isArray(item.sampleImages)
-                ? item.sampleImages.filter(Boolean)
-                : [];
-
-              const cloudSamplesFromMedia = [];
-              for (let i = 0; i < 12; i++) {
-                const mSample = mediaMap[`media_prod_sample_${item.id}_${i}`];
-                if (mSample) cloudSamplesFromMedia.push(mSample);
-              }
-
-              const mergedCloudSamples =
-                cloudSamplesFromDoc.length > 0
-                  ? cloudSamplesFromDoc
-                  : cloudSamplesFromMedia.length > 0
-                  ? cloudSamplesFromMedia
-                  : Array.isArray(existing?.sampleImages)
-                  ? existing.sampleImages
-                  : [];
-
-              const resolvedCreatedAt = extractProductTimestamp({
-                ...existing,
-                ...item
-              });
-
-              return {
-                ...item,
-                createdAt: resolvedCreatedAt,
-                samplePdfUrl: item.samplePdfUrl || existing?.samplePdfUrl || '',
-                coverImage:
-                  cloudCover ||
-                  (isDirectOrLocalAssetUrl(existing?.coverImage) ? existing.coverImage : ''),
-                sampleImages: mergedCloudSamples
-              };
-            });
-            const sortedMerged = sortProductsNewestFirst(merged);
-            idbSet('products_v5', sortedMerged);
-            safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(sortedMerged));
-            return sortedMerged;
-          });
-        }
-      },
-      () => {}
-    );
-
-    const bundlesCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles');
-    const unsubBundles = onSnapshot(
-      bundlesCol,
-      (snap) => {
-        if (!snap.empty && !isSavingRef.current) {
-          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setBundles(list);
-          idbSet('bundles_v5', list);
-        }
-      },
-      () => {}
-    );
-
-    const couponsCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons');
-    const unsubCoupons = onSnapshot(
-      couponsCol,
-      (snap) => {
-        if (!snap.empty && !isSavingRef.current) {
-          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setCoupons(list);
-          idbSet('coupons_v5', list);
-        }
-      },
-      () => {}
-    );
-
-    return () => {
-      unsubSettings();
-      unsubProducts();
-      unsubBundles();
-      unsubCoupons();
-    };
-  }, [user]);
-  useEffect(() => {
+          <span className="
+            useEffect(() => {
     if (!db || (activeTab !== 'admin' && activeTab !== 'track')) return;
     const ordersCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders');
     const unsubOrders = onSnapshot(
@@ -2439,14 +2043,17 @@ function MuzakkiratiPlatformContent() {
       (f) => f.key === 'teacherName' || safeText(f.label).includes('اسم المعلم')
     );
     const primaryPhoneField = activeCheckoutFields.find(
-      (f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف')
-    );
+      (f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف الأساسي') || safeText(f.label).includes('واتساب')
+    ) || activeCheckoutFields.find((f) => safeText(f.label).includes('رقم الهاتف'));
+
     const secondPhoneField = activeCheckoutFields.find((f) => {
+      if (primaryPhoneField && f.id === primaryPhoneField.id) return false;
       const lbl = safeText(f.label).trim();
       if (f.key === 'phone2' || f.id === 'fld_phone2') return true;
       if (lbl.includes('ملاحظ') || lbl.includes('سلسل') || lbl.includes('شعار')) return false;
       return lbl.includes('هاتف') && (lbl.includes('ثان') || lbl.includes('إضافي'));
     });
+
     const primarySeriesField = activeCheckoutFields.find(
       (f) => f.key === 'seriesName' || safeText(f.label).includes('اسم السلسلة')
     );
@@ -2473,9 +2080,10 @@ function MuzakkiratiPlatformContent() {
     const phone1Val =
       (primaryPhoneField ? String(getFieldValue(primaryPhoneField) || '').trim() : '') ||
       String(customerForm.phone1 || '').trim();
-    const phone2Val =
+    const rawPhone2Val =
       (secondPhoneField ? String(getFieldValue(secondPhoneField) || '').trim() : '') ||
       String(customerForm.phone2 || '').trim();
+    const phone2Val = normalizeDigits(rawPhone2Val) ? rawPhone2Val : '';
     const seriesNameVal =
       (primarySeriesField ? String(getFieldValue(primarySeriesField) || '').trim() : '') ||
       String(customerForm.seriesName || '').trim();
@@ -2489,13 +2097,6 @@ function MuzakkiratiPlatformContent() {
     if (!isValidPhoneNumber(phone1Val)) {
       showToast(
         'يرجى إدخال رقم هاتف صحيح مكون من 11 رقماً (يبدأ بـ 010 أو 011 أو 012 أو 015)',
-        'error'
-      );
-      return;
-    }
-    if (phone2Val && !isValidPhoneNumber(phone2Val)) {
-      showToast(
-        'رقم الهاتف الإضافي غير صحيح — يرجى كتابته بشكل صحيح أو تركه فارغاً',
         'error'
       );
       return;
@@ -2588,7 +2189,11 @@ function MuzakkiratiPlatformContent() {
       }
 
       const orderId = `ORD-${Date.now().toString().slice(-6)}`;
-      const extraSnapshot = { ...dynamicFieldValues };
+      const extraSnapshot = {
+        ...dynamicFieldValues,
+        ...(phone2Val ? { phone2: phone2Val } : {}),
+        ...(notesVal ? { notes: notesVal } : {})
+      };
       const newOrder = {
         id: orderId,
         recordType: 'notebook_order',
