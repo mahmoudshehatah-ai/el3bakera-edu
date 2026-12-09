@@ -498,6 +498,7 @@ const DEFAULT_SETTINGS = {
       'تنبيه: إذا كان لديك شعار مصوّر (لوجو)، يرجى إرساله على الواتساب مباشرة بعد تأكيد الطلب، ويمكنك كتابة شعارك النصي أو اسم السلسلة هنا.'
   }
 };
+
 const DEFAULT_PRODUCTS = [
   {
     id: 'nb_1795789801',
@@ -598,87 +599,7 @@ const DEFAULT_PRODUCTS = [
     price: 99,
     oldPrice: 150,
     badgeText: 'الخيار الأمثل لتدريب الطالب على الامتحان',
-    tipText: 'ملاحظة: تدريبات مكثفة على نظام البوكليت الجديد',
-    description:
-      'بوكليت الامتحانات النهائية للصف الثالث الإعدادي: يضم 18 امتحانًا شاملًا وفق أحدث مواصفات الورقة الامتحانية مجابة بالكامل.',
-    driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep3-booklet',
-    samplePdfUrl: '',
-    coverImage: '',
-    coverUrl: '',
-    sampleImages: [],
-    hidden: false,
-    createdAt: 1795789805000
-  },
-  {
-    id: 'nb_1795789806',
-    title: 'منهج الترم الثاني للصف الثالث الثانوي',
-    subject: 'اللغة العربية',
-    stageId: 'stg_sec',
-    gradeId: 'grd_1795789612785',
-    categoryId: 'cat_term2',
-    pagesCount: 140,
-    price: 249,
-    oldPrice: 300,
-    badgeText: 'الاختيار الأمثل للمعلم لشرح وتدريبات الصف الثالث الثانوي',
-    tipText: 'ملاحظة: متاحة بالنسخة المحلولة ونسخة الطالب',
-    description:
-      'مذكرة الشرح والتدريبات المتكاملة للصف الثالث الثانوي: تشمل شرحًا مبسطًا وتدريبات متدرجة على كافة فروع المادة وفق أحدث مواصفات الثانوية العامة.',
-    driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-sec3',
-    samplePdfUrl: '',
-    coverImage: '',
-    coverUrl: '',
-    sampleImages: [],
-    hidden: false,
-    createdAt: 1795789806000
-  }
-];
-
-const DEFAULT_BUNDLES = [
-  {
-    id: 'bnd_prep_master',
-    title: 'باقة مراجعات التقفيل الشاملة للمرحلة الإعدادية',
-    subtitle:
-      'تشمل بنوك المراجعة وبوكليتات الامتحانات النهائية للصفوف الأول والثاني والثالث الإعدادي مخصصة بالكامل باسمك وشعارك.',
-    price: 649,
-    originalPrice: 895,
-    badge: 'وفر 246 ج.م',
-    productIds: ['nb_1795789801', 'nb_1795789802', 'nb_1795789803', 'nb_1795789804', 'nb_1795789805'],
-    coverImage: ''
-  }
-];
-
-const DEFAULT_COUPONS = [
-  { id: 'cp_m20', code: 'M20', discountPercent: 15, maxDiscount: 200, usageCount: 0, active: true },
-  { id: 'cp_next15', code: 'NEXT15', discountPercent: 15, maxDiscount: 200, usageCount: 0, active: true },
-  { id: 'cp_vip7906', code: 'VIP7906', discountPercent: 20, maxDiscount: 250, usageCount: 0, active: true }
-];
-
-function extractProductTimestamp(item) {
-  if (!item) return 0;
-  const direct = Number(item.createdAt || item.updatedAt || 0);
-  if (direct > 0) return direct;
-  const idMatch = String(item.id || '').match(/(\d{10,13})/);
-  if (idMatch && idMatch[1]) {
-    const rawNum = Number(idMatch[1]);
-    return idMatch[1].length === 10 ? rawNum * 1000 : rawNum;
-  }
-  return 0;
-}
-
-function sortProductsNewestFirst(list) {
-  if (!Array.isArray(list)) return [];
-  return [...list].sort((a, b) => extractProductTimestamp(b) - extractProductTimestamp(a));
-}
-
-function safeText(val, fallback = '') {
-  if (val === null || val === undefined) return fallback;
-  if (typeof val === 'string' || typeof val === 'number') return String(val);
-  if (typeof val === 'object') {
-    return val.name || val.title || val.label || fallback;
-  }
-  return fallback;
-}
-function extractOrderDetails(ord) {
+    function extractOrderDetails(ord) {
   const extra = ord?.extraFields && typeof ord.extraFields === 'object' ? ord.extraFields : {};
   const extraEntries = Object.entries(extra);
 
@@ -1583,8 +1504,405 @@ function MuzakkiratiPlatformContent() {
               </p>
             </div>
           </div>
-          <span className="
-            useEffect(() => {
+          <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
+            قريباً على المنصة
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+          {items.map((item) => (
+            <div
+              key={item.id}
+              className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/15 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="px-2 py-0.5 rounded-full bg-sky-400/20 text-sky-200 font-bold">
+                    {safeText(item.stage)}
+                  </span>
+                  {item.showDate !== false && item.expectedDate && (
+                    <span className="text-amber-300 font-black inline-flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5" />
+                      <span>{safeText(item.expectedDate)}</span>
+                    </span>
+                  )}
+                </div>
+                <h4 className="font-black text-xs sm:text-base text-white pt-0.5">
+                  {safeText(item.title)}
+                </h4>
+              </div>
+              <div className="text-xs text-slate-200 bg-slate-950/40 px-2.5 py-1.5 rounded-xl flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                <span>{safeText(item.status)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  };
+
+  const visibleProducts = useMemo(
+    () =>
+      sortProductsNewestFirst(Array.isArray(products) ? products : DEFAULT_PRODUCTS).filter(
+        (p) => p && !p.hidden
+      ),
+    [products]
+  );
+
+  const homeDisplayProducts = useMemo(() => {
+    const pinnedIds = Array.isArray(settings.pinnedProductIds) ? settings.pinnedProductIds : [];
+    const extraIds = Array.isArray(settings.homeFeaturedProductIds)
+      ? settings.homeFeaturedProductIds
+      : [];
+    const limit = Math.max(1, Number(settings.homeLatestCount || 6));
+
+    const pinnedList = pinnedIds
+      .map((id) => visibleProducts.find((p) => p.id === id))
+      .filter(Boolean);
+
+    const extraList = extraIds
+      .filter((id) => !pinnedIds.includes(id))
+      .map((id) => visibleProducts.find((p) => p.id === id))
+      .filter(Boolean);
+
+    const restList = visibleProducts.filter(
+      (p) => !pinnedIds.includes(p.id) && !extraIds.includes(p.id)
+    );
+
+    const combined = [...pinnedList, ...extraList, ...restList];
+    return combined.slice(0, Math.max(limit, pinnedList.length + extraList.length));
+  }, [
+    visibleProducts,
+    settings.pinnedProductIds,
+    settings.homeFeaturedProductIds,
+    settings.homeLatestCount
+  ]);
+
+  useEffect(() => {
+    const syncNotebookFromHash = () => {
+      const h = window.location.hash || '';
+      if (!h.startsWith('#notebook=')) return;
+      const targetId = decodeURIComponent(h.replace('#notebook=', '')).trim();
+      if (!targetId) return;
+      const found = visibleProducts.find((p) => String(p.id) === targetId);
+      if (found) {
+        setPreviewProduct(found);
+        setActiveSampleIndex(0);
+        setIsSampleFullscreen(false);
+        setPreviewMode('auto');
+      }
+    };
+    syncNotebookFromHash();
+    window.addEventListener('hashchange', syncNotebookFromHash);
+    return () => window.removeEventListener('hashchange', syncNotebookFromHash);
+  }, [visibleProducts]);
+
+  useEffect(() => {
+    const checkAdminHash = () => {
+      if (window.location.hash === '#admin') {
+        if (isAdminAuthenticated) {
+          navigateToTabWithHistory('admin');
+        } else {
+          setIsAdminModalOpen(true);
+        }
+      }
+    };
+    checkAdminHash();
+    window.addEventListener('hashchange', checkAdminHash);
+    return () => window.removeEventListener('hashchange', checkAdminHash);
+  }, [isAdminAuthenticated]);
+
+  const handleAdminLogout = async () => {
+    setIsAdminAuthenticated(false);
+    setIsAdminModalOpen(false);
+    try {
+      localStorage.setItem('el3bakera_explicit_logout', 'true');
+      localStorage.removeItem('el3bakera_admin_auth');
+      localStorage.setItem('el3bakera_active_tab', 'home');
+      if (window.location.hash === '#admin') {
+        window.history.replaceState(
+          { tab: 'home' },
+          '',
+          window.location.pathname + window.location.search
+        );
+      }
+      if (auth) {
+        await signOut(auth);
+      }
+    } catch {}
+    setTabHistory(['home']);
+    setActiveTab('home');
+    showToast('تم تسجيل الخروج من لوحة الإدارة وحساب المدير بأمان');
+  };
+
+  const handleLogoSecretTap = () => {
+    navigateToTabWithHistory('home');
+    logoTapCountRef.current += 1;
+    if (logoTapTimerRef.current) clearTimeout(logoTapTimerRef.current);
+    logoTapTimerRef.current = setTimeout(() => {
+      logoTapCountRef.current = 0;
+    }, 2000);
+
+    if (logoTapCountRef.current >= 5) {
+      logoTapCountRef.current = 0;
+      if (isAdminAuthenticated) {
+        navigateToTabWithHistory('admin');
+      } else {
+        setIsAdminModalOpen(true);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!auth) {
+      setCloudSyncStatus('local-only');
+      return;
+    }
+    const unsubAuth = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      const isExplicitlyLoggedOut = localStorage.getItem('el3bakera_explicit_logout') === 'true';
+      if (u && isAuthorizedAdminEmail(u.email) && !isExplicitlyLoggedOut) {
+        setCloudSyncStatus('admin-connected');
+        setIsAdminAuthenticated(true);
+        try {
+          localStorage.setItem('el3bakera_admin_auth', 'true');
+        } catch {}
+      } else if (u) {
+        setCloudSyncStatus('connected');
+      } else {
+        signInAnonymously(auth)
+          .then(() => setCloudSyncStatus('connected'))
+          .catch(() => setCloudSyncStatus('error'));
+      }
+    });
+    return () => unsubAuth();
+  }, []);
+
+  const handleGoogleAdminSignIn = async () => {
+    if (!auth) {
+      showToast('خدمة المصادقة غير مهيأة', 'error');
+      return;
+    }
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const result = await signInWithPopup(auth, provider);
+      if (isAuthorizedAdminEmail(result.user?.email)) {
+        setIsAdminAuthenticated(true);
+        try {
+          localStorage.removeItem('el3bakera_explicit_logout');
+          localStorage.setItem('el3bakera_admin_auth', 'true');
+        } catch {}
+        setIsAdminModalOpen(false);
+        navigateToTabWithHistory('admin');
+        setCloudSyncStatus('admin-connected');
+        showToast(
+          'تم ربط حساب المدير الرسمي بنجاح — جميع التعديلات ستُحفظ وتظهر للعملاء فوراً ✓'
+        );
+      } else {
+        showToast(
+          `تم تسجيل الدخول بـ (${result.user?.email})، لكن قواعد Firebase تتطلب حساب المدير للكتابة`,
+          'error'
+        );
+      }
+    } catch (err) {
+      showToast(
+        `تعذر تسجيل الدخول بجوجل (${err?.code || 'تأكد من تفعيل Google Sign-In في Firebase'})`,
+        'error'
+      );
+    }
+  };
+
+  useEffect(() => {
+    if (!db) return;
+
+    const fetchLatestMediaMap = async () => {
+      const map = {};
+      try {
+        const mediaSnap = await getDocs(
+          collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config')
+        );
+        mediaSnap.forEach((mDoc) => {
+          if (mDoc.id.startsWith('media_')) {
+            const mData = mDoc.data();
+            if (mData?.dataUrl) {
+              map[mDoc.id] = mData.dataUrl;
+            }
+          }
+        });
+      } catch {}
+      return map;
+    };
+
+    const settingsRef = doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main');
+    const unsubSettings = onSnapshot(
+      settingsRef,
+      async (snap) => {
+        setCloudSyncStatus('connected');
+        if (snap.exists() && !isSavingRef.current) {
+          const cloudData = snap.data();
+          const mediaMap = await fetchLatestMediaMap();
+
+          setSettings((prev) => {
+            const mergedCategories = (
+              Array.isArray(cloudData.categories) && cloudData.categories.length > 0
+                ? cloudData.categories
+                : prev.categories || []
+            ).map((cat, cIdx) => {
+              const existingCat = (prev.categories || []).find((c) => c.id === cat.id);
+              const cloudCatCover =
+                String(cat.coverImage || '').trim() ||
+                String(mediaMap[`media_cat_${cat.id}`] || '').trim() ||
+                String(mediaMap[`media_cat_cat_${cIdx}`] || '').trim();
+              return {
+                ...cat,
+                coverImage:
+                  cloudCatCover ||
+                  (isDirectOrLocalAssetUrl(existingCat?.coverImage) ? existingCat.coverImage : '')
+              };
+            });
+
+            const cloudLogo =
+              String(cloudData.logoImage || '').trim() ||
+              String(mediaMap['media_logoImage'] || '').trim();
+            const cloudHeroBg =
+              String(cloudData.heroBgImage || '').trim() ||
+              String(mediaMap['media_heroBgImage'] || '').trim();
+            const cloudHeroImg =
+              String(cloudData.heroImage || '').trim() ||
+              String(mediaMap['media_heroImage'] || '').trim();
+
+            const merged = {
+              ...prev,
+              ...cloudData,
+              logoImage:
+                cloudLogo ||
+                (isDirectOrLocalAssetUrl(prev.logoImage) ? prev.logoImage : ''),
+              heroBgImage:
+                cloudHeroBg ||
+                (isDirectOrLocalAssetUrl(prev.heroBgImage) ? prev.heroBgImage : ''),
+              heroImage:
+                cloudHeroImg ||
+                (isDirectOrLocalAssetUrl(prev.heroImage) ? prev.heroImage : ''),
+              categories: mergedCategories,
+              paymentMethods:
+                Array.isArray(cloudData.paymentMethods) && cloudData.paymentMethods.length > 0
+                  ? cloudData.paymentMethods
+                  : prev.paymentMethods || DEFAULT_PAYMENT_METHODS,
+              checkoutFields:
+                Array.isArray(cloudData.checkoutFields) && cloudData.checkoutFields.length > 0
+                  ? cloudData.checkoutFields
+                  : prev.checkoutFields,
+              checkoutFormConfig: {
+                ...(prev.checkoutFormConfig || {}),
+                ...(cloudData.checkoutFormConfig || {})
+              }
+            };
+            idbSet('settings_v5', merged);
+            safeLocalSet('el3bakera_settings_v5', merged);
+            return merged;
+          });
+        }
+      },
+      () => setCloudSyncStatus('error')
+    );
+
+    const productsCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks');
+    const unsubProducts = onSnapshot(
+      productsCol,
+      async (snapshot) => {
+        if (!snapshot.empty && !isSavingRef.current) {
+          const cloudList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          const mediaMap = await fetchLatestMediaMap();
+
+          setProducts((prev) => {
+            const merged = cloudList.map((item) => {
+              const existing = prev.find((p) => p.id === item.id);
+              const cloudCover =
+                item.coverImage ||
+                item.coverUrl ||
+                mediaMap[`media_prod_cover_${item.id}`] ||
+                '';
+
+              const cloudSamplesFromDoc = Array.isArray(item.sampleImages)
+                ? item.sampleImages.filter(Boolean)
+                : [];
+
+              const cloudSamplesFromMedia = [];
+              for (let i = 0; i < 12; i++) {
+                const mSample = mediaMap[`media_prod_sample_${item.id}_${i}`];
+                if (mSample) cloudSamplesFromMedia.push(mSample);
+              }
+
+              const mergedCloudSamples =
+                cloudSamplesFromDoc.length > 0
+                  ? cloudSamplesFromDoc
+                  : cloudSamplesFromMedia.length > 0
+                  ? cloudSamplesFromMedia
+                  : Array.isArray(existing?.sampleImages)
+                  ? existing.sampleImages
+                  : [];
+
+              const resolvedCreatedAt = extractProductTimestamp({
+                ...existing,
+                ...item
+              });
+
+              return {
+                ...item,
+                createdAt: resolvedCreatedAt,
+                samplePdfUrl: item.samplePdfUrl || existing?.samplePdfUrl || '',
+                coverImage:
+                  cloudCover ||
+                  (isDirectOrLocalAssetUrl(existing?.coverImage) ? existing.coverImage : ''),
+                sampleImages: mergedCloudSamples
+              };
+            });
+            const sortedMerged = sortProductsNewestFirst(merged);
+            idbSet('products_v5', sortedMerged);
+            safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(sortedMerged));
+            return sortedMerged;
+          });
+        }
+      },
+      () => {}
+    );
+
+    const bundlesCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles');
+    const unsubBundles = onSnapshot(
+      bundlesCol,
+      (snap) => {
+        if (!snap.empty && !isSavingRef.current) {
+          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setBundles(list);
+          idbSet('bundles_v5', list);
+        }
+      },
+      () => {}
+    );
+
+    const couponsCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons');
+    const unsubCoupons = onSnapshot(
+      couponsCol,
+      (snap) => {
+        if (!snap.empty && !isSavingRef.current) {
+          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setCoupons(list);
+          idbSet('coupons_v5', list);
+        }
+      },
+      () => {}
+    );
+
+    return () => {
+      unsubSettings();
+      unsubProducts();
+      unsubBundles();
+      unsubCoupons();
+    };
+  }, [user]);
+  useEffect(() => {
     if (!db || (activeTab !== 'admin' && activeTab !== 'track')) return;
     const ordersCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders');
     const unsubOrders = onSnapshot(
@@ -2042,9 +2360,13 @@ function MuzakkiratiPlatformContent() {
     const primaryTeacherField = activeCheckoutFields.find(
       (f) => f.key === 'teacherName' || safeText(f.label).includes('اسم المعلم')
     );
-    const primaryPhoneField = activeCheckoutFields.find(
-      (f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف الأساسي') || safeText(f.label).includes('واتساب')
-    ) || activeCheckoutFields.find((f) => safeText(f.label).includes('رقم الهاتف'));
+    const primaryPhoneField =
+      activeCheckoutFields.find(
+        (f) =>
+          f.key === 'phone1' ||
+          safeText(f.label).includes('رقم الهاتف الأساسي') ||
+          safeText(f.label).includes('واتساب')
+      ) || activeCheckoutFields.find((f) => safeText(f.label).includes('رقم الهاتف'));
 
     const secondPhoneField = activeCheckoutFields.find((f) => {
       if (primaryPhoneField && f.id === primaryPhoneField.id) return false;
