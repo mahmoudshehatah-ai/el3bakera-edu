@@ -301,6 +301,9 @@ const DEFAULT_SETTINGS = {
   heroTitle: 'مذكرتك التعليمية الجاهزة... باسمك وشعارك وهويتك الاحترافية',
   heroSubtitle:
     'نوفر للمعلمين مذكرات دراسية منسقة ومحدثة وفق أحدث المناهج بصيغة PDF عالية الدقة، مع إضافة اسم المعلم، رقم الهاتف، والشعار الخاص به على الغلاف وجميع الصفحات.',
+  headerBgColor: '#ffffff',
+  headerSearchEnabled: true,
+  headerSocialsEnabled: true,
   statsVisible: true,
   statsItems: [
     { id: 'st_1', value: '+50', label: 'مذكرة وبنك أسئلة', color: 'amber' },
@@ -1179,6 +1182,13 @@ function MuzakkiratiPlatformContent() {
       );
     } catch {}
     window.scrollTo(0, 0);
+  };
+
+  const handleHeaderSearchSubmit = (e) => {
+    e.preventDefault();
+    if (activeTab !== 'library') {
+      navigateToTabWithHistory('library');
+    }
   };
 
   const openProductPreview = (product) => {
@@ -3312,17 +3322,22 @@ function MuzakkiratiPlatformContent() {
           </div>
         )}
 
-        <header className="w-full bg-white/98 backdrop-blur border-b border-slate-200/90">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-20 flex items-center justify-between gap-2">
+        <header
+          style={{ backgroundColor: safeText(settings.headerBgColor, '#ffffff') }}
+          className="w-full/98 backdrop-blur border-b border-amber-400/35 shadow-sm"
+        >
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-20 flex items-center justify-between gap-2 sm:gap-3">
             <div
               onClick={handleLogoSecretTap}
               className="flex items-center gap-2.5 cursor-pointer select-none min-w-0 flex-1 group"
             >
-              <img
-                src={resolvedLogo}
-                alt={safeText(settings.platformName)}
-                className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl object-cover shadow-sm border border-slate-200 group-hover:scale-105 transition shrink-0"
-              />
+              <div className="relative shrink-0">
+                <img
+                  src={resolvedLogo}
+                  alt={safeText(settings.platformName)}
+                  className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl object-cover shadow-md ring-2 ring-amber-400/70 border border-slate-200 group-hover:scale-105 transition"
+                />
+              </div>
               <div className="min-w-0">
                 <h1
                   style={{ fontFamily: "'Cairo', 'Tajawal', sans-serif" }}
@@ -3339,14 +3354,45 @@ function MuzakkiratiPlatformContent() {
               </div>
             </div>
 
+            {settings.headerSearchEnabled !== false && (
+              <form
+                onSubmit={handleHeaderSearchSubmit}
+                className="hidden xl:flex items-center relative w-52 shrink-0"
+              >
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    if (activeTab !== 'library' && e.target.value.trim()) {
+                      navigateToTabWithHistory('library');
+                    }
+                  }}
+                  placeholder="بحث سريع عن مذكرة..."
+                  className="w-full pr-8 pl-7 py-1.5 rounded-xl bg-slate-100/90 hover:bg-slate-100 focus:bg-white border border-slate-200/90 focus:border-blue-500 text-xs font-bold text-slate-800 outline-none transition"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute left-2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    title="مسح البحث"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </form>
+            )}
+
             <nav className="hidden md:flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => navigateToTabWithHistory('home')}
                 className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
                   activeTab === 'home'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-blue-700'
                 }`}
               >
                 الرئيسية
@@ -3356,8 +3402,8 @@ function MuzakkiratiPlatformContent() {
                 onClick={() => navigateToTabWithHistory('library')}
                 className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
                   activeTab === 'library'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-blue-700'
                 }`}
               >
                 المذكرات
@@ -3367,8 +3413,8 @@ function MuzakkiratiPlatformContent() {
                 onClick={() => navigateToTabWithHistory('bundles')}
                 className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
                   activeTab === 'bundles'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-blue-700'
                 }`}
               >
                 العروض
@@ -3378,8 +3424,8 @@ function MuzakkiratiPlatformContent() {
                 onClick={() => navigateToTabWithHistory('track')}
                 className={`relative px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
                   activeTab === 'track'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-blue-700'
                 }`}
               >
                 <span>الطلبات</span>
@@ -3395,8 +3441,8 @@ function MuzakkiratiPlatformContent() {
                   onClick={() => navigateToTabWithHistory('admin')}
                   className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
                     activeTab === 'admin'
-                      ? 'bg-slate-900 text-amber-400 shadow-sm'
-                      : 'bg-amber-100 text-amber-950'
+                      ? 'bg-slate-900 text-amber-400 shadow-sm ring-1 ring-amber-400/50'
+                      : 'bg-amber-100 text-amber-950 hover:bg-amber-200'
                   }`}
                 >
                   لوحة الإدارة
@@ -3405,23 +3451,24 @@ function MuzakkiratiPlatformContent() {
             </nav>
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {safeSocialLinks.slice(0, 3).map((soc) => (
-                <a
-                  key={soc.id}
-                  href={soc.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={safeText(soc.label)}
-                  className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 transition"
-                >
-                  {renderSocialIcon(`${soc.label} ${soc.url}`)}
-                </a>
-              ))}
+              {settings.headerSocialsEnabled !== false &&
+                safeSocialLinks.slice(0, 3).map((soc) => (
+                  <a
+                    key={soc.id}
+                    href={soc.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={safeText(soc.label)}
+                    className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 hover:bg-blue-50 hover:border-blue-300 border border-slate-200 transition"
+                  >
+                    {renderSocialIcon(`${soc.label} ${soc.url}`)}
+                  </a>
+                ))}
 
               <button
                 type="button"
                 onClick={() => setIsContactModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer touch-manipulation"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm shadow-emerald-600/20 transition cursor-pointer touch-manipulation"
                 title="تواصل معنا"
               >
                 <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
@@ -3431,7 +3478,7 @@ function MuzakkiratiPlatformContent() {
               <button
                 type="button"
                 onClick={() => setIsCartOpen(true)}
-                className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer touch-manipulation"
+                className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-sm ring-1 ring-amber-400/30 transition cursor-pointer touch-manipulation"
               >
                 <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
                 <span>السلة</span>
@@ -3444,12 +3491,14 @@ function MuzakkiratiPlatformContent() {
             </div>
           </div>
 
-          <div className="grid md:hidden grid-flow-col auto-cols-fr border-t border-slate-100 py-1 px-1.5 gap-1 bg-white">
+          <div className="grid md:hidden grid-flow-col auto-cols-fr border-t border-slate-200/80 py-1.5 px-1.5 gap-1 bg-slate-50/90">
             <button
               type="button"
               onClick={() => navigateToTabWithHistory('home')}
-              className={`py-1 rounded-lg text-[11px] font-bold text-center truncate ${
-                activeTab === 'home' ? 'bg-blue-600 text-white' : 'text-slate-700'
+              className={`py-1.5 rounded-xl text-[11px] font-black text-center truncate transition ${
+                activeTab === 'home'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white'
               }`}
             >
               الرئيسية
@@ -3457,8 +3506,10 @@ function MuzakkiratiPlatformContent() {
             <button
               type="button"
               onClick={() => navigateToTabWithHistory('library')}
-              className={`py-1 rounded-lg text-[11px] font-bold text-center truncate ${
-                activeTab === 'library' ? 'bg-blue-600 text-white' : 'text-slate-700'
+              className={`py-1.5 rounded-xl text-[11px] font-black text-center truncate transition ${
+                activeTab === 'library'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white'
               }`}
             >
               المذكرات
@@ -3466,8 +3517,10 @@ function MuzakkiratiPlatformContent() {
             <button
               type="button"
               onClick={() => navigateToTabWithHistory('bundles')}
-              className={`py-1 rounded-lg text-[11px] font-bold text-center truncate ${
-                activeTab === 'bundles' ? 'bg-blue-600 text-white' : 'text-slate-700'
+              className={`py-1.5 rounded-xl text-[11px] font-black text-center truncate transition ${
+                activeTab === 'bundles'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white'
               }`}
             >
               العروض
@@ -3475,8 +3528,10 @@ function MuzakkiratiPlatformContent() {
             <button
               type="button"
               onClick={() => navigateToTabWithHistory('track')}
-              className={`relative py-1 rounded-lg text-[11px] font-bold text-center truncate ${
-                activeTab === 'track' ? 'bg-blue-600 text-white' : 'text-slate-700'
+              className={`relative py-1.5 rounded-xl text-[11px] font-black text-center truncate transition ${
+                activeTab === 'track'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-white'
               }`}
             >
               <span>الطلبات</span>
@@ -3490,7 +3545,7 @@ function MuzakkiratiPlatformContent() {
               <button
                 type="button"
                 onClick={() => navigateToTabWithHistory('admin')}
-                className={`py-1 rounded-lg text-[11px] font-bold text-center truncate ${
+                className={`py-1.5 rounded-xl text-[11px] font-black text-center truncate transition ${
                   activeTab === 'admin'
                     ? 'bg-slate-900 text-amber-400'
                     : 'bg-amber-100 text-amber-950'
@@ -7289,6 +7344,43 @@ function MuzakkiratiPlatformContent() {
                     >
                       حفظ التعديلات
                     </button>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div className="font-black text-slate-900 text-xs">تخصيص الهيدر العلوي:</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                      <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold">
+                        <span>لون الهيدر</span>
+                        <input
+                          type="color"
+                          value={settings.headerBgColor || '#ffffff'}
+                          onChange={(e) =>
+                            setSettings({ ...settings, headerBgColor: e.target.value })
+                          }
+                          className="w-7 h-6 rounded border-0 cursor-pointer bg-transparent"
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={settings.headerSearchEnabled !== false}
+                          onChange={(e) =>
+                            setSettings({ ...settings, headerSearchEnabled: e.target.checked })
+                          }
+                        />
+                        <span>بحث سريع بالهيدر</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={settings.headerSocialsEnabled !== false}
+                          onChange={(e) =>
+                            setSettings({ ...settings, headerSocialsEnabled: e.target.checked })
+                          }
+                        />
+                        <span>أيقونات التواصل</span>
+                      </label>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
