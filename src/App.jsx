@@ -329,7 +329,8 @@ const DEFAULT_SETTINGS = {
   tipNoticeBorder: '#fde68a',
   promoEnabled: true,
   promoText: 'عرض خاص للمعلمين: خصم 15% على جميع المذكرات بمناسبة إطلاق المنصة',
-  promoCouponCode: 'M20',
+  promoCouponCode: '',
+  promoCouponEnabled: false,
   promoBgColor: '#0654d0',
   promoTextColor: '#fde047',
   whatsappNumber: '201068481536',
@@ -498,6 +499,7 @@ const DEFAULT_SETTINGS = {
       'تنبيه: إذا كان لديك شعار مصوّر (لوجو)، يرجى إرساله على الواتساب مباشرة بعد تأكيد الطلب، ويمكنك كتابة شعارك النصي أو اسم السلسلة هنا.'
   }
 };
+
 const DEFAULT_PRODUCTS = [
   {
     id: 'nb_1795789801',
@@ -642,7 +644,6 @@ const DEFAULT_BUNDLES = [
 ];
 
 const DEFAULT_COUPONS = [
-  { id: 'cp_m20', code: 'M20', discountPercent: 15, maxDiscount: 200, usageCount: 0, active: true },
   { id: 'cp_next15', code: 'NEXT15', discountPercent: 15, maxDiscount: 200, usageCount: 0, active: true },
   { id: 'cp_vip7906', code: 'VIP7906', discountPercent: 20, maxDiscount: 250, usageCount: 0, active: true }
 ];
@@ -685,7 +686,7 @@ function extractOrderDetails(ord) {
     findExtraByHint(['phone1', 'primary', 'هاتف', 'تليفون', 'واتساب']) ||
     'غير محدد';
 
-const hasDigitsPhone = (str) => {
+  const hasDigitsPhone = (str) => {
     const digitsOnly = String(str || '')
       .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
       .replace(/\D/g, '');
@@ -716,6 +717,7 @@ const hasDigitsPhone = (str) => {
   if (phonesList.length === 0 && phone1 !== 'غير محدد') {
     phonesList.push(phone1);
   }
+
   const logoImage =
     String(ord?.logoDataUrl || ord?.logoImage || ord?.logoUrl || '').trim() ||
     findExtraByHint(['logo', 'شعار']) ||
@@ -1078,6 +1080,7 @@ function MuzakkiratiPlatformContent() {
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef(null);
   const isSavingRef = useRef(false);
+
   const activeCheckoutFields = useMemo(() => {
     if (Array.isArray(settings.checkoutFields) && settings.checkoutFields.length > 0) {
       return settings.checkoutFields.filter((f) => f && f.visible !== false);
@@ -1585,6 +1588,7 @@ function MuzakkiratiPlatformContent() {
       </section>
     );
   };
+
   const visibleProducts = useMemo(
     () => (Array.isArray(products) ? products : DEFAULT_PRODUCTS).filter((p) => p && !p.hidden),
     [products]
@@ -2389,44 +2393,49 @@ function MuzakkiratiPlatformContent() {
     const primaryTeacherField = activeCheckoutFields.find(
       (f) => f.key === 'teacherName' || safeText(f.label).includes('اسم المعلم')
     );
-const primaryPhoneField =
-  activeCheckoutFields.find(
-    (f) =>
-      f.key === 'phone1' ||
-      safeText(f.label).includes('رقم الهاتف الأساسي') ||
-      safeText(f.label).includes('واتساب')
-  ) || activeCheckoutFields.find((f) => safeText(f.label).includes('هاتف') || safeText(f.label).includes('رقم'));
+    const primaryPhoneField =
+      activeCheckoutFields.find(
+        (f) =>
+          f.key === 'phone1' ||
+          safeText(f.label).includes('رقم الهاتف الأساسي') ||
+          safeText(f.label).includes('واتساب')
+      ) ||
+      activeCheckoutFields.find(
+        (f) => safeText(f.label).includes('هاتف') || safeText(f.label).includes('رقم')
+      );
 
-const primarySeriesField = activeCheckoutFields.find(
-  (f) => f.key === 'seriesName' || safeText(f.label).includes('سلسل')
-);
+    const primarySeriesField = activeCheckoutFields.find(
+      (f) => f.key === 'seriesName' || safeText(f.label).includes('سلسل')
+    );
 
-const primaryLogoField = activeCheckoutFields.find(
-  (f) =>
-    f.key === 'textLogo' ||
-    safeText(f.label).toLowerCase().includes('شعار') ||
-    safeText(f.label).toLowerCase().includes('logo')
-);
+    const primaryLogoField = activeCheckoutFields.find(
+      (f) =>
+        f.key === 'textLogo' ||
+        safeText(f.label).toLowerCase().includes('شعار') ||
+        safeText(f.label).toLowerCase().includes('logo')
+    );
 
-const notesField = activeCheckoutFields.find((f) => {
-  const lbl = safeText(f.label).trim();
-  return (
-    f.key === 'notes' ||
-    f.id === 'fld_notes' ||
-    f.type === 'textarea' ||
-    lbl.includes('ملاحظ')
-  );
-});
+    const notesField = activeCheckoutFields.find((f) => {
+      const lbl = safeText(f.label).trim();
+      return (
+        f.key === 'notes' ||
+        f.id === 'fld_notes' ||
+        f.type === 'textarea' ||
+        lbl.includes('ملاحظ')
+      );
+    });
 
-const secondPhoneField = activeCheckoutFields.find((f) => {
-  if (!f || f.type === 'textarea') return false;
-  if (primaryTeacherField && f.id === primaryTeacherField.id) return false;
-  if (primaryPhoneField && f.id === primaryPhoneField.id) return false;
-  if (primarySeriesField && f.id === primarySeriesField.id) return false;
-  if (primaryLogoField && f.id === primaryLogoField.id) return false;
-  if (notesField && f.id === notesField.id) return false;
-  return true;
-});    const teacherNameVal =
+    const secondPhoneField = activeCheckoutFields.find((f) => {
+      if (!f || f.type === 'textarea') return false;
+      if (primaryTeacherField && f.id === primaryTeacherField.id) return false;
+      if (primaryPhoneField && f.id === primaryPhoneField.id) return false;
+      if (primarySeriesField && f.id === primarySeriesField.id) return false;
+      if (primaryLogoField && f.id === primaryLogoField.id) return false;
+      if (notesField && f.id === notesField.id) return false;
+      return true;
+    });
+
+    const teacherNameVal =
       (primaryTeacherField ? String(getFieldValue(primaryTeacherField) || '').trim() : '') ||
       String(customerForm.teacherName || '').trim() ||
       'غير محدد';
@@ -3289,7 +3298,7 @@ const secondPhoneField = activeCheckoutFields.find((f) => {
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span className="leading-snug">{safeText(settings.promoText)}</span>
-            {settings.promoCouponCode && (
+            {settings.promoCouponEnabled !== false && String(settings.promoCouponCode || '').trim() && (
               <button
                 type="button"
                 onClick={copyPromoCode}
@@ -6481,6 +6490,68 @@ const secondPhoneField = activeCheckoutFields.find((f) => {
             {adminSubTab === 'sections' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 text-xs sm:text-sm">
                 <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-3.5">
+                  <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="font-black text-blue-950 text-xs sm:text-sm">
+                        الشريط العلوي وكود الخصم بالرئيسية
+                      </h4>
+                      <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-blue-200 font-black text-xs text-blue-900 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={settings.promoEnabled !== false}
+                          onChange={(e) =>
+                            setSettings({ ...settings, promoEnabled: e.target.checked })
+                          }
+                        />
+                        <span>إظهار الشريط العلوي</span>
+                      </label>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        نص الإعلان في الشريط العلوي:
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.promoText ?? ''}
+                        onChange={(e) => setSettings({ ...settings, promoText: e.target.value })}
+                        placeholder="مثال: عرض خاص للمعلمين..."
+                        className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          كود الخصم المعروض في الشريط (اختياري):
+                        </label>
+                        <input
+                          type="text"
+                          value={settings.promoCouponCode ?? ''}
+                          onChange={(e) =>
+                            setSettings({
+                              ...settings,
+                              promoCouponCode: e.target.value.toUpperCase()
+                            })
+                          }
+                          placeholder="اتركه فارغاً أو اكتب الكود"
+                          className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-black uppercase text-xs"
+                        />
+                      </div>
+
+                      <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-amber-300 font-black text-xs text-slate-900 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={settings.promoCouponEnabled !== false}
+                          onChange={(e) =>
+                            setSettings({ ...settings, promoCouponEnabled: e.target.checked })
+                          }
+                        />
+                        <span>إظهار زر الكوبون في الشاشة الرئيسية</span>
+                      </label>
+                    </div>
+                  </div>
+
                   <h3 className="text-sm sm:text-base font-black text-slate-900">
                     الشاشة الرئيسية وأحدث المذكرات والتثبيت
                   </h3>
@@ -8385,7 +8456,6 @@ const secondPhoneField = activeCheckoutFields.find((f) => {
 
                     {activeView === 'pdf' && hasSamplePdf && (
                       <div className="rounded-2xl border border-slate-200 bg-slate-900 text-white overflow-hidden">
-                        {/* عرض مضمّن للكمبيوتر فقط */}
                         <div className="hidden md:block">
                           <div className="flex items-center justify-between px-4 py-2.5 bg-slate-950 border-b border-white/10 text-xs">
                             <span className="font-bold text-slate-200 flex items-center gap-1.5">
@@ -8411,7 +8481,6 @@ const secondPhoneField = activeCheckoutFields.find((f) => {
                           />
                         </div>
 
-                        {/* توجيه خارجي مباشر للهواتف لضمان سلاسة العرض */}
                         <div className="md:hidden p-5 text-center space-y-3">
                           <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/30 text-rose-300 flex items-center justify-center mx-auto">
                             <FileText className="w-6 h-6" />
