@@ -363,6 +363,8 @@ const DEFAULT_SETTINGS = {
   couponAndBulkMode: 'highest_only',
   bulkTiers: DEFAULT_BULK_TIERS,
   homeLatestCount: 6,
+  homeProductsPlacement: 'after_categories',
+  homeOrderIds: [],
   pinnedProductIds: [],
   homeFeaturedProductIds: [],
   whatsNewEnabled: true,
@@ -1609,6 +1611,7 @@ function MuzakkiratiPlatformContent() {
     const extraIds = Array.isArray(settings.homeFeaturedProductIds)
       ? settings.homeFeaturedProductIds
       : [];
+    const customOrderIds = Array.isArray(settings.homeOrderIds) ? settings.homeOrderIds : [];
     const limit = Math.max(1, Number(settings.homeLatestCount || 6));
 
     const pinnedList = pinnedIds
@@ -1625,14 +1628,26 @@ function MuzakkiratiPlatformContent() {
     );
 
     const combined = [...pinnedList, ...extraList, ...restList];
+
+    if (customOrderIds.length > 0) {
+      combined.sort((a, b) => {
+        const ia = customOrderIds.indexOf(a.id);
+        const ib = customOrderIds.indexOf(b.id);
+        if (ia === -1 && ib === -1) return 0;
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      });
+    }
+
     return combined.slice(0, Math.max(limit, pinnedList.length + extraList.length));
   }, [
     visibleProducts,
     settings.pinnedProductIds,
     settings.homeFeaturedProductIds,
+    settings.homeOrderIds,
     settings.homeLatestCount
   ]);
-
   useEffect(() => {
     const syncNotebookFromHash = () => {
       const h = window.location.hash || '';
@@ -3278,6 +3293,139 @@ function MuzakkiratiPlatformContent() {
       </div>
     );
   };
+  const renderHomeProductsSection = (sectionKey) => (
+    <section key={sectionKey} className="space-y-3.5 sm:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-lg sm:text-2xl font-black text-slate-900">
+            أحدث المذكرات المضافة
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+            اختر المذكرة لمعاينة صفحات العينة وطلبها مخصصة باسمك وشعارك
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigateToTabWithHistory('library')}
+          className="text-xs sm:text-sm font-bold text-blue-600 hover:text-blue-700 cursor-pointer"
+        >
+          تصفح كل المذكرات ({visibleProducts.length})
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        {homeDisplayProducts.map((product) => {
+          const gradeObj = normalizedGrades.find((g) => g.id === product.gradeId);
+          const catObj = normalizedCategories.find((c) => c.id === product.categoryId);
+          const isPinned = (settings.pinnedProductIds || []).includes(product.id);
+          const coverSrc = resolveDirectImageUrl(product.coverImage || product.coverUrl);
+
+          return (
+            <div
+              key={product.id}
+              className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col"
+            >
+              <div
+                onClick={() => openProductPreview(product)}
+                className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group"
+              >
+                {coverSrc ? (
+                  <img
+                    src={coverSrc}
+                    alt={safeText(product.title)}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                ) : (
+                  <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center text-white">
+                    <FileText className="w-10 h-10 text-amber-400 mb-2" />
+                    <span className="font-black text-base">{safeText(product.title)}</span>
+                  </div>
+                )}
+
+                {renderDiscountBadge(product)}
+
+                {isPinned && (
+                  <span className="absolute top-2.5 right-2.5 bg-slate-950/85 text-amber-300 border border-amber-400/40 text-xs font-black px-2.5 py-0.5 rounded-full shadow-md z-10 inline-flex items-center gap-1">
+                    <Pin className="w-3 h-3" />
+                    <span>مثبّت</span>
+                  </span>
+                )}
+
+                {product.badgeText && (
+                  <span className="absolute bottom-2.5 right-2.5 max-w-[85%] truncate bg-amber-400 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full shadow-md">
+                    {safeText(product.badgeText)}
+                  </span>
+                )}
+              </div>
+
+              <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-3">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs text-slate-600 font-semibold">
+                    <span>{gradeObj?.name || 'جميع الصفوف'}</span>
+                    <span>•</span>
+                    <span>{catObj?.name || 'مذكرة'}</span>
+                  </div>
+
+                  <h4
+                    onClick={() => openProductPreview(product)}
+                    className="text-base sm:text-lg font-black text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1"
+                  >
+                    {safeText(product.title)}
+                  </h4>
+
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
+                    {safeText(product.description)}
+                  </p>
+
+                  {renderProductTipBox(product.tipText, true)}
+                </div>
+
+                <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                  <div className="flex items-center justify-between text-xs text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-xl">
+                    <span>📄 {product.pagesCount || 0} صفحة PDF</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openProductPreview(product);
+                      }}
+                      className="text-blue-600 font-bold hover:underline flex items-center gap-1 cursor-pointer touch-manipulation py-0.5 px-1.5"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>التفاصيل والعينة</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-lg sm:text-xl font-black text-blue-600">
+                        {product.price} ج.م
+                      </span>
+                      {Number(product.oldPrice) > Number(product.price) && (
+                        <span className="text-xs text-slate-400 line-through mr-1.5">
+                          {product.oldPrice} ج.م
+                        </span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => addToCart(product, 'product')}
+                      className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-sm transition cursor-pointer touch-manipulation"
+                    >
+                      أضف للسلة للتخصيص
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+
+  const activeHomeProductsPlacement = settings.homeProductsPlacement || 'after_categories';
 
   return (
     <div
@@ -3576,6 +3724,8 @@ function MuzakkiratiPlatformContent() {
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-7 sm:space-y-12">
             {renderWhatsNewGroup('top_home', 'wn_top_home')}
             {renderUpcomingGroup('top_home', 'up_top_home')}
+            {activeHomeProductsPlacement === 'top_home' &&
+              renderHomeProductsSection('hp_top_home')}
 
             <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-bl from-[#0b1938] via-[#0e224d] to-[#081229] text-white p-4 sm:p-10 lg:p-12 shadow-xl border border-slate-800">
               {settings.heroBgImage && (
@@ -3705,6 +3855,8 @@ function MuzakkiratiPlatformContent() {
 
             {renderWhatsNewGroup('after_hero', 'wn_after_hero')}
             {renderUpcomingGroup('after_hero', 'up_after_hero')}
+            {activeHomeProductsPlacement === 'after_hero' &&
+              renderHomeProductsSection('hp_after_hero')}
 
             <section className="space-y-3.5 sm:space-y-5">
               <div className="flex items-center justify-between">
@@ -3775,139 +3927,13 @@ function MuzakkiratiPlatformContent() {
 
             {renderWhatsNewGroup('after_categories', 'wn_after_categories')}
             {renderUpcomingGroup('after_categories', 'up_after_categories')}
-
-            <section className="space-y-3.5 sm:space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-lg sm:text-2xl font-black text-slate-900">
-                    أحدث المذكرات المضافة
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                    اختر المذكرة لمعاينة صفحات العينة وطلبها مخصصة باسمك وشعارك
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => navigateToTabWithHistory('library')}
-                  className="text-xs sm:text-sm font-bold text-blue-600 hover:text-blue-700 cursor-pointer"
-                >
-                  تصفح كل المذكرات ({visibleProducts.length})
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                {homeDisplayProducts.map((product) => {
-                  const gradeObj = normalizedGrades.find((g) => g.id === product.gradeId);
-                  const catObj = normalizedCategories.find((c) => c.id === product.categoryId);
-                  const isPinned = (settings.pinnedProductIds || []).includes(product.id);
-                  const coverSrc = resolveDirectImageUrl(product.coverImage || product.coverUrl);
-
-                  return (
-                    <div
-                      key={product.id}
-                      className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col"
-                    >
-                      <div
-                        onClick={() => openProductPreview(product)}
-                        className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group"
-                      >
-                        {coverSrc ? (
-                          <img
-                            src={coverSrc}
-                            alt={safeText(product.title)}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          />
-                        ) : (
-                          <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center text-white">
-                            <FileText className="w-10 h-10 text-amber-400 mb-2" />
-                            <span className="font-black text-base">{safeText(product.title)}</span>
-                          </div>
-                        )}
-
-                        {renderDiscountBadge(product)}
-
-                        {isPinned && (
-                          <span className="absolute top-2.5 right-2.5 bg-slate-950/85 text-amber-300 border border-amber-400/40 text-xs font-black px-2.5 py-0.5 rounded-full shadow-md z-10 inline-flex items-center gap-1">
-                            <Pin className="w-3 h-3" />
-                            <span>مثبّت</span>
-                          </span>
-                        )}
-
-                        {product.badgeText && (
-                          <span className="absolute bottom-2.5 right-2.5 max-w-[85%] truncate bg-amber-400 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full shadow-md">
-                            {safeText(product.badgeText)}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-3">
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-xs text-slate-600 font-semibold">
-                            <span>{gradeObj?.name || 'جميع الصفوف'}</span>
-                            <span>•</span>
-                            <span>{catObj?.name || 'مذكرة'}</span>
-                          </div>
-
-                          <h4
-                            onClick={() => openProductPreview(product)}
-                            className="text-base sm:text-lg font-black text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1"
-                          >
-                            {safeText(product.title)}
-                          </h4>
-
-                          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
-                            {safeText(product.description)}
-                          </p>
-
-                          {renderProductTipBox(product.tipText, true)}
-                        </div>
-
-                        <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                          <div className="flex items-center justify-between text-xs text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-xl">
-                            <span>📄 {product.pagesCount || 0} صفحة PDF</span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openProductPreview(product);
-                              }}
-                              className="text-blue-600 font-bold hover:underline flex items-center gap-1 cursor-pointer touch-manipulation py-0.5 px-1.5"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>التفاصيل والعينة</span>
-                            </button>
-                          </div>
-
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <span className="text-lg sm:text-xl font-black text-blue-600">
-                                {product.price} ج.م
-                              </span>
-                              {Number(product.oldPrice) > Number(product.price) && (
-                                <span className="text-xs text-slate-400 line-through mr-1.5">
-                                  {product.oldPrice} ج.م
-                                </span>
-                              )}
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => addToCart(product, 'product')}
-                              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-sm transition cursor-pointer touch-manipulation"
-                            >
-                              أضف للسلة للتخصيص
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+            {activeHomeProductsPlacement === 'after_categories' &&
+              renderHomeProductsSection('hp_after_categories')}
 
             {renderWhatsNewGroup('after_latest', 'wn_after_latest')}
             {renderUpcomingGroup('after_latest', 'up_after_latest')}
+            {activeHomeProductsPlacement === 'after_latest' &&
+              renderHomeProductsSection('hp_after_latest')}
 
             {safeTestimonials.length > 0 && (
               <section className="space-y-4">
@@ -3990,9 +4016,10 @@ function MuzakkiratiPlatformContent() {
 
             {renderWhatsNewGroup('bottom_home', 'wn_bottom_home')}
             {renderUpcomingGroup('bottom_home', 'up_bottom_home')}
+            {activeHomeProductsPlacement === 'bottom_home' &&
+              renderHomeProductsSection('hp_bottom_home')}
           </div>
         )}
-
         {activeTab === 'library' && (
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6">
             <div className="space-y-2.5">
@@ -4159,63 +4186,63 @@ function MuzakkiratiPlatformContent() {
                 </div>
 
                 <div className="md:col-span-3">
-<select
-  value={selectedGrade}
-  onChange={(e) => setSelectedGrade(e.target.value)}
-  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 outline-none"
->
-  <option value="all">جميع الصفوف الدراسية</option>
-  {(() => {
-    const activeStageObj = normalizedStages.find(
-      (s) => String(s.id) === String(selectedStage)
-    );
-    const activeStageName = safeText(activeStageObj?.name).trim().toLowerCase();
+                  <select
+                    value={selectedGrade}
+                    onChange={(e) => setSelectedGrade(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 outline-none"
+                  >
+                    <option value="all">جميع الصفوف الدراسية</option>
+                    {(() => {
+                      const activeStageObj = normalizedStages.find(
+                        (s) => String(s.id) === String(selectedStage)
+                      );
+                      const activeStageName = safeText(activeStageObj?.name).trim().toLowerCase();
 
-    const matchingGrades = normalizedGrades.filter((gr) => {
-      if (selectedStage === 'all') return true;
-      const gStageId = String(gr?.stageId || '').trim();
-      const gStageName = safeText(gr?.stageName || gr?.stage).trim().toLowerCase();
+                      const matchingGrades = normalizedGrades.filter((gr) => {
+                        if (selectedStage === 'all') return true;
+                        const gStageId = String(gr?.stageId || '').trim();
+                        const gStageName = safeText(gr?.stageName || gr?.stage).trim().toLowerCase();
 
-      if (gStageId && gStageId === String(selectedStage).trim()) return true;
-      if (
-        activeStageName &&
-        gStageName &&
-        (gStageName === activeStageName ||
-          gStageName.includes(activeStageName) ||
-          activeStageName.includes(gStageName))
-      ) {
-        return true;
-      }
+                        if (gStageId && gStageId === String(selectedStage).trim()) return true;
+                        if (
+                          activeStageName &&
+                          gStageName &&
+                          (gStageName === activeStageName ||
+                            gStageName.includes(activeStageName) ||
+                            activeStageName.includes(gStageName))
+                        ) {
+                          return true;
+                        }
 
-      const linkedByProduct = visibleProducts.some(
-        (p) =>
-          String(p?.stageId || '').trim() === String(selectedStage).trim() &&
-          String(p?.gradeId || '').trim() === String(gr?.id || '').trim()
-      );
-      if (linkedByProduct) return true;
+                        const linkedByProduct = visibleProducts.some(
+                          (p) =>
+                            String(p?.stageId || '').trim() === String(selectedStage).trim() &&
+                            String(p?.gradeId || '').trim() === String(gr?.id || '').trim()
+                        );
+                        if (linkedByProduct) return true;
 
-      if (!gStageId && !gStageName) {
-        const gName = safeText(gr?.name);
-        if (activeStageName.includes('إعداد') && gName.includes('الإعدادي')) return true;
-        if (activeStageName.includes('ثانو') && gName.includes('الثانوي')) return true;
-        if (activeStageName.includes('ابتد') && gName.includes('الابتدائي')) return true;
-      }
+                        if (!gStageId && !gStageName) {
+                          const gName = safeText(gr?.name);
+                          if (activeStageName.includes('إعداد') && gName.includes('الإعدادي')) return true;
+                          if (activeStageName.includes('ثانو') && gName.includes('الثانوي')) return true;
+                          if (activeStageName.includes('ابتد') && gName.includes('الابتدائي')) return true;
+                        }
 
-      return false;
-    });
+                        return false;
+                      });
 
-    const gradesToRender =
-      selectedStage !== 'all' && matchingGrades.length === 0
-        ? normalizedGrades
-        : matchingGrades;
+                      const gradesToRender =
+                        selectedStage !== 'all' && matchingGrades.length === 0
+                          ? normalizedGrades
+                          : matchingGrades;
 
-    return gradesToRender.map((gr) => (
-      <option key={gr.id} value={gr.id}>
-        {safeText(gr.name)}
-      </option>
-    ));
-  })()}
-</select>
+                      return gradesToRender.map((gr) => (
+                        <option key={gr.id} value={gr.id}>
+                          {safeText(gr.name)}
+                        </option>
+                      ));
+                    })()}
+                  </select>
                 </div>
               </div>
 
@@ -6651,72 +6678,132 @@ function MuzakkiratiPlatformContent() {
                   </div>
 
                   <h3 className="text-sm sm:text-base font-black text-slate-900">
-                    الشاشة الرئيسية وأحدث المذكرات والتثبيت
+                    الشاشة الرئيسية وأحدث المذكرات والترتيب ومكان الظهور
                   </h3>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      عدد المذكرات الظاهرة في الرئيسية
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={24}
-                      value={settings.homeLatestCount ?? 6}
-                      onChange={(e) =>
-                        setSettings({ ...settings, homeLatestCount: Number(e.target.value || 6) })
-                      }
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        عدد المذكرات الظاهرة في الرئيسية
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={24}
+                        value={settings.homeLatestCount ?? 6}
+                        onChange={(e) =>
+                          setSettings({ ...settings, homeLatestCount: Number(e.target.value || 6) })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        مكان ظهور قسم المذكرات بالرئيسية
+                      </label>
+                      <select
+                        value={settings.homeProductsPlacement || 'after_categories'}
+                        onChange={(e) =>
+                          setSettings({ ...settings, homeProductsPlacement: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-blue-50/50 font-bold text-xs text-blue-950"
+                      >
+                        <option value="top_home">أعلى الصفحة الرئيسية</option>
+                        <option value="after_hero">أسفل البانر الرئيسي</option>
+                        <option value="after_categories">أسفل الأقسام الدراسية</option>
+                        <option value="after_latest">أسفل قسم أحدث المذكرات</option>
+                        <option value="bottom_home">أسفل الصفحة الرئيسية</option>
+                      </select>
+                    </div>
                   </div>
 
-                  <div className="space-y-1.5 max-h-52 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="space-y-1.5 max-h-64 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                     <div className="text-xs font-black text-slate-700 mb-1">
-                      تثبيت مذكرات في المقدمة أو إضافتها للعرض بالرئيسية:
+                      ترتيب وتثبيت وعرض المذكرات على الصفحة الرئيسية:
                     </div>
-                    {visibleProducts.map((prod) => {
-                      const pinned = (settings.pinnedProductIds || []).includes(prod.id);
-                      const featured = (settings.homeFeaturedProductIds || []).includes(prod.id);
-                      return (
-                        <div
-                          key={prod.id}
-                          className="flex items-center justify-between gap-2 py-1 border-b border-slate-200/60 last:border-0"
-                        >
-                          <span className="text-xs font-bold text-slate-800 truncate">
-                            {prod.title}
-                          </span>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <label className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={pinned}
-                                onChange={(e) => {
-                                  const cur = settings.pinnedProductIds || [];
-                                  const next = e.target.checked
-                                    ? [...cur, prod.id]
-                                    : cur.filter((id) => id !== prod.id);
-                                  setSettings({ ...settings, pinnedProductIds: next });
-                                }}
-                              />
-                              <span>تثبيت</span>
-                            </label>
-                            <label className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={featured}
-                                onChange={(e) => {
-                                  const cur = settings.homeFeaturedProductIds || [];
-                                  const next = e.target.checked
-                                    ? [...cur, prod.id]
-                                    : cur.filter((id) => id !== prod.id);
-                                  setSettings({ ...settings, homeFeaturedProductIds: next });
-                                }}
-                              />
-                              <span>عرض</span>
-                            </label>
+                    {(() => {
+                      const customOrder = Array.isArray(settings.homeOrderIds)
+                        ? settings.homeOrderIds
+                        : [];
+                      const orderedList = [...visibleProducts].sort((a, b) => {
+                        const ia = customOrder.indexOf(a.id);
+                        const ib = customOrder.indexOf(b.id);
+                        if (ia === -1 && ib === -1) return 0;
+                        if (ia === -1) return 1;
+                        if (ib === -1) return -1;
+                        return ia - ib;
+                      });
+
+                      const moveHomeProduct = (idx, dir) => {
+                        const ids = orderedList.map((p) => p.id);
+                        const targetIdx = idx + dir;
+                        if (targetIdx < 0 || targetIdx >= ids.length) return;
+                        [ids[idx], ids[targetIdx]] = [ids[targetIdx], ids[idx]];
+                        setSettings({ ...settings, homeOrderIds: ids });
+                      };
+
+                      return orderedList.map((prod, idx) => {
+                        const pinned = (settings.pinnedProductIds || []).includes(prod.id);
+                        const featured = (settings.homeFeaturedProductIds || []).includes(prod.id);
+                        return (
+                          <div
+                            key={prod.id}
+                            className="flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg bg-white border border-slate-200/80 last:border-b"
+                          >
+                            <span className="text-xs font-bold text-slate-800 truncate flex-1">
+                              {idx + 1}. {prod.title}
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => moveHomeProduct(idx, -1)}
+                                className="p-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-35 cursor-pointer"
+                                title="تحريك لأعلى"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === orderedList.length - 1}
+                                onClick={() => moveHomeProduct(idx, 1)}
+                                className="p-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-35 cursor-pointer"
+                                title="تحريك لأسفل"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                              <label className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 cursor-pointer mr-1">
+                                <input
+                                  type="checkbox"
+                                  checked={pinned}
+                                  onChange={(e) => {
+                                    const cur = settings.pinnedProductIds || [];
+                                    const next = e.target.checked
+                                      ? [...cur, prod.id]
+                                      : cur.filter((id) => id !== prod.id);
+                                    setSettings({ ...settings, pinnedProductIds: next });
+                                  }}
+                                />
+                                <span>تثبيت</span>
+                              </label>
+                              <label className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={featured}
+                                  onChange={(e) => {
+                                    const cur = settings.homeFeaturedProductIds || [];
+                                    const next = e.target.checked
+                                      ? [...cur, prod.id]
+                                      : cur.filter((id) => id !== prod.id);
+                                    setSettings({ ...settings, homeFeaturedProductIds: next });
+                                  }}
+                                />
+                                <span>عرض</span>
+                              </label>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      });
+                    })()}
                   </div>
 
                   <div className="pt-3 border-t border-slate-100 space-y-2.5">
