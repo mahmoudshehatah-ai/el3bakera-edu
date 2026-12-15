@@ -4159,20 +4159,63 @@ function MuzakkiratiPlatformContent() {
                 </div>
 
                 <div className="md:col-span-3">
-                  <select
-                    value={selectedGrade}
-                    onChange={(e) => setSelectedGrade(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 outline-none"
-                  >
-                    <option value="all">جميع الصفوف الدراسية</option>
-                    {normalizedGrades
-                      .filter((g) => selectedStage === 'all' || g.stageId === selectedStage)
-                      .map((gr) => (
-                        <option key={gr.id} value={gr.id}>
-                          {gr.name}
-                        </option>
-                      ))}
-                  </select>
+<select
+  value={selectedGrade}
+  onChange={(e) => setSelectedGrade(e.target.value)}
+  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 outline-none"
+>
+  <option value="all">جميع الصفوف الدراسية</option>
+  {(() => {
+    const activeStageObj = normalizedStages.find(
+      (s) => String(s.id) === String(selectedStage)
+    );
+    const activeStageName = safeText(activeStageObj?.name).trim().toLowerCase();
+
+    const matchingGrades = normalizedGrades.filter((gr) => {
+      if (selectedStage === 'all') return true;
+      const gStageId = String(gr?.stageId || '').trim();
+      const gStageName = safeText(gr?.stageName || gr?.stage).trim().toLowerCase();
+
+      if (gStageId && gStageId === String(selectedStage).trim()) return true;
+      if (
+        activeStageName &&
+        gStageName &&
+        (gStageName === activeStageName ||
+          gStageName.includes(activeStageName) ||
+          activeStageName.includes(gStageName))
+      ) {
+        return true;
+      }
+
+      const linkedByProduct = visibleProducts.some(
+        (p) =>
+          String(p?.stageId || '').trim() === String(selectedStage).trim() &&
+          String(p?.gradeId || '').trim() === String(gr?.id || '').trim()
+      );
+      if (linkedByProduct) return true;
+
+      if (!gStageId && !gStageName) {
+        const gName = safeText(gr?.name);
+        if (activeStageName.includes('إعداد') && gName.includes('الإعدادي')) return true;
+        if (activeStageName.includes('ثانو') && gName.includes('الثانوي')) return true;
+        if (activeStageName.includes('ابتد') && gName.includes('الابتدائي')) return true;
+      }
+
+      return false;
+    });
+
+    const gradesToRender =
+      selectedStage !== 'all' && matchingGrades.length === 0
+        ? normalizedGrades
+        : matchingGrades;
+
+    return gradesToRender.map((gr) => (
+      <option key={gr.id} value={gr.id}>
+        {safeText(gr.name)}
+      </option>
+    ));
+  })()}
+</select>
                 </div>
               </div>
 
