@@ -961,7 +961,7 @@ function MuzakkiratiPlatformContent() {
   const activeHomeProductsPlacement = settings.homeProductsPlacement || 'after_categories';
 
   return (
-    <div dir="rtl" className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-[#f4f6fa] text-slate-900 font-sans flex flex-col text-xs sm:text-[15px]">
+    <div dir="rtl" className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[#f4f6fa] text-slate-900 font-sans flex flex-col text-xs sm:text-[15px]">
       {toast && <div className={`fixed bottom-4 right-3 left-3 sm:left-auto sm:right-5 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-2xl text-white text-xs sm:text-sm font-black border ${toast.type === 'error' ? 'bg-rose-600 border-rose-400' : 'bg-emerald-600 border-emerald-400'}`}><CheckCircle2 className="w-5 h-5 shrink-0" /><span>{toast.message}</span></div>}
 
       <div className="sticky top-0 z-40 w-full shadow-md">
@@ -974,13 +974,13 @@ function MuzakkiratiPlatformContent() {
             )}
           </div>
         )}
-        <header style={{ backgroundColor: safeText(settings.headerBgColor, '#ffffff') }} className="w-full backdrop-blur border-b border-amber-400/35 shadow-sm">
+        <header translate="no" style={{ backgroundColor: safeText(settings.headerBgColor, '#ffffff') }} className="w-full backdrop-blur border-b border-amber-400/35 shadow-sm">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-20 flex items-center justify-between gap-2 sm:gap-3">
             <div onClick={handleLogoSecretTap} className="flex items-center gap-2.5 cursor-pointer select-none min-w-0 flex-1 group">
               <img src={resolvedLogo} alt={safeText(settings.platformName)} className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl object-cover shadow-md ring-2 ring-amber-400/70 border border-slate-200 shrink-0" />
               <div className="min-w-0"><h1 className="text-sm sm:text-xl lg:text-[22px] font-black tracking-tight bg-gradient-to-l from-slate-950 via-[#0d2454] to-blue-700 bg-clip-text text-transparent leading-snug truncate">{safeText(settings.platformName)}</h1><p className="text-[11px] sm:text-xs text-slate-600 font-bold hidden sm:block truncate mt-0.5">{safeText(settings.platformTagline)}</p></div>
             </div>
-            {settings.headerSearchEnabled !== false && <form onSubmit={handleHeaderSearchSubmit} className="hidden xl:flex items-center relative w-52 shrink-0"><Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 pointer-events-none" /><input type="text" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); if (activeTab !== 'library' && e.target.value.trim()) navigateToTabWithHistory('library'); }} placeholder="بحث سريع عن مذكرة..." className="w-full pr-8 pl-7 py-1.5 rounded-xl bg-slate-100/90 border border-slate-200 text-xs font-bold outline-none" /></form>}
+            {settings.headerSearchEnabled !== false && <form onSubmit={handleHeaderSearchSubmit} className="hidden 2xl:flex items-center relative w-48 shrink-0"><Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 pointer-events-none" /><input type="text" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); if (activeTab !== 'library' && e.target.value.trim()) navigateToTabWithHistory('library'); }} placeholder="بحث سريع عن مذكرة..." className="w-full pr-8 pl-7 py-1.5 rounded-xl bg-slate-100/90 border border-slate-200 text-xs font-bold outline-none" /></form>}
             <nav className="hidden md:flex items-center gap-1 shrink-0">
               {[['home', 'الرئيسية'], ['library', 'المذكرات'], ['bundles', 'العروض'], ['track', 'الطلبات']].map(([id, lbl]) => (
                 <button key={id} type="button" onClick={() => navigateToTabWithHistory(id)} className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${activeTab === id ? 'bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'}`}>{lbl}{id === 'track' && isAdminAuthenticated && newOrdersCount > 0 && <span className="mr-1.5 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black">{newOrdersCount}</span>}</button>
