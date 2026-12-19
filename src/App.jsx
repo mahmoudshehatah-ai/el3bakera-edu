@@ -3026,7 +3026,12 @@ const nextOrderCouponObj = {
       Number(settings.deliveredRevenueRecorded || 0),
       deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0)
     );
-    await saveSettings({ ...settings, deliveredRevenueOffset: currentRawSum });
+await saveSettings({
+  ...settings,
+  deliveredRevenueOffset: currentRawSum,
+  deliveredCountRecorded: 0,
+  deliveredCounterReset: true,
+});
     showToast('✓ تم تصفير عدّاد مبلغ الطلبات المسلمة');
   };
 
