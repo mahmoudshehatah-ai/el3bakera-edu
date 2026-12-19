@@ -1142,11 +1142,14 @@ function MuzakkiratiPlatformContent() {
     return Math.max(0, baseAmount - Number(settings.deliveredRevenueOffset || 0));
   }, [deliveredOrders, settings.deliveredRevenueRecorded, settings.deliveredRevenueOffset]);
 
-  const deliveredOrdersDisplayCount = useMemo(() => {
-    const recordedCount = Number(settings.deliveredCountRecorded || 0);
-    return Math.max(recordedCount, deliveredOrders.length);
-  }, [deliveredOrders.length, settings.deliveredCountRecorded]);
-
+const deliveredOrdersDisplayCount = useMemo(() => {
+  const recordedCount = Number(settings.deliveredCountRecorded ?? 0);
+  if (settings.deliveredCounterReset === true) {
+    return recordedCount;
+  }
+  return Math.max(recordedCount, deliveredOrders.length);
+}, [deliveredOrders.length, settings.deliveredCountRecorded, settings.deliveredCounterReset]);
+  
   const isOrderNew = (ord) => {
     if (!ord || !ord.id) return false;
     if (seenOrderIds.includes(ord.id)) return false;
