@@ -1135,13 +1135,16 @@ function MuzakkiratiPlatformContent() {
     [cleanOrders]
   );
 
-  const deliveredRevenueTotal = useMemo(() => {
-    const recorded = Number(settings.deliveredRevenueRecorded || 0);
-    const currentVisibleSum = deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-    const baseAmount = Math.max(recorded, currentVisibleSum);
-    return Math.max(0, baseAmount - Number(settings.deliveredRevenueOffset || 0));
-  }, [deliveredOrders, settings.deliveredRevenueRecorded, settings.deliveredRevenueOffset]);
-
+const deliveredRevenueTotal = useMemo(() => {
+  if (settings.deliveredCounterReset === true) {
+    return 0;
+  }
+  const recorded = Number(settings.deliveredRevenueRecorded || 0);
+  const currentVisibleSum = deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+  const baseAmount = Math.max(recorded, currentVisibleSum);
+  return Math.max(0, baseAmount - Number(settings.deliveredRevenueOffset || 0));
+}, [deliveredOrders, settings.deliveredRevenueRecorded, settings.deliveredRevenueOffset, settings.deliveredCounterReset]);
+  
 const deliveredOrdersDisplayCount = useMemo(() => {
   if (settings.deliveredCounterReset === true) {
     return 0;
