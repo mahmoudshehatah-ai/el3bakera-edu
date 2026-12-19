@@ -2916,6 +2916,32 @@ const nextOrderCouponObj = {
       showToast(`حدث خطأ أثناء النشر: ${err?.message || 'حاول مرة أخرى'}`, 'error');
     }
   };
+  const handleResetDeliveredCounter = async () => {
+  const confirmed = window.confirm(
+    'هل أنت متأكد من تصفير عدّاد وإجمالي الطلبات المسلّمة؟ لن يتم حذف أي طلبات مسجلة.'
+  );
+  if (!confirmed) return;
+
+  const nextSettings = {
+    ...settings,
+    deliveredRevenueRecorded: 0,
+    deliveredCountRecorded: 0,
+  };
+
+  await saveSettings(nextSettings);
+
+  if (db) {
+    try {
+      await setDoc(
+        doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'settings', 'main'),
+        { deliveredRevenueRecorded: 0, deliveredCountRecorded: 0 },
+        { merge: true }
+      );
+    } catch {}
+  }
+
+  showToast('تم تصفير عدّاد وإجمالي الطلبات المسلّمة');
+};
 
   const handleDeleteDeliveredOrders = async () => {
     if (deliveredOrders.length === 0) {
