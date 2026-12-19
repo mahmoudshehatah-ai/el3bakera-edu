@@ -3268,6 +3268,37 @@ const nextOrderCouponObj = {
                   o.id === ord.id ? { ...o, status: newStatus } : o
                 );
                 setOrders(updated);
+                if (newStatus === 'تم التسليم للعميل') {
+  const targetCode = String(ord?.nextOrderCoupon || '').trim().toUpperCase();
+  const nextCoupons = coupons.map((cp) => {
+    const matchByCode = targetCode && String(cp.code || '').trim().toUpperCase() === targetCode;
+    const matchByOrder = cp.sourceOrderId && cp.sourceOrderId === ord.id;
+    if ((matchByCode || matchByOrder) && cp.pendingDelivery) {
+      return { ...cp, active: true, pendingDelivery: false };
+    }
+    return cp;
+  });
+
+  const activatedCoupon = nextCoupons.find((cp) => {
+    const matchByCode = targetCode && String(cp.code || '').trim().toUpperCase() === targetCode;
+    const matchByOrder = cp.sourceOrderId && cp.sourceOrderId === ord.id;
+    return (matchByCode || matchByOrder) && cp.active === true;
+  });
+
+  if (activatedCoupon) {
+    setCoupons(nextCoupons);
+    await idbSet('coupons_v5', nextCoupons);
+    if (db) {
+      try {
+        await setDoc(
+          doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', activatedCoupon.id),
+          { active: true, pendingDelivery: false },
+          { merge: true }
+        );
+      } catch {}
+    }
+  }
+}
                 if (db) {
                   await setDoc(
                     doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', ord.id),
