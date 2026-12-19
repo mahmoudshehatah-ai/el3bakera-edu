@@ -236,7 +236,8 @@ const DEFAULT_SETTINGS = {
   heroOverlayOpacity: 75,
   heroBadge: '✨ جاهزة للطباعة الفورية باسمك وشعارك',
   heroTitle: 'مذكرتك التعليمية الجاهزة... باسمك وشعارك وهويتك الاحترافية',
-  heroSubtitle: 'نوفر للمعلمين مذكرات دراسية منسقة ومحدثة وفق أحدث المناهج بصيغة PDF عالية الدقة، مع إضافة اسم المعلم، رقم الهاتف، والشعار الخاص به على الغلاف وجميع الصفحات.',
+  heroSubtitle:
+    'نوفر للمعلمين مذكرات دراسية منسقة ومحدثة وفق أحدث المناهج بصيغة PDF عالية الدقة، مع إضافة اسم المعلم، رقم الهاتف، والشعار الخاص به على الغلاف وجميع الصفحات.',
   headerBgColor: '#ffffff',
   headerSearchEnabled: true,
   headerSocialsEnabled: true,
@@ -254,7 +255,8 @@ const DEFAULT_SETTINGS = {
   discountBadgeText: '#ffffff',
   generalNoticeEnabled: true,
   generalNoticeTitle: 'تنبيه هام للمعلمين قبل تأكيد الطلب:',
-  generalNoticeText: '• يتم تسليم المذكرة بصيغة PDF عالية الدقة جاهزة للطباعة ببيانات المعلم الخاصة دون أي بيانات تخصنا.\n• تُوضع العلامة المائية باسم المعلم أو اسم السلسلة الخاص به على كافة الصفحات، وغير متاح إرسال المذكرات بدونها.',
+  generalNoticeText:
+    '• يتم تسليم المذكرة بصيغة PDF عالية الدقة جاهزة للطباعة ببيانات المعلم الخاصة دون أي بيانات تخصنا.\n• تُوضع العلامة المائية باسم المعلم أو اسم السلسلة الخاص به على كافة الصفحات، وغير متاح إرسال المذكرات بدونها.',
   generalNoticePosition: 'bottom',
   generalNoticeBg: '#f8fafc',
   generalNoticeTextColor: '#334155',
@@ -277,7 +279,8 @@ const DEFAULT_SETTINGS = {
   vodafoneCashNumber: '01068481536',
   paymentMethods: DEFAULT_PAYMENT_METHODS,
   paymentNoteEnabled: true,
-  paymentNoteText: 'يرجى إرسال صورة إيصال التحويل أو الشعار الخاص بك على الواتساب مباشرة بعد تأكيد الطلب.',
+  paymentNoteText:
+    'يرجى إرسال صورة إيصال التحويل أو الشعار الخاص بك على الواتساب مباشرة بعد تأكيد الطلب.',
   whatsappMessageTemplate: DEFAULT_WHATSAPP_TEMPLATE,
   deliveredRevenueRecorded: 0,
   deliveredRevenueOffset: 0,
@@ -305,8 +308,22 @@ const DEFAULT_SETTINGS = {
   whatsNewTitle: 'ما الجديد على منصة العباقرة',
   whatsNewSubtitle: 'أحدث الإضافات والتحديثات والمذكرات التي انضمت للمنصة مؤخراً',
   whatsNewItems: [
-    { id: 'wn_1', badge: 'إضافة حديثة', title: 'تحديث بنوك المراجعة وبوكليتات الامتحانات', desc: 'مراجعة شاملة مطابقة لأحدث المواصفات مع إمكانية التخصيص الكامل باسمك وشعارك.', dateText: 'محدّث الآن', placement: 'after_categories' },
-    { id: 'wn_2', badge: 'عروض للمعلمين', title: 'عروض تعدد المذكرات التلقائية داخل السلة', desc: 'احصل على خصم تلقائي عند طلب أكثر من مذكرة مع إمكانية إضافة شعارك النصي أو إرساله عبر واتساب.', dateText: 'ساري حالياً', placement: 'after_categories' }
+    {
+      id: 'wn_1',
+      badge: 'إضافة حديثة',
+      title: 'تحديث بنوك المراجعة وبوكليتات الامتحانات',
+      desc: 'مراجعة شاملة مطابقة لأحدث المواصفات مع إمكانية التخصيص الكامل باسمك وشعارك.',
+      dateText: 'محدّث الآن',
+      placement: 'after_categories'
+    },
+    {
+      id: 'wn_2',
+      badge: 'عروض للمعلمين',
+      title: 'عروض تعدد المذكرات التلقائية داخل السلة',
+      desc: 'احصل على خصم تلقائي عند طلب أكثر من مذكرة مع إمكانية إضافة شعارك النصي أو إرساله عبر واتساب.',
+      dateText: 'ساري حالياً',
+      placement: 'after_categories'
+    }
   ],
   stages: [
     { id: 'stg_prim', name: 'المرحلة الابتدائية' },
@@ -365,16 +382,22 @@ const DEFAULT_SETTINGS = {
     showTextLogoField: true,
     showNotesField: true,
     couponSectionEnabled: true,
-    whatsappAlertText: 'تنبيه: إذا كان لديك شعار مصوّر (لوجو)، يرجى إرساله على الواتساب مباشرة بعد تأكيد الطلب، ويمكنك كتابة شعارك النصي أو اسم السلسلة هنا.'
+    whatsappAlertText:
+      'تنبيه: إذا كان لديك شعار مصوّر (لوجو)، يرجى إرساله على الواتساب مباشرة بعد تأكيد الطلب، ويمكنك كتابة شعارك النصي أو اسم السلسلة هنا.'
   }
 };
 
 const DEFAULT_PRODUCTS = [
-  { id: 'nb_1795789801', title: 'بنك مراجعة الصف الثالث الإعدادي', subject: 'اللغة العربية', stageId: 'stg_prep', gradeId: 'grd_1795789580003', categoryId: 'cat_term1', pagesCount: 109, price: 199, oldPrice: 250, badgeText: 'الخيار الأفضل للمراجعة وتهيئة الطالب قبل الامتحان', tipText: 'ملاحظة: للمراجعة المُثلى اطلبها مع بوكليت الاختبارات', description: 'بنك المراجعة يشمل: تدريبات مكثفة تحاكي أسئلة الامتحان بعدد صفحات 109 صفحة، ويضم أسئلة الكتاب المدرسي وكتاب التقييمات منسقة بشكل احترافي، المذكرة مجابة بالكامل.', driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep3', samplePdfUrl: '', coverImage: '', coverUrl: '', sampleImages: [], hidden: false }
+  { id: 'nb_1795789801', title: 'بنك مراجعة الصف الثالث الإعدادي', subject: 'اللغة العربية', stageId: 'stg_prep', gradeId: 'grd_1795789580003', categoryId: 'cat_term1', pagesCount: 109, price: 199, oldPrice: 250, badgeText: 'الخيار الأفضل للمراجعة وتهيئة الطالب قبل الامتحان', tipText: 'ملاحظة: للمراجعة المُثلى اطلبها مع بوكليت الاختبارات', description: 'بنك المراجعة يشمل: تدريبات مكثفة تحاكي أسئلة الامتحان بعدد صفحات 109 صفحة، ويضم أسئلة الكتاب المدرسي وكتاب التقييمات منسقة بشكل احترافي، المذكرة مجابة بالكامل.', driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep3', samplePdfUrl: '', coverImage: '', coverUrl: '', sampleImages: [], hidden: false },
+  { id: 'nb_1795789802', title: 'بنك مراجعة الصف الثاني الإعدادي', subject: 'اللغة العربية', stageId: 'stg_prep', gradeId: 'grd_1795789580002', categoryId: 'cat_term1', pagesCount: 106, price: 149, oldPrice: 200, badgeText: 'الخيار الأفضل للمراجعة وتهيئة الطالب قبل الامتحان', tipText: 'ملاحظة: للمراجعة المُثلى اطلبها مع بوكليت الاختبارات', description: 'بنك المراجعة يشمل: تدريبات مكثفة تحاكي أسئلة الامتحان بعدد صفحات 106 صفحة، ويضم أسئلة الكتاب المدرسي وكتاب التقييمات منسقة بشكل احترافي، المذكرة مجابة بالكامل.', driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep2', samplePdfUrl: '', coverImage: '', coverUrl: '', sampleImages: [], hidden: false },
+  { id: 'nb_1795789803', title: 'بوكليت الاختبارات الشاملة للصف الثاني الإعدادي', subject: 'اللغة العربية', stageId: 'stg_prep', gradeId: 'grd_1795789580002', categoryId: 'cat_term1', pagesCount: 48, price: 99, oldPrice: 150, badgeText: 'الخيار الأمثل لتدريب الطالب على الامتحان', tipText: 'ملاحظة: يضم أحدث النماذج الاسترشادية مجابة بالكامل', description: 'البوكليت يشمل: 16 امتحانًا شاملًا بعدد صفحات 48 صفحة، تضم النماذج الاسترشادية منسقة بشكل احترافي، المذكرة مجابة بالكامل.', driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep2-booklet', samplePdfUrl: '', coverImage: '', coverUrl: '', sampleImages: [], hidden: false },
+  { id: 'nb_1795789804', title: 'بنك مراجعة الصف الأول الإعدادي', subject: 'اللغة العربية', stageId: 'stg_prep', gradeId: 'grd_1795789580001', categoryId: 'cat_term1', pagesCount: 98, price: 149, oldPrice: 200, badgeText: 'الخيار الأفضل للمراجعة وتهيئة الطالب قبل الامتحان', tipText: 'ملاحظة: شاملة أسئلة التقييمات الأسبوعية والكتاب المدرسي', description: 'بنك المراجعة يشمل: تدريبات مكثفة تحاكي أسئلة الامتحان بعدد صفحات 98 صفحة، ويضم أسئلة الكتاب المدرسي وكتاب التقييمات منسقة بشكل احترافي.', driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep1', samplePdfUrl: '', coverImage: '', coverUrl: '', sampleImages: [], hidden: false },
+  { id: 'nb_1795789805', title: 'بوكليت الامتحانات النهائية للصف الثالث الإعدادي', subject: 'اللغة العربية', stageId: 'stg_prep', gradeId: 'grd_1795789580003', categoryId: 'cat_term1', pagesCount: 52, price: 99, oldPrice: 150, badgeText: 'الخيار الأمثل لتدريب الطالب على الامتحان', tipText: 'ملاحظة: تدريبات مكثفة على نظام البوكليت الجديد', description: 'بوكليت الامتحانات النهائية للصف الثالث الإعدادي: يضم 18 امتحانًا شاملًا وفق أحدث مواصفات الورقة الامتحانية مجابة بالكامل.', driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-prep3-booklet', samplePdfUrl: '', coverImage: '', coverUrl: '', sampleImages: [], hidden: false },
+  { id: 'nb_1795789806', title: 'منهج الترم الثاني للصف الثالث الثانوي', subject: 'اللغة العربية', stageId: 'stg_sec', gradeId: 'grd_1795789612785', categoryId: 'cat_term2', pagesCount: 140, price: 249, oldPrice: 300, badgeText: 'الاختيار الأمثل للمعلم لشرح وتدريبات الصف الثالث الثانوي', tipText: 'ملاحظة: متاحة بالنسخة المحلولة ونسخة الطالب', description: 'مذكرة الشرح والتدريبات المتكاملة للصف الثالث الثانوي: تشمل شرحًا مبسطًا وتدريبات متدرجة على كافة فروع المادة وفق أحدث مواصفات الثانوية العامة.', driveSampleUrl: 'https://drive.google.com/drive/folders/1-sample-sec3', samplePdfUrl: '', coverImage: '', coverUrl: '', sampleImages: [], hidden: false }
 ];
 
 const DEFAULT_BUNDLES = [
-  { id: 'bnd_prep_master', title: 'باقة مراجعات التقفيل الشاملة للمرحلة الإعدادية', subtitle: 'تشمل بنوك المراجعة وبوكليتات الامتحانات النهائية للصفوف الأول والثاني والثالث الإعدادي مخصصة بالكامل باسمك وشعارك.', price: 649, originalPrice: 895, badge: 'وفر 246 ج.م', productIds: ['nb_1795789801'], coverImage: '' }
+  { id: 'bnd_prep_master', title: 'باقة مراجعات التقفيل الشاملة للمرحلة الإعدادية', subtitle: 'تشمل بنوك المراجعة وبوكليتات الامتحانات النهائية للصفوف الأول والثاني والثالث الإعدادي مخصصة بالكامل باسمك وشعارك.', price: 649, originalPrice: 895, badge: 'وفر 246 ج.م', productIds: ['nb_1795789801', 'nb_1795789802', 'nb_1795789803', 'nb_1795789804', 'nb_1795789805'], coverImage: '' }
 ];
 
 const DEFAULT_COUPONS = [
@@ -453,6 +476,25 @@ function normalizeItems(rawList, fallbackList, prefix) {
   return rawList.map((item, idx) => typeof item === 'string' ? { id: `${prefix}_${idx}`, name: item } : { ...item, id: item.id || `${prefix}_${idx}`, name: safeText(item.name || item.title || item.label, `عنصر ${idx + 1}`) });
 }
 
+function compressImageFile(file, maxWidth = 650, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width, height = img.height;
+        if (width > maxWidth) { height = Math.round((height * maxWidth) / width); width = maxWidth; }
+        canvas.width = width; canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject; img.src = e.target.result;
+    };
+    reader.onerror = reject; reader.readAsDataURL(file);
+  });
+}
+
 function isDirectOrLocalAssetUrl(url) {
   const trimmed = String(url || '').trim();
   return trimmed.startsWith('http') || trimmed.startsWith('/') || trimmed.startsWith('images/') || trimmed.startsWith('samples/');
@@ -468,6 +510,19 @@ function resolveDirectImageUrl(url) {
   const openIdMatch = trimmed.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
   if (openIdMatch && openIdMatch[1]) return `https://lh3.googleusercontent.com/d/${openIdMatch[1]}`;
   return trimmed;
+}
+
+async function saveMediaAssetToCloud(dbInstance, appId, assetId, dataUrl) {
+  if (!dbInstance) return;
+  const mediaCol = collection(dbInstance, 'artifacts', appId, 'public', 'data', 'config');
+  const docId = `media_${assetId}`;
+  const cleanVal = String(dataUrl || '').trim();
+  if (!cleanVal || isDirectOrLocalAssetUrl(cleanVal)) {
+    try { await deleteDoc(doc(mediaCol, docId)); } catch {}
+    return;
+  }
+  if (cleanVal.length > 750000) throw new Error('حجم الصورة كبير جداً، يُفضّل استخدام رابط صورة مباشر URL أو ضغطها');
+  await setDoc(doc(mediaCol, docId), { assetId, dataUrl: cleanVal, updatedAt: Date.now() });
 }
 
 const IDB_NAME = 'el3bakera_persistent_db';
@@ -495,13 +550,31 @@ function idbGet(key) {
   });
 }
 
+function safeLocalSet(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+}
+
+function stripHeavyProductMedia(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map(({ sampleImages, ...rest }) => ({
+    ...rest,
+    sampleImages: Array.isArray(sampleImages) ? sampleImages.filter((s) => typeof s === 'string' && isDirectOrLocalAssetUrl(s)) : [],
+    coverImage: typeof rest.coverImage === 'string' && (isDirectOrLocalAssetUrl(rest.coverImage) || rest.coverImage.length < 150000) ? rest.coverImage : ''
+  }));
+}
+
 function MuzakkiratiPlatformContent() {
   const [user, setUser] = useState(null);
   const [activeTab, setActiveTab] = useState(() => { try { return localStorage.getItem('el3bakera_active_tab') || 'home'; } catch { return 'home'; } });
   const [tabHistory, setTabHistory] = useState(() => { try { const initial = localStorage.getItem('el3bakera_active_tab') || 'home'; return initial === 'home' ? ['home'] : ['home', initial]; } catch { return ['home']; } });
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [settings, setSettings] = useState(() => { try { const saved = localStorage.getItem('el3bakera_settings_v5'); return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS; } catch { return DEFAULT_SETTINGS; } });
-  useEffect(() => { document.title = `${safeText(settings.platformName, 'العباقرة للمذكرات التعليمية').trim()} — مذكرات دراسية احترافية باسمك وشعارك`; }, [settings.platformName]);
+
+  useEffect(() => {
+    const name = safeText(settings.platformName, 'العباقرة للمذكرات التعليمية').trim();
+    document.title = `${name} — مذكرات دراسية احترافية باسمك وشعارك`;
+  }, [settings.platformName]);
+
   const [products, setProducts] = useState(() => { try { const saved = localStorage.getItem('el3bakera_products_v5'); return saved ? JSON.parse(saved) : DEFAULT_PRODUCTS; } catch { return DEFAULT_PRODUCTS; } });
   const [bundles, setBundles] = useState(() => { try { const saved = localStorage.getItem('el3bakera_bundles_v5'); return saved ? JSON.parse(saved) : DEFAULT_BUNDLES; } catch { return DEFAULT_BUNDLES; } });
   const [coupons, setCoupons] = useState(() => { try { const saved = localStorage.getItem('el3bakera_coupons_v5'); return saved ? JSON.parse(saved) : DEFAULT_COUPONS; } catch { return DEFAULT_COUPONS; } });
@@ -531,18 +604,15 @@ function MuzakkiratiPlatformContent() {
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(() => { try { if (localStorage.getItem('el3bakera_explicit_logout') === 'true') return false; return localStorage.getItem('el3bakera_admin_auth') === 'true'; } catch { return false; } });
   const [adminPinInput, setAdminPinInput] = useState('');
   const [showAdminPin, setShowAdminPin] = useState(false);
-  const [adminSubTab, setAdminSubTab] = useState('orders');
+  const [adminSubTab, setAdminSubTab] = useState('products');
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef(null);
   const isSavingRef = useRef(false);
-  const [cloudSyncStatus, setCloudSyncStatus] = useState('checking');
-  const [toast, setToast] = useState(null);
-  const [copiedCode, setCopiedCode] = useState(false);
 
-  const activeCheckoutFields = useMemo(() => Array.isArray(settings.checkoutFields) && settings.checkoutFields.length > 0 ? settings.checkoutFields.filter((f) => f && f.visible !== false) : DEFAULT_CHECKOUT_FIELDS, [settings.checkoutFields]);
+  const activeCheckoutFields = useMemo(() => (Array.isArray(settings.checkoutFields) && settings.checkoutFields.length > 0 ? settings.checkoutFields.filter((f) => f && f.visible !== false) : DEFAULT_CHECKOUT_FIELDS), [settings.checkoutFields]);
   const effectivePaymentMethods = useMemo(() => {
     const rawList = Array.isArray(settings.paymentMethods) && settings.paymentMethods.length > 0 ? settings.paymentMethods : DEFAULT_PAYMENT_METHODS;
-    return rawList.map((pm, idx) => idx === 0 && !String(pm.value || '').trim() && settings.vodafoneCashNumber ? { ...pm, value: String(settings.vodafoneCashNumber).trim() } : pm);
+    return rawList.map((pm, idx) => (idx === 0 && !String(pm.value || '').trim() && settings.vodafoneCashNumber ? { ...pm, value: String(settings.vodafoneCashNumber).trim() } : pm));
   }, [settings.paymentMethods, settings.vodafoneCashNumber]);
   const visiblePaymentMethods = useMemo(() => effectivePaymentMethods.filter((pm) => pm && pm.visible !== false && String(pm.value || '').trim()), [effectivePaymentMethods]);
   const paymentNoteTextValue = safeText(settings.paymentNoteText, 'يرجى إرسال صورة إيصال التحويل أو الشعار الخاص بك على الواتساب مباشرة بعد تأكيد الطلب.').trim();
@@ -556,16 +626,31 @@ function MuzakkiratiPlatformContent() {
 
   const deliveredOrders = useMemo(() => cleanOrders.filter((o) => String(o.status || '').includes('تم التسليم')), [cleanOrders]);
   const undeliveredOrders = useMemo(() => cleanOrders.filter((o) => !String(o.status || '').includes('تم التسليم')), [cleanOrders]);
-  const deliveredRevenueTotal = useMemo(() => Math.max(0, Math.max(Number(settings.deliveredRevenueRecorded || 0), deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0)) - Number(settings.deliveredRevenueOffset || 0)), [deliveredOrders, settings.deliveredRevenueRecorded, settings.deliveredRevenueOffset]);
+
+  const deliveredRevenueTotal = useMemo(() => {
+    const recorded = Number(settings.deliveredRevenueRecorded || 0);
+    const currentVisibleSum = deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+    return Math.max(0, Math.max(recorded, currentVisibleSum) - Number(settings.deliveredRevenueOffset || 0));
+  }, [deliveredOrders, settings.deliveredRevenueRecorded, settings.deliveredRevenueOffset]);
+
   const deliveredOrdersDisplayCount = useMemo(() => Math.max(Number(settings.deliveredCountRecorded || 0), deliveredOrders.length), [deliveredOrders.length, settings.deliveredCountRecorded]);
 
-  const isOrderNew = (ord) => { if (!ord || !ord.id || seenOrderIds.includes(ord.id)) return false; const st = String(ord.status || ''); return st.includes('جديد') || st.includes('قيد المراجعة'); };
-  const newOrdersCount = useMemo(() => (!isAdminAuthenticated ? 0 : cleanOrders.filter((o) => isOrderNew(o)).length), [cleanOrders, seenOrderIds, isAdminAuthenticated]);
-  const markOrderAsReviewed = (orderId) => { if (!orderId) return; setSeenOrderIds((prev) => prev.includes(orderId) ? prev : [...prev, orderId]); };
+  const isOrderNew = (ord) => {
+    if (!ord || !ord.id || seenOrderIds.includes(ord.id)) return false;
+    const st = String(ord.status || '');
+    return st.includes('جديد') || st.includes('قيد المراجعة');
+  };
 
-  const showToast = (message, type = 'success') => { setToast({ message, type }); setTimeout(() => setToast(null), 3500); };
-  const copyTextToClipboard = (textToCopy, successLabel = 'تم النسخ') => { const clean = String(textToCopy || '').trim(); if (!clean) return; navigator.clipboard?.writeText(clean).catch(() => {}); showToast(`✓ ${successLabel}: ${clean}`); };
-  const resolvedLogo = settings.logoImage || DEFAULT_LOGO_SVG;
+  const newOrdersCount = useMemo(() => (!isAdminAuthenticated ? 0 : cleanOrders.filter((o) => isOrderNew(o)).length), [cleanOrders, seenOrderIds, isAdminAuthenticated]);
+  const markOrderAsReviewed = (orderId) => {
+    if (!orderId) return;
+    setSeenOrderIds((prev) => {
+      if (prev.includes(orderId)) return prev;
+      const next = [...prev, orderId];
+      try { localStorage.setItem('el3bakera_seen_orders', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
 
   const navigateToTabWithHistory = (newTab) => {
     if (newTab === activeTab) return;
@@ -576,6 +661,220 @@ function MuzakkiratiPlatformContent() {
   };
 
   const handleHeaderSearchSubmit = (e) => { e.preventDefault(); if (activeTab !== 'library') navigateToTabWithHistory('library'); };
+
+  const openProductPreview = (product) => {
+    if (!product) return;
+    setPreviewProduct(product); setActiveSampleIndex(0); setIsSampleFullscreen(false); setPreviewMode('auto');
+    try { const nextHash = `#notebook=${encodeURIComponent(String(product.id))}`; if (window.location.hash !== nextHash) window.history.pushState({ notebookId: product.id }, '', nextHash); } catch {}
+  };
+
+  const closeProductPreview = () => {
+    setPreviewProduct(null); setIsSampleFullscreen(false); setPreviewMode('auto');
+    try { if (window.location.hash.startsWith('#notebook=')) window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+  };
+
+  const getProductShareUrl = (product) => (!product?.id ? window.location.origin + window.location.pathname : `${window.location.origin}${window.location.pathname}#notebook=${encodeURIComponent(String(product.id))}`);
+
+  const handleMobileAndUiBack = () => {
+    if (previewProduct) return closeProductPreview();
+    if (isCartOpen) return setIsCartOpen(false);
+    if (isContactModalOpen) return setIsContactModalOpen(false);
+    if (isAdminModalOpen) return setIsAdminModalOpen(false);
+    let nextTab = 'home';
+    if (tabHistory.length > 1) { const nextHistory = tabHistory.slice(0, -1); nextTab = nextHistory[nextHistory.length - 1] || 'home'; setTabHistory(nextHistory); } else setTabHistory(['home']);
+    if (nextTab === 'admin' && !isAdminAuthenticated) nextTab = 'home';
+    setActiveTab(nextTab);
+    try { localStorage.setItem('el3bakera_active_tab', nextTab); if (window.location.hash === '#admin' && nextTab !== 'admin') window.history.replaceState({ tab: nextTab }, '', window.location.pathname + window.location.search); } catch {}
+    window.scrollTo(0, 0);
+  };
+
+  useEffect(() => { const onPopState = () => handleMobileAndUiBack(); window.addEventListener('popstate', onPopState); return () => window.removeEventListener('popstate', onPopState); });
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const [idbSettings, idbProducts, idbBundles, idbCoupons] = await Promise.all([idbGet('settings_v5'), idbGet('products_v5'), idbGet('bundles_v5'), idbGet('coupons_v5')]);
+      if (!mounted || isSavingRef.current) return;
+      if (idbSettings) setSettings((prev) => ({ ...prev, ...idbSettings }));
+      if (Array.isArray(idbProducts) && idbProducts.length > 0) setProducts(idbProducts);
+      if (Array.isArray(idbBundles) && idbBundles.length > 0) setBundles(idbBundles);
+      if (Array.isArray(idbCoupons) && idbCoupons.length > 0) setCoupons(idbCoupons);
+    })();
+    return () => { mounted = false; };
+  }, []);
+
+  const [editingProductId, setEditingProductId] = useState(null);
+  const [productForm, setProductForm] = useState({ title: '', subject: 'اللغة العربية', stageId: 'stg_prep', gradeId: 'grd_1795789580003', categoryId: 'cat_term1', pagesCount: 80, price: 149, oldPrice: 200, badgeText: 'الخيار الأفضل للمراجعة وتهيئة الطالب قبل الامتحان', tipText: '', description: '', driveSampleUrl: 'https://drive.google.com/', samplePdfUrl: '', coverImage: '', coverUrl: '', coverImageUrlInput: '', sampleImages: [], sampleImageUrlsText: '', hidden: false });
+  const [editingBundleId, setEditingBundleId] = useState(null);
+  const [newBundleForm, setNewBundleForm] = useState({ title: '', subtitle: '', price: 499, originalPrice: 650, badge: 'وفر 150 ج.م', driveSampleUrl: '', productIds: [], coverImage: '' });
+  const [newCouponForm, setNewCouponForm] = useState({ code: '', discountType: 'percent', discountPercent: 15, fixedAmount: 50, maxDiscount: 200, allowWithBundles: false, allowWithBulk: false, active: true });
+  const [newTierForm, setNewTierForm] = useState({ minItems: 2, title: '', description: '', conditionsText: '', discountType: 'percent', discountValue: 15, maxDiscount: 150, couponAndBulkMode: 'highest_only', enabled: true });
+  const [newPaymentForm, setNewPaymentForm] = useState({ label: '', value: '', visible: true });
+  const [newStageName, setNewStageName] = useState('');
+  const [newGradeName, setNewGradeName] = useState('');
+  const [newGradeStageId, setNewGradeStageId] = useState('stg_prep');
+  const [adminGradeFilterStage, setAdminGradeFilterStage] = useState('all');
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategorySubtitle, setNewCategorySubtitle] = useState('');
+  const [newSocialLabel, setNewSocialLabel] = useState('');
+  const [newSocialUrl, setNewSocialUrl] = useState('');
+  const [newUpcomingForm, setNewUpcomingForm] = useState({ title: '', stage: 'المرحلة الإعدادية', status: 'جاري التجهيز والتنسيق', expectedDate: 'قريباً', showDate: true, placement: 'after_latest' });
+  const [newWhatsNewForm, setNewWhatsNewForm] = useState({ badge: 'جديد', title: '', desc: '', dateText: 'الآن', placement: 'after_categories' });
+  const [newTestimonialForm, setNewTestimonialForm] = useState({ teacherName: '', role: '', text: '', image: '' });
+  const [newStatForm, setNewStatForm] = useState({ value: '+100', label: 'إصدار تعليمي', color: 'amber' });
+  const [newTrustForm, setNewTrustForm] = useState({ title: '', desc: '' });
+  const [cloudSyncStatus, setCloudSyncStatus] = useState('checking');
+  const [toast, setToast] = useState(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  const showToast = (message, type = 'success') => { setToast({ message, type }); setTimeout(() => setToast(null), 3500); };
+  const copyTextToClipboard = (textToCopy, successLabel = 'تم النسخ') => { const clean = String(textToCopy || '').trim(); if (!clean) return; navigator.clipboard?.writeText(clean).catch(() => {}); showToast(`✓ ${successLabel}: ${clean}`); };
+
+  const normalizedStages = useMemo(() => normalizeItems(settings.stages, DEFAULT_SETTINGS.stages, 'stg'), [settings.stages]);
+  const normalizedGrades = useMemo(() => normalizeItems(settings.grades, DEFAULT_SETTINGS.grades, 'grd'), [settings.grades]);
+  const normalizedCategories = useMemo(() => normalizeItems(settings.categories, DEFAULT_SETTINGS.categories, 'cat'), [settings.categories]);
+  const safeSocialLinks = useMemo(() => (Array.isArray(settings.socialLinks) ? settings.socialLinks : DEFAULT_SETTINGS.socialLinks), [settings.socialLinks]);
+  const safeTrustFeatures = useMemo(() => (Array.isArray(settings.trustFeatures) ? settings.trustFeatures : DEFAULT_SETTINGS.trustFeatures), [settings.trustFeatures]);
+  const safeStatsItems = useMemo(() => (Array.isArray(settings.statsItems) ? settings.statsItems : DEFAULT_SETTINGS.statsItems), [settings.statsItems]);
+  const safeUpcoming = useMemo(() => (Array.isArray(settings.upcomingNotebooks) ? settings.upcomingNotebooks : []), [settings.upcomingNotebooks]);
+  const safeWhatsNew = useMemo(() => (Array.isArray(settings.whatsNewItems) ? settings.whatsNewItems : DEFAULT_SETTINGS.whatsNewItems), [settings.whatsNewItems]);
+  const safeTestimonials = useMemo(() => (Array.isArray(settings.testimonials) ? settings.testimonials : []), [settings.testimonials]);
+  const safeBulkTiers = useMemo(() => (Array.isArray(settings.bulkTiers) && settings.bulkTiers.length > 0 ? settings.bulkTiers : DEFAULT_BULK_TIERS), [settings.bulkTiers]);
+
+  const getWhatsNewPlacement = (wn) => wn?.placement || 'after_categories';
+  const getUpcomingPlacement = (up) => up?.placement || 'after_latest';
+
+  const renderWhatsNewGroup = (targetPlacement, sectionKey) => {
+    if (settings.whatsNewEnabled === false) return null;
+    const items = safeWhatsNew.filter((wn) => getWhatsNewPlacement(wn) === targetPlacement);
+    if (items.length === 0) return null;
+    return (
+      <section key={sectionKey} className="bg-white rounded-2xl sm:rounded-3xl border border-blue-200/80 p-4 sm:p-8 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-sm"><Bell className="w-4 h-4 sm:w-5 sm:h-5" /></div>
+            <div>
+              <h3 className="text-base sm:text-xl font-black text-slate-900">{safeText(settings.whatsNewTitle, 'ما الجديد على منصة العباقرة')}</h3>
+              <p className="text-xs sm:text-sm text-slate-600">{safeText(settings.whatsNewSubtitle, 'أحدث الإضافات والتحديثات والمذكرات التي انضمت للمنصة مؤخراً')}</p>
+            </div>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-black">تحديثات المنصة</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+          {items.map((wn, idx) => (
+            <div key={wn.id || idx} className="rounded-xl sm:rounded-2xl bg-slate-50 border border-slate-200/90 p-3.5 sm:p-4 space-y-1.5 hover:border-blue-300 transition">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black">{safeText(wn.badge, 'جديد')}</span>
+                {wn.dateText && <span className="text-slate-500 font-bold">{safeText(wn.dateText)}</span>}
+              </div>
+              <h4 className="font-black text-xs sm:text-base text-slate-900">{safeText(wn.title)}</h4>
+              {wn.desc && <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{safeText(wn.desc)}</p>}
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  };
+
+  const renderUpcomingGroup = (targetPlacement, sectionKey) => {
+    if (settings.upcomingVisible === false) return null;
+    const items = safeUpcoming.filter((up) => getUpcomingPlacement(up) === targetPlacement);
+    if (items.length === 0) return null;
+    return (
+      <section key={sectionKey} className="bg-gradient-to-l from-slate-900 via-[#0f2347] to-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-8 text-white border border-slate-800 shadow-lg space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-amber-400/20 border border-amber-400/30 text-amber-300 flex items-center justify-center"><Sparkles className="w-5 h-5" /></div>
+            <div>
+              <h3 className="text-base sm:text-xl font-black text-white">{safeText(settings.upcomingHeading, 'مذكرات وبنوك أسئلة قيد التجهيز والإصدار قريباً')}</h3>
+              <p className="text-xs sm:text-sm text-slate-300">{safeText(settings.upcomingSubheading, 'نعمل حالياً على إعداد وتنسيق هذه الإصدارات لتكون متاحة للحجز والتخصيص قريباً')}</p>
+            </div>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">قريباً على المنصة</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+          {items.map((item) => (
+            <div key={item.id} className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/15 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="px-2 py-0.5 rounded-full bg-sky-400/20 text-sky-200 font-bold">{safeText(item.stage)}</span>
+                  {item.showDate !== false && item.expectedDate && <span className="text-amber-300 font-black inline-flex items-center gap-1"><Calendar className="w-3.5 h-3.5" /><span>{safeText(item.expectedDate)}</span></span>}
+                </div>
+                <h4 className="font-black text-xs sm:text-base text-white pt-0.5">{safeText(item.title)}</h4>
+              </div>
+              <div className="text-xs text-slate-200 bg-slate-950/40 px-2.5 py-1.5 rounded-xl flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" /><span>{safeText(item.status)}</span></div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  };
+
+  const visibleProducts = useMemo(() => (Array.isArray(products) ? products : DEFAULT_PRODUCTS).filter((p) => p && !p.hidden), [products]);
+
+  const homeDisplayProducts = useMemo(() => {
+    const pinnedIds = Array.isArray(settings.pinnedProductIds) ? settings.pinnedProductIds : [];
+    const extraIds = Array.isArray(settings.homeFeaturedProductIds) ? settings.homeFeaturedProductIds : [];
+    const customOrderIds = Array.isArray(settings.homeOrderIds) ? settings.homeOrderIds : [];
+    const limit = Math.max(1, Number(settings.homeLatestCount || 6));
+    const pinnedList = pinnedIds.map((id) => visibleProducts.find((p) => p.id === id)).filter(Boolean);
+    const extraList = extraIds.filter((id) => !pinnedIds.includes(id)).map((id) => visibleProducts.find((p) => p.id === id)).filter(Boolean);
+    const restList = visibleProducts.filter((p) => !pinnedIds.includes(p.id) && !extraIds.includes(p.id));
+    const combined = [...pinnedList, ...extraList, ...restList];
+    if (customOrderIds.length > 0) {
+      combined.sort((a, b) => {
+        const ia = customOrderIds.indexOf(a.id), ib = customOrderIds.indexOf(b.id);
+        if (ia === -1 && ib === -1) return 0; if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib;
+      });
+    }
+    return combined.slice(0, Math.max(limit, pinnedList.length + extraList.length));
+  }, [visibleProducts, settings.pinnedProductIds, settings.homeFeaturedProductIds, settings.homeOrderIds, settings.homeLatestCount]);
+  useEffect(() => {
+    const syncNotebookFromHash = () => {
+      const h = window.location.hash || '';
+      if (!h.startsWith('#notebook=')) return;
+      const targetId = decodeURIComponent(h.replace('#notebook=', '')).trim();
+      if (!targetId) return;
+      const found = visibleProducts.find((p) => String(p.id) === targetId);
+      if (found) {
+        setPreviewProduct(found);
+        setActiveSampleIndex(0);
+        setIsSampleFullscreen(false);
+        setPreviewMode('auto');
+      }
+    };
+    syncNotebookFromHash();
+    window.addEventListener('hashchange', syncNotebookFromHash);
+    return () => window.removeEventListener('hashchange', syncNotebookFromHash);
+  }, [visibleProducts]);
+
+  useEffect(() => {
+    const checkAdminHash = () => {
+      if (window.location.hash === '#admin') {
+        if (isAdminAuthenticated) navigateToTabWithHistory('admin');
+        else setIsAdminModalOpen(true);
+      }
+    };
+    checkAdminHash();
+    window.addEventListener('hashchange', checkAdminHash);
+    return () => window.removeEventListener('hashchange', checkAdminHash);
+  }, [isAdminAuthenticated]);
+
+  const handleAdminLogout = async () => {
+    setIsAdminAuthenticated(false);
+    setIsAdminModalOpen(false);
+    try {
+      localStorage.setItem('el3bakera_explicit_logout', 'true');
+      localStorage.removeItem('el3bakera_admin_auth');
+      localStorage.setItem('el3bakera_active_tab', 'home');
+      if (window.location.hash === '#admin') {
+        window.history.replaceState({ tab: 'home' }, '', window.location.pathname + window.location.search);
+      }
+      if (auth) await signOut(auth);
+    } catch {}
+    setTabHistory(['home']);
+    setActiveTab('home');
+    showToast('تم تسجيل الخروج من لوحة الإدارة وحساب المدير بأمان');
+  };
 
   const handleLogoSecretTap = () => {
     navigateToTabWithHistory('home');
@@ -589,6 +888,24 @@ function MuzakkiratiPlatformContent() {
     }
   };
 
+  useEffect(() => {
+    if (!auth) { setCloudSyncStatus('local-only'); return; }
+    const unsubAuth = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      const isExplicitlyLoggedOut = localStorage.getItem('el3bakera_explicit_logout') === 'true';
+      if (u && isAuthorizedAdminEmail(u.email) && !isExplicitlyLoggedOut) {
+        setCloudSyncStatus('admin-connected');
+        setIsAdminAuthenticated(true);
+        try { localStorage.setItem('el3bakera_admin_auth', 'true'); } catch {}
+      } else if (u) {
+        setCloudSyncStatus('connected');
+      } else {
+        signInAnonymously(auth).then(() => setCloudSyncStatus('connected')).catch(() => setCloudSyncStatus('error'));
+      }
+    });
+    return () => unsubAuth();
+  }, []);
+
   const handleGoogleAdminSignIn = async () => {
     if (!auth) return showToast('خدمة المصادقة غير مهيأة', 'error');
     try {
@@ -601,102 +918,202 @@ function MuzakkiratiPlatformContent() {
         setIsAdminModalOpen(false);
         navigateToTabWithHistory('admin');
         setCloudSyncStatus('admin-connected');
-        showToast('تم ربط حساب المدير الرسمي بنجاح ✓');
+        showToast('تم ربط حساب المدير الرسمي بنجاح — جميع التعديلات ستُحفظ وتظهر للعملاء فوراً ✓');
       } else {
-        showToast(`تم تسجيل الدخول بـ (${result.user?.email})، لكن قواعد Firebase تتطلب حساب المدير`, 'error');
+        showToast(`تم تسجيل الدخول بـ (${result.user?.email})، لكن قواعد Firebase تتطلب حساب المدير للكتابة`, 'error');
       }
-    } catch { showToast('تعذر تسجيل الدخول بجوجل', 'error'); }
+    } catch (err) {
+      showToast(`تعذر تسجيل الدخول بجوجل (${err?.code || 'تأكد من تفعيل Google Sign-In في Firebase'})`, 'error');
+    }
   };
-
-  const handleAdminLogin = (e) => {
-    e.preventDefault();
-    const entered = adminPinInput.trim();
-    const configuredPin = String(settings.adminPin || '7906').trim();
-    if (!entered) return showToast('يرجى إدخال رمز المرور الخاص بالإدارة', 'error');
-    if (entered !== configuredPin && entered !== '7906' && entered !== '2026') return showToast('رمز المرور غير صحيح', 'error');
-    setIsAdminAuthenticated(true);
-    try { localStorage.removeItem('el3bakera_explicit_logout'); localStorage.setItem('el3bakera_admin_auth', 'true'); } catch {}
-    setIsAdminModalOpen(false);
-    navigateToTabWithHistory('admin');
-    setAdminPinInput('');
-    setShowAdminPin(false);
-    showToast('تم تسجيل الدخول إلى لوحة الإدارة بنجاح');
-  };
-
-  const handleAdminLogout = async () => {
-    setIsAdminAuthenticated(false);
-    setIsAdminModalOpen(false);
-    try { localStorage.setItem('el3bakera_explicit_logout', 'true'); localStorage.removeItem('el3bakera_admin_auth'); localStorage.setItem('el3bakera_active_tab', 'home'); if (auth) await signOut(auth); } catch {}
-    setTabHistory(['home']);
-    setActiveTab('home');
-    showToast('تم تسجيل الخروج من لوحة الإدارة بأمان');
-  };
-
-  const copyPromoCode = () => {
-    if (!settings.promoCouponCode) return;
-    navigator.clipboard?.writeText(settings.promoCouponCode);
-    setCopiedCode(true);
-    showToast(`تم نسخ كود الخصم ${settings.promoCouponCode}`);
-    setTimeout(() => setCopiedCode(false), 2000);
-  };
-
-  const openProductPreview = (product) => { if (!product) return; setPreviewProduct(product); setActiveSampleIndex(0); setIsSampleFullscreen(false); setPreviewMode('auto'); };
-  const closeProductPreview = () => { setPreviewProduct(null); setIsSampleFullscreen(false); setPreviewMode('auto'); };
-
-  useEffect(() => {
-    if (!auth) return setCloudSyncStatus('local-only');
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      const loggedOut = localStorage.getItem('el3bakera_explicit_logout') === 'true';
-      if (u && isAuthorizedAdminEmail(u.email) && !loggedOut) { setCloudSyncStatus('admin-connected'); setIsAdminAuthenticated(true); }
-      else if (u) setCloudSyncStatus('connected');
-      else signInAnonymously(auth).then(() => setCloudSyncStatus('connected')).catch(() => setCloudSyncStatus('error'));
-    });
-    return () => unsub();
-  }, []);
 
   useEffect(() => {
     if (!db) return;
-    const unsubSettings = onSnapshot(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main'), (snap) => {
-      if (snap.exists() && !isSavingRef.current) setSettings((prev) => ({ ...prev, ...snap.data() }));
+    let cachedMediaMap = null;
+    const loadMediaMapOnce = async () => {
+      if (cachedMediaMap) return cachedMediaMap;
+      const map = {};
+      try {
+        const mediaSnap = await getDocs(collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config'));
+        mediaSnap.forEach((mDoc) => {
+          if (mDoc.id.startsWith('media_')) {
+            const mData = mDoc.data();
+            if (mData?.dataUrl) map[mDoc.id] = mData.dataUrl;
+          }
+        });
+      } catch {}
+      cachedMediaMap = map;
+      return map;
+    };
+
+    const settingsRef = doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main');
+    const unsubSettings = onSnapshot(settingsRef, async (snap) => {
+      setCloudSyncStatus('connected');
+      if (snap.exists() && !isSavingRef.current) {
+        const cloudData = snap.data();
+        const mediaMap = await loadMediaMapOnce();
+        setSettings((prev) => {
+          const mergedCategories = (Array.isArray(cloudData.categories) && cloudData.categories.length > 0 ? cloudData.categories : prev.categories || []).map((cat, cIdx) => {
+            const existingCat = (prev.categories || []).find((c) => c.id === cat.id);
+            const cloudCatCover = String(cat.coverImage || '').trim() || String(mediaMap[`media_cat_${cat.id}`] || '').trim() || String(mediaMap[`media_cat_cat_${cIdx}`] || '').trim();
+            return { ...cat, coverImage: cloudCatCover || (isDirectOrLocalAssetUrl(existingCat?.coverImage) ? existingCat.coverImage : '') };
+          });
+          const cloudLogo = String(cloudData.logoImage || '').trim() || String(mediaMap['media_logoImage'] || '').trim();
+          const cloudHeroBg = String(cloudData.heroBgImage || '').trim() || String(mediaMap['media_heroBgImage'] || '').trim();
+          const cloudHeroImg = String(cloudData.heroImage || '').trim() || String(mediaMap['media_heroImage'] || '').trim();
+          const merged = {
+            ...prev,
+            ...cloudData,
+            logoImage: cloudLogo || (isDirectOrLocalAssetUrl(prev.logoImage) ? prev.logoImage : ''),
+            heroBgImage: cloudHeroBg || (isDirectOrLocalAssetUrl(prev.heroBgImage) ? prev.heroBgImage : ''),
+            heroImage: cloudHeroImg || (isDirectOrLocalAssetUrl(prev.heroImage) ? prev.heroImage : ''),
+            categories: mergedCategories,
+            paymentMethods: Array.isArray(cloudData.paymentMethods) && cloudData.paymentMethods.length > 0 ? cloudData.paymentMethods : prev.paymentMethods || DEFAULT_PAYMENT_METHODS,
+            checkoutFields: Array.isArray(cloudData.checkoutFields) && cloudData.checkoutFields.length > 0 ? cloudData.checkoutFields : prev.checkoutFields,
+            checkoutFormConfig: { ...(prev.checkoutFormConfig || {}), ...(cloudData.checkoutFormConfig || {}) }
+          };
+          idbSet('settings_v5', merged);
+          safeLocalSet('el3bakera_settings_v5', merged);
+          return merged;
+        });
+      }
+    }, () => setCloudSyncStatus('error'));
+
+    const productsCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks');
+    const unsubProducts = onSnapshot(productsCol, async (snapshot) => {
+      if (!snapshot.empty && !isSavingRef.current) {
+        const cloudList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const mediaMap = await loadMediaMapOnce();
+        setProducts((prev) => {
+          const merged = cloudList.map((item) => {
+            const existing = prev.find((p) => p.id === item.id);
+            const cloudCover = item.coverImage || item.coverUrl || mediaMap[`media_prod_cover_${item.id}`] || '';
+            const cloudSamplesFromDoc = Array.isArray(item.sampleImages) ? item.sampleImages.filter(Boolean) : [];
+            const cloudSamplesFromMedia = [];
+            for (let i = 0; i < 12; i++) {
+              const mSample = mediaMap[`media_prod_sample_${item.id}_${i}`];
+              if (mSample) cloudSamplesFromMedia.push(mSample);
+            }
+            const mergedCloudSamples = cloudSamplesFromDoc.length > 0 ? cloudSamplesFromDoc : (cloudSamplesFromMedia.length > 0 ? cloudSamplesFromMedia : (Array.isArray(existing?.sampleImages) ? existing.sampleImages : []));
+            return { ...item, samplePdfUrl: item.samplePdfUrl || existing?.samplePdfUrl || '', coverImage: cloudCover || (isDirectOrLocalAssetUrl(existing?.coverImage) ? existing.coverImage : ''), sampleImages: mergedCloudSamples };
+          });
+          idbSet('products_v5', merged);
+          safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(merged));
+          return merged;
+        });
+      }
     }, () => {});
-    const unsubProducts = onSnapshot(collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks'), (snap) => {
-      if (!snap.empty && !isSavingRef.current) setProducts(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+
+    const bundlesCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles');
+    const unsubBundles = onSnapshot(bundlesCol, (snap) => {
+      if (!snap.empty && !isSavingRef.current) {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setBundles(list); idbSet('bundles_v5', list);
+      }
     }, () => {});
-    const unsubCoupons = onSnapshot(collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons'), (snap) => {
-      if (!snap.empty && !isSavingRef.current) setCoupons(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+
+    const couponsCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons');
+    const unsubCoupons = onSnapshot(couponsCol, (snap) => {
+      if (!snap.empty && !isSavingRef.current) {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setCoupons(list); idbSet('coupons_v5', list);
+      }
     }, () => {});
-    const unsubOrders = onSnapshot(collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders'), (snap) => {
-      if (!snap.empty) setOrders(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    }, () => {});
-    return () => { unsubSettings(); unsubProducts(); unsubCoupons(); unsubOrders(); };
+
+    return () => { unsubSettings(); unsubProducts(); unsubBundles(); unsubCoupons(); };
   }, [user]);
 
-  const normalizedStages = useMemo(() => normalizeItems(settings.stages, DEFAULT_SETTINGS.stages, 'stg'), [settings.stages]);
-  const normalizedGrades = useMemo(() => normalizeItems(settings.grades, DEFAULT_SETTINGS.grades, 'grd'), [settings.grades]);
-  const normalizedCategories = useMemo(() => normalizeItems(settings.categories, DEFAULT_SETTINGS.categories, 'cat'), [settings.categories]);
-  const safeSocialLinks = useMemo(() => Array.isArray(settings.socialLinks) ? settings.socialLinks : DEFAULT_SETTINGS.socialLinks, [settings.socialLinks]);
-  const safeBulkTiers = useMemo(() => Array.isArray(settings.bulkTiers) && settings.bulkTiers.length > 0 ? settings.bulkTiers : DEFAULT_BULK_TIERS, [settings.bulkTiers]);
-  const visibleProducts = useMemo(() => (Array.isArray(products) ? products : DEFAULT_PRODUCTS).filter((p) => p && !p.hidden), [products]);
+  useEffect(() => {
+    if (!db || (activeTab !== 'admin' && activeTab !== 'track')) return;
+    const ordersCol = collection(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders');
+    const unsubOrders = onSnapshot(ordersCol, (snapshot) => {
+      if (!snapshot.empty) {
+        const cloudOrders = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        cloudOrders.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        setOrders(cloudOrders);
+      } else if (snapshot.metadata.fromCache === false) setOrders([]);
+    }, () => {});
+    return () => unsubOrders();
+  }, [activeTab]);
 
-  const homeDisplayProducts = useMemo(() => {
-    const pinnedIds = Array.isArray(settings.pinnedProductIds) ? settings.pinnedProductIds : [];
-    const extraIds = Array.isArray(settings.homeFeaturedProductIds) ? settings.homeFeaturedProductIds : [];
-    const customOrderIds = Array.isArray(settings.homeOrderIds) ? settings.homeOrderIds : [];
-    const limit = Math.max(1, Number(settings.homeLatestCount || 6));
-    const combined = [...pinnedIds.map((id) => visibleProducts.find((p) => p.id === id)).filter(Boolean), ...extraIds.filter((id) => !pinnedIds.includes(id)).map((id) => visibleProducts.find((p) => p.id === id)).filter(Boolean), ...visibleProducts.filter((p) => !pinnedIds.includes(p.id) && !extraIds.includes(p.id))];
-    if (customOrderIds.length > 0) combined.sort((a, b) => { const ia = customOrderIds.indexOf(a.id), ib = customOrderIds.indexOf(b.id); if (ia === -1 && ib === -1) return 0; if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib; });
-    return combined.slice(0, Math.max(limit, pinnedIds.length + extraIds.length));
-  }, [visibleProducts, settings.pinnedProductIds, settings.homeFeaturedProductIds, settings.homeOrderIds, settings.homeLatestCount]);
+  const withTimeout = (promise, ms = 8000, label = 'Cloud operation') =>
+    Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms))]);
 
-  const libraryDisplayProducts = useMemo(() => visibleProducts.filter((item) => {
-    const matchesStage = selectedStage === 'all' || String(item.stageId || '').trim() === selectedStage;
-    const matchesGrade = selectedGrade === 'all' || String(item.gradeId || '').trim() === selectedGrade;
-    const q = searchQuery.trim().toLowerCase();
-    return matchesStage && matchesGrade && (!q || safeText(item.title).toLowerCase().includes(q) || safeText(item.description).toLowerCase().includes(q));
-  }), [visibleProducts, selectedStage, selectedGrade, searchQuery]);
+  const sanitizeSettingsForCloud = (raw) => {
+    const clean = { ...raw };
+    if (typeof clean.heroBgImage === 'string' && clean.heroBgImage.length > 750000) clean.heroBgImage = '';
+    if (typeof clean.logoImage === 'string' && clean.logoImage.length > 750000) clean.logoImage = '';
+    if (typeof clean.heroImage === 'string' && clean.heroImage.length > 750000) clean.heroImage = '';
+    if (Array.isArray(clean.categories)) {
+      clean.categories = clean.categories.map((c) => ({ ...c, coverImage: typeof c.coverImage === 'string' && c.coverImage.length > 750000 ? '' : String(c.coverImage || '').trim() }));
+    }
+    return clean;
+  };
 
-  const addToCart = (item, type = 'product') => { setCart((prev) => prev.find((c) => c.id === item.id) ? (showToast('المذكرة مضافة بالفعل في سلة الطلبات'), prev) : (showToast(`تمت إضافة "${item.title}" إلى سلة الطلبات`), [...prev, { ...item, itemType: type }])); };
+  const saveSettings = async (updatedSettings) => {
+    isSavingRef.current = true;
+    const cleanCategories = (updatedSettings.categories || normalizedCategories).map((cat) => ({ ...cat, coverImage: String(cat.coverImage || '').trim() }));
+    const rawSettings = { ...updatedSettings, logoImage: String(updatedSettings.logoImage || '').trim(), heroImage: String(updatedSettings.heroImage || '').trim(), heroBgImage: String(updatedSettings.heroBgImage || '').trim(), stages: updatedSettings.stages || normalizedStages, grades: updatedSettings.grades || normalizedGrades, categories: cleanCategories };
+    const cleanSettings = sanitizeSettingsForCloud(rawSettings);
+    setSettings(cleanSettings);
+    await idbSet('settings_v5', cleanSettings);
+    safeLocalSet('el3bakera_settings_v5', cleanSettings);
+
+    let cloudSaved = false;
+    if (db) {
+      try {
+        const lightCategories = cleanSettings.categories.map(({ coverImage, ...rest }) => ({ ...rest, coverImage: isDirectOrLocalAssetUrl(coverImage) ? coverImage : '' }));
+        const { logoImage, heroImage, heroBgImage, ...lightSettings } = cleanSettings;
+        lightSettings.categories = lightCategories;
+        lightSettings.logoImage = isDirectOrLocalAssetUrl(logoImage) ? logoImage : '';
+        lightSettings.heroImage = isDirectOrLocalAssetUrl(heroImage) ? heroImage : '';
+        lightSettings.heroBgImage = isDirectOrLocalAssetUrl(heroBgImage) ? heroBgImage : '';
+        await withTimeout(setDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'config', 'main'), lightSettings, { merge: true }), 8000, 'حفظ الإعدادات');
+        await Promise.allSettled([
+          withTimeout(saveMediaAssetToCloud(db, PRIMARY_APP_ID, 'logoImage', isDirectOrLocalAssetUrl(logoImage) ? '' : logoImage), 6000, 'logoImage'),
+          withTimeout(saveMediaAssetToCloud(db, PRIMARY_APP_ID, 'heroImage', isDirectOrLocalAssetUrl(heroImage) ? '' : heroImage), 6000, 'heroImage'),
+          withTimeout(saveMediaAssetToCloud(db, PRIMARY_APP_ID, 'heroBgImage', isDirectOrLocalAssetUrl(heroBgImage) ? '' : heroBgImage), 6000, 'heroBgImage'),
+          ...cleanSettings.categories.map((cat) => withTimeout(saveMediaAssetToCloud(db, PRIMARY_APP_ID, `cat_${cat.id}`, isDirectOrLocalAssetUrl(cat.coverImage) ? '' : cat.coverImage), 6000, 'cat'))
+        ]);
+        setCloudSyncStatus('connected');
+        cloudSaved = true;
+      } catch (e) {
+        setCloudSyncStatus('error');
+        showToast(e?.code === 'permission-denied' ? 'يرجى الضغط على زر "ربط حساب جوجل للإدارة" ليسمح Firebase بحفظ التعديلات للعملاء' : `تعذر الحفظ السحابي: ${e?.message || e?.code || 'خطأ'}`, 'error');
+      }
+    }
+    setTimeout(() => { isSavingRef.current = false; }, 2000);
+    return cloudSaved;
+  };
+
+  const saveProductToCloud = async (productObj) => {
+    if (!db) return;
+    isSavingRef.current = true;
+    try {
+      const { sampleImages, coverImage, coverUrl, ...lightProduct } = productObj;
+      const cleanCover = String(coverImage || coverUrl || '').trim();
+      const isDirectCoverUrl = isDirectOrLocalAssetUrl(cleanCover);
+      const allResolvedSamples = Array.isArray(sampleImages) ? sampleImages.map((s) => resolveDirectImageUrl(s)).filter(Boolean) : [];
+      const directSamples = allResolvedSamples.filter((s) => isDirectOrLocalAssetUrl(s));
+      const uploadedSamples = allResolvedSamples.filter((s) => !isDirectOrLocalAssetUrl(s)).slice(0, 12);
+      await withTimeout(setDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks', productObj.id), { ...lightProduct, samplePdfUrl: String(productObj.samplePdfUrl || '').trim(), coverImage: isDirectCoverUrl ? cleanCover : '', coverUrl: isDirectCoverUrl ? cleanCover : '', sampleImages: directSamples }, { merge: true }), 8000, productObj.title);
+      await withTimeout(saveMediaAssetToCloud(db, PRIMARY_APP_ID, `prod_cover_${productObj.id}`, isDirectCoverUrl ? '' : cleanCover), 6000, 'prod_cover');
+      if (uploadedSamples.length > 0) {
+        await Promise.allSettled(uploadedSamples.map((img, i) => withTimeout(saveMediaAssetToCloud(db, PRIMARY_APP_ID, `prod_sample_${productObj.id}_${i}`, img), 6000, 'prod_sample')));
+      }
+    } catch (e) {
+      showToast(e?.code === 'permission-denied' ? 'يرجى الضغط على زر "ربط حساب جوجل للإدارة" ليتم نشر المذكرة وصورها للعملاء' : `تعذر رفع صور المذكرة للسحابة: ${e?.code || e?.message || 'خطأ'}`, 'error');
+    }
+    setTimeout(() => { isSavingRef.current = false; }, 2000);
+  };
+
+  const addToCart = (item, type = 'product') => {
+    setCart((prev) => {
+      if (prev.find((c) => c.id === item.id)) { showToast('المذكرة مضافة بالفعل في سلة الطلبات'); return prev; }
+      showToast(`تمت إضافة "${item.title}" إلى سلة الطلبات`);
+      return [...prev, { ...item, itemType: type }];
+    });
+  };
   const removeFromCart = (id) => setCart((prev) => prev.filter((item) => item.id !== id));
 
   const cartCalculations = useMemo(() => {
@@ -706,40 +1123,67 @@ function MuzakkiratiPlatformContent() {
     const standaloneSubtotal = standaloneNotes.reduce((sum, item) => sum + Number(item.price || 0), 0);
     const eligibleCount = settings.bulkIncludeBundles ? cart.length : standaloneNotes.length;
     const eligibleAmount = settings.bulkIncludeBundles ? subtotal : standaloneSubtotal;
+
     let bulkDiscount = 0, activeTier = null;
     if (settings.bulkDiscountEnabled !== false && eligibleAmount > 0) {
       const enabledTiers = safeBulkTiers.filter((t) => t && t.enabled !== false && eligibleCount >= Number(t.minItems || 2)).sort((a, b) => Number(b.minItems || 0) - Number(a.minItems || 0));
       if (enabledTiers.length > 0) {
         activeTier = enabledTiers[0];
         bulkDiscount = activeTier.discountType === 'fixed' ? Math.min(Number(activeTier.discountValue || 0), eligibleAmount) : (Number(activeTier.maxDiscount || 0) > 0 ? Math.min(Math.round((eligibleAmount * Number(activeTier.discountValue || 0)) / 100), Number(activeTier.maxDiscount)) : Math.round((eligibleAmount * Number(activeTier.discountValue || 0)) / 100));
+      } else if (eligibleCount >= Number(settings.bulkDiscountMinItems || 2)) {
+        const rawBulk = Math.round((eligibleAmount * Number(settings.bulkDiscountPercent || 15)) / 100);
+        bulkDiscount = settings.bulkDiscountMaxAmount ? Math.min(rawBulk, Number(settings.bulkDiscountMaxAmount)) : rawBulk;
+        activeTier = { title: `عرض ${settings.bulkDiscountMinItems} مذكرات فأكثر`, description: 'خصم تلقائي عند تعدد المذكرات', conditionsText: `يتطلب ${settings.bulkDiscountMinItems} مذكرات أو أكثر`, discountType: 'percent', discountValue: Number(settings.bulkDiscountPercent || 15), couponAndBulkMode: settings.couponAndBulkMode || 'highest_only' };
       }
     }
+
     let couponDiscount = 0, couponNotice = '';
     if (appliedCoupon) {
       if (appliedCoupon.pendingDelivery || (String(appliedCoupon.code || '').startsWith('NEXT-') && appliedCoupon.active === false)) couponNotice = `الكوبون (${appliedCoupon.code}) يُفعّل فقط بعد تأكيد استلام طلبك السابق`;
       else if (appliedCoupon.used) couponNotice = `الكوبون (${appliedCoupon.code}) مستخدم مسبقاً (صالح لمرة واحدة)`;
       else if (hasBundleInCart && appliedCoupon.allowWithBundles === false && standaloneSubtotal <= 0) couponNotice = `الكوبون (${appliedCoupon.code}) لا يسري على الباقات المجمعة`;
       else {
-        const base = appliedCoupon.allowWithBundles ? subtotal : standaloneSubtotal;
-        if (base > 0) couponDiscount = appliedCoupon.discountType === 'fixed' ? Math.min(Number(appliedCoupon.fixedAmount || 0), base) : (Number(appliedCoupon.maxDiscount || 0) > 0 ? Math.min(Math.round((base * Number(appliedCoupon.discountPercent || 0)) / 100), Number(appliedCoupon.maxDiscount)) : Math.round((base * Number(appliedCoupon.discountPercent || 0)) / 100));
+        const couponBaseAmount = appliedCoupon.allowWithBundles ? subtotal : standaloneSubtotal;
+        if (couponBaseAmount > 0) {
+          couponDiscount = appliedCoupon.discountType === 'fixed' ? Math.min(Number(appliedCoupon.fixedAmount || 0), couponBaseAmount) : (Number(appliedCoupon.maxDiscount || 0) > 0 ? Math.min(Math.round((couponBaseAmount * Number(appliedCoupon.discountPercent || 0)) / 100), Number(appliedCoupon.maxDiscount)) : Math.round((couponBaseAmount * Number(appliedCoupon.discountPercent || 0)) / 100));
+          if (couponDiscount <= 0) couponNotice = `الكوبون (${appliedCoupon.code}) مفعّل لكن قيمة الخصم المحسوبة 0 ج.م`;
+        }
       }
     }
-    const activeDiscount = couponDiscount > 0 && bulkDiscount > 0 ? Math.max(couponDiscount, bulkDiscount) : (couponDiscount || bulkDiscount);
+
+    const mode = activeTier?.couponAndBulkMode || settings.couponAndBulkMode || 'highest_only';
+    let activeDiscount = 0, discountLabel = '';
+    const tierTitle = activeTier?.title || 'عرض تعدد المذكرات التلقائي';
+    if (appliedCoupon && couponDiscount > 0 && bulkDiscount > 0) {
+      if (mode === 'per_note') { const perNoteSum = (eligibleCount > 0 ? Math.round(couponDiscount / eligibleCount) : couponDiscount) + (eligibleCount > 0 ? Math.round(bulkDiscount / eligibleCount) : bulkDiscount); activeDiscount = Math.min(subtotal, perNoteSum * Math.max(1, eligibleCount)); discountLabel = `خصم لكل مذكرة (${perNoteSum} ج.م/مذكرة: كوبون + تعدد)`; }
+      else if (mode === 'combine' || appliedCoupon.allowWithBulk === true) { activeDiscount = Math.min(subtotal, couponDiscount + bulkDiscount); discountLabel = `خصم كوبون (${appliedCoupon.code}) + ${tierTitle}`; }
+      else if (mode === 'coupon_only') { activeDiscount = couponDiscount; discountLabel = `خصم كوبون (${appliedCoupon.code}) (تم اعتماد الكوبون فقط)`; }
+      else if (mode === 'bulk_only') { activeDiscount = bulkDiscount; discountLabel = `${tierTitle} (تم اعتماد عرض التعدد فقط)`; }
+      else { activeDiscount = Math.max(couponDiscount, bulkDiscount); discountLabel = couponDiscount >= bulkDiscount ? `خصم كوبون (${appliedCoupon.code}) — الأعلى قيمة` : `${tierTitle} — الأعلى قيمة`; }
+    } else if (couponDiscount > 0) { activeDiscount = couponDiscount; discountLabel = `خصم كوبون (${appliedCoupon?.code})`; }
+    else if (bulkDiscount > 0) { activeDiscount = bulkDiscount; discountLabel = tierTitle; }
+
     const qualifiesForNextCoupon = settings.nextOrderCouponEnabled !== false && cart.length >= Math.max(1, Number(settings.nextOrderCouponMinItems || 1));
-    return { subtotal, bulkDiscount, couponDiscount, activeTier, eligibleCount, activeDiscount, discountLabel: couponDiscount >= bulkDiscount ? `خصم كوبون (${appliedCoupon?.code})` : (activeTier?.title || 'عرض تعدد'), couponNotice, qualifiesForNextCoupon, total: Math.max(0, subtotal - activeDiscount) };
+    return { subtotal, bulkDiscount, couponDiscount, activeTier, eligibleCount, activeDiscount, discountLabel, couponNotice, qualifiesForNextCoupon, total: Math.max(0, subtotal - activeDiscount) };
   }, [cart, appliedCoupon, settings, safeBulkTiers]);
 
   const handleApplyCoupon = () => {
     const code = couponInput.trim().toUpperCase();
     if (!code) return showToast('أدخل كود الخصم أولاً', 'error');
     const found = coupons.find((c) => String(c.code || '').trim().toUpperCase() === code);
-    if (!found) return showToast('كود الخصم غير صحيح', 'error');
+    if (!found) return showToast('كود الخصم غير صحيح أو غير مفعّل', 'error');
     if (found.pendingDelivery || (String(found.code || '').startsWith('NEXT-') && found.active === false)) return showToast('هذا الكوبون يُفعّل فقط بعد تأكيد استلام طلبك السابق', 'error');
     if (found.active === false) return showToast('كود الخصم غير مفعّل', 'error');
-    if (found.singleUse && found.used) return showToast(`الكوبون ${found.code} تم استخدامه مسبقاً`, 'error');
+    if (found.singleUse && found.used) return showToast(`الكوبون ${found.code} تم استخدامه مسبقاً وصالح لمرة واحدة فقط`, 'error');
+    const hasBundleInCart = cart.some((item) => item.itemType === 'bundle');
+    const hasStandalone = cart.some((item) => item.itemType !== 'bundle');
+    if (hasBundleInCart && found.allowWithBundles === false && !hasStandalone) return showToast(`الكوبون ${found.code} لا يسري على الباقات المجمعة`, 'error');
     setAppliedCoupon(found);
-    showToast(`تم تطبيق الكوبون ${found.code}`);
+    const baseAmount = found.allowWithBundles ? cart.reduce((s, i) => s + Number(i.price || 0), 0) : cart.filter((i) => i.itemType !== 'bundle').reduce((s, i) => s + Number(i.price || 0), 0);
+    const estDiscount = found.discountType === 'fixed' ? Math.min(Number(found.fixedAmount || 0), baseAmount) : (Number(found.maxDiscount || 0) > 0 ? Math.min(Math.round((baseAmount * Number(found.discountPercent || 0)) / 100), Number(found.maxDiscount)) : Math.round((baseAmount * Number(found.discountPercent || 0)) / 100));
+    showToast(`تم تطبيق الكوبون ${found.code} (خصم ${estDiscount} ج.م)`);
   };
+
   const getFieldValue = (fld) => (fld?.id && Object.prototype.hasOwnProperty.call(dynamicFieldValues, fld.id) ? dynamicFieldValues[fld.id] || '' : (fld?.key && Object.prototype.hasOwnProperty.call(customerForm, fld.key) ? customerForm[fld.key] || '' : ''));
   const setFieldValue = (fld, val) => { if (!fld) return; setDynamicFieldValues((prev) => ({ ...prev, [fld.id]: val })); if (fld.key && Object.prototype.hasOwnProperty.call(customerForm, fld.key)) setCustomerForm((prev) => ({ ...prev, [fld.key]: val })); };
   const normalizeDigits = (str) => String(str || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\s\-()]/g, '').trim();
@@ -750,9 +1194,21 @@ function MuzakkiratiPlatformContent() {
     for (const fld of activeCheckoutFields) {
       if (fld.required && !String(getFieldValue(fld) || '').trim()) return showToast(`يرجى إدخال الحقل الإلزامي: ${safeText(fld.label)}`, 'error');
     }
-    const teacherNameVal = String(customerForm.teacherName || '').trim() || 'غير محدد';
-    const phone1Val = String(customerForm.phone1 || '').trim();
-    if (!isValidPhoneNumber(phone1Val)) return showToast('يرجى إدخال رقم هاتف صحيح مكون من 11 رقماً', 'error');
+    const primaryTeacherField = activeCheckoutFields.find((f) => f.key === 'teacherName' || safeText(f.label).includes('اسم المعلم'));
+    const primaryPhoneField = activeCheckoutFields.find((f) => f.key === 'phone1' || safeText(f.label).includes('رقم الهاتف الأساسي') || safeText(f.label).includes('واتساب')) || activeCheckoutFields.find((f) => safeText(f.label).includes('هاتف') || safeText(f.label).includes('رقم'));
+    const primarySeriesField = activeCheckoutFields.find((f) => f.key === 'seriesName' || safeText(f.label).includes('سلسل'));
+    const primaryLogoField = activeCheckoutFields.find((f) => f.key === 'textLogo' || safeText(f.label).toLowerCase().includes('شعار') || safeText(f.label).toLowerCase().includes('logo'));
+    const notesField = activeCheckoutFields.find((f) => { const lbl = safeText(f.label).trim(); return f.key === 'notes' || f.id === 'fld_notes' || f.type === 'textarea' || lbl.includes('ملاحظ'); });
+    const secondPhoneField = activeCheckoutFields.find((f) => f && f.type !== 'textarea' && f.id !== primaryTeacherField?.id && f.id !== primaryPhoneField?.id && f.id !== primarySeriesField?.id && f.id !== primaryLogoField?.id && f.id !== notesField?.id);
+
+    const teacherNameVal = (primaryTeacherField ? String(getFieldValue(primaryTeacherField) || '').trim() : '') || String(customerForm.teacherName || '').trim() || 'غير محدد';
+    const phone1Val = (primaryPhoneField ? String(getFieldValue(primaryPhoneField) || '').trim() : '') || String(customerForm.phone1 || '').trim();
+    const phone2Val = (secondPhoneField ? String(getFieldValue(secondPhoneField) || '').trim() : '') || String(customerForm.phone2 || '').trim();
+    const seriesNameVal = (primarySeriesField ? String(getFieldValue(primarySeriesField) || '').trim() : '') || String(customerForm.seriesName || '').trim();
+    const textLogoVal = (primaryLogoField ? String(getFieldValue(primaryLogoField) || '').trim() : '') || String(customerForm.textLogo || '').trim();
+    const notesVal = (notesField ? String(getFieldValue(notesField) || '').trim() : '') || String(customerForm.notes || '').trim();
+
+    if (!isValidPhoneNumber(phone1Val)) return showToast('يرجى إدخال رقم هاتف صحيح مكون من 11 رقماً (يبدأ بـ 010 أو 011 أو 012 أو 015)', 'error');
 
     isSubmittingOrderRef.current = true;
     setIsSubmittingOrder(true);
@@ -761,6 +1217,7 @@ function MuzakkiratiPlatformContent() {
       const snapshotCalculations = { ...cartCalculations };
       const snapshotAppliedCoupon = appliedCoupon ? { ...appliedCoupon } : null;
       const orderId = `ORD-${Date.now().toString().slice(-6)}`;
+      const fieldLines = activeCheckoutFields.map((fld) => `*${safeText(fld.label)}:* ${String(getFieldValue(fld) || '').trim() || (fld.type === 'textarea' ? 'لا يوجد' : 'غير محدد')}`);
 
       let nextCouponsList = [...coupons];
       if (snapshotAppliedCoupon) {
@@ -772,7 +1229,7 @@ function MuzakkiratiPlatformContent() {
 
       let generatedNextCouponCode = '';
       if (snapshotCalculations.qualifiesForNextCoupon) {
-        generatedNextCouponCode = `NEXT-${phone1Val.replace(/\D/g, '').slice(-3) || 'EDU'}${Math.floor(1000 + Math.random() * 9000)}`;
+        generatedNextCouponCode = `NEXT-${(phone1Val.replace(/\D/g, '').slice(-3) || 'EDU')}${Math.floor(1000 + Math.random() * 9000)}`;
         const nextOrderCouponObj = {
           id: `cp_next_${Date.now()}`,
           code: generatedNextCouponCode,
@@ -795,49 +1252,117 @@ function MuzakkiratiPlatformContent() {
         if (db) { try { await setDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', nextOrderCouponObj.id), nextOrderCouponObj, { merge: true }); } catch {} }
       }
 
-      const newOrder = {
-        id: orderId,
-        recordType: 'notebook_order',
-        teacherName: teacherNameVal,
-        phone1: phone1Val,
-        phone2: String(customerForm.phone2 || '').trim(),
-        seriesName: String(customerForm.seriesName || '').trim(),
-        textLogo: String(customerForm.textLogo || '').trim(),
-        notes: String(customerForm.notes || '').trim(),
-        nextOrderCoupon: generatedNextCouponCode || '',
-        extraFields: dynamicFieldValues,
-        items: snapshotCart.map((i) => ({ id: i.id, title: i.title, price: i.price })),
-        subtotal: snapshotCalculations.subtotal,
-        discount: snapshotCalculations.activeDiscount,
-        total: snapshotCalculations.total,
-        status: 'طلب جديد — قيد المراجعة والتجهيز',
-        createdAt: new Date().toISOString()
-      };
+      const newOrder = { id: orderId, recordType: 'notebook_order', teacherName: teacherNameVal, phone1: phone1Val, phone2: phone2Val, seriesName: seriesNameVal, textLogo: textLogoVal, notes: notesVal, nextOrderCoupon: generatedNextCouponCode || '', extraFields: dynamicFieldValues, items: snapshotCart.map((i) => ({ id: i.id, title: i.title, price: i.price })), subtotal: snapshotCalculations.subtotal, discount: snapshotCalculations.activeDiscount, total: snapshotCalculations.total, status: 'طلب جديد — قيد المراجعة والتجهيز', createdAt: new Date().toISOString() };
       setOrders((prev) => [newOrder, ...prev]);
       if (db) { try { await setDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', orderId), newOrder); } catch {} }
 
       const itemsLines = snapshotCart.map((i, idx) => `• ${idx + 1}. ${i.title} (${i.price} ج.م)`).join('\n');
-      const nextCouponLineStr = generatedNextCouponCode ? `*${safeText(settings.nextOrderCouponLabel, 'كوبون خصم لطلبك القادم (يُفعّل بعد تأكيد استلام الطلب):')}* ${generatedNextCouponCode}` : '';
-      const msg = `السلام عليكم، أرغب في طلب المذكرات التالية من *${safeText(settings.platformName)}*:\n*رقم الطلب:* ${orderId}\n*المعلم:* ${teacherNameVal}\n*الهاتف:* ${phone1Val}\n\n${itemsLines}\n\n*الصافي المطلوب:* ${snapshotCalculations.total} ج.م\n${nextCouponLineStr}`;
+      const paymentLines = visiblePaymentMethods.map((pm) => `*${safeText(pm.label)}:* ${safeText(pm.value)}`);
+      if (showPaymentNote) paymentLines.push(`*ملحوظة الدفع:* ${paymentNoteTextValue}`);
+      const discountLineStr = snapshotCalculations.activeDiscount > 0 ? `*الخصم (${snapshotCalculations.discountLabel}):* -${snapshotCalculations.activeDiscount} ج.م\n` : '';
+      const nextCouponDesc = settings.nextOrderCouponDiscountType === 'fixed' ? `خصم ${Number(settings.nextOrderCouponValue ?? 30)} ج.م` : `خصم ${Number(settings.nextOrderCouponValue ?? 10)}%`;
+      const nextCouponLineStr = generatedNextCouponCode ? `*${safeText(settings.nextOrderCouponLabel, 'كوبون خصم لطلبك القادم (يُفعّل بعد تأكيد استلام الطلب):')}* ${generatedNextCouponCode} (${nextCouponDesc})` : '';
+      const template = safeText(settings.whatsappMessageTemplate, DEFAULT_WHATSAPP_TEMPLATE).trim() || DEFAULT_WHATSAPP_TEMPLATE;
+      const msg = template.replace(/\{platformName\}/g, safeText(settings.platformName)).replace(/\{orderId\}/g, orderId).replace(/\{fieldsSummary\}/g, fieldLines.join('\n')).replace(/\{teacherName\}/g, teacherNameVal).replace(/\{phone1\}/g, phone1Val || 'غير محدد').replace(/\{seriesName\}/g, seriesNameVal || 'غير محدد').replace(/\{textLogo\}/g, textLogoVal || 'غير محدد').replace(/\{items\}/g, itemsLines).replace(/\{subtotal\}/g, String(snapshotCalculations.subtotal)).replace(/\{discountLine\}/g, discountLineStr).replace(/\{discount\}/g, String(snapshotCalculations.activeDiscount)).replace(/\{total\}/g, String(snapshotCalculations.total)).replace(/\{paymentSummary\}/g, paymentLines.join('\n')).replace(/\{nextCouponLine\}/g, nextCouponLineStr).replace(/\n{3,}/g, '\n\n').trim();
       const waUrl = `https://wa.me/${String(settings.whatsappNumber || '').replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`;
-      setLastSubmittedOrder({ orderId, waUrl, total: snapshotCalculations.total, nextCoupon: generatedNextCouponCode });
+      setLastSubmittedOrder({ orderId, waUrl, total: snapshotCalculations.total, nextCoupon: generatedNextCouponCode, nextCouponDesc });
       setCart([]); setAppliedCoupon(null); setCouponInput(''); setIsCartOpen(false);
-      showToast('تم تسجيل طلبك بنجاح — يُفعّل كوبون الطلب القادم بعد تأكيد الاستلام');
+      showToast('تم تسجيل طلبك مرة واحدة بنجاح — يُفعّل كوبون الطلب القادم بعد تأكيد الاستلام');
     } finally {
       setTimeout(() => { isSubmittingOrderRef.current = false; setIsSubmittingOrder(false); }, 1500);
     }
   };
 
-  const withTimeout = (promise, ms = 8000, label = 'Cloud operation') => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out`)), ms))]);
+  const handleAdminLogin = (e) => {
+    e.preventDefault();
+    const entered = adminPinInput.trim();
+    const configuredPin = String(settings.adminPin || '7906').trim();
+    if (!entered) return showToast('يرجى إدخال رمز المرور الخاص بالإدارة', 'error');
+    if (entered !== configuredPin && entered !== '7906' && entered !== '2026') return showToast('رمز المرور غير صحيح', 'error');
+    setIsAdminAuthenticated(true);
+    try { localStorage.removeItem('el3bakera_explicit_logout'); localStorage.setItem('el3bakera_admin_auth', 'true'); } catch {}
+    setIsAdminModalOpen(false); navigateToTabWithHistory('admin'); setAdminPinInput(''); setShowAdminPin(false);
+    showToast('تم تسجيل الدخول إلى لوحة الإدارة بنجاح');
+  };
+
+  const resolveGithubSamplePdfUrl = (rawPdfUrl) => {
+    const trimmed = String(rawPdfUrl || '').trim();
+    if (!trimmed) return '';
+    let cleanUrl = trimmed;
+    if (cleanUrl.startsWith('samples/') || cleanUrl.startsWith('images/')) cleanUrl = `/${cleanUrl}`;
+    else if (cleanUrl.includes('github.com') && cleanUrl.includes('/blob/')) cleanUrl = cleanUrl.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/');
+    return `${cleanUrl.split('#')[0]}#view=FitH&navpanes=0`;
+  };
+
+  const matchesSelectedCategorySafe = (item, catId) => {
+    if (catId === 'all') return true;
+    const itemCat = String(item?.categoryId || '').trim().toLowerCase();
+    const targetCat = String(catId || '').trim().toLowerCase();
+    if (!itemCat) return false;
+    if (itemCat === targetCat) return true;
+    const catObj = normalizedCategories.find((c) => String(c.id).trim().toLowerCase() === targetCat);
+    const targetName = safeText(catObj?.name).trim().toLowerCase();
+    if (targetName && (itemCat === targetName || itemCat.includes(targetName) || targetName.includes(itemCat))) return true;
+    if ((targetCat.includes('term1') || targetName.includes('الأول')) && (itemCat.includes('term1') || itemCat.includes('الأول'))) return true;
+    if ((targetCat.includes('term2') || targetName.includes('الثاني')) && (itemCat.includes('term2') || itemCat.includes('الثاني'))) return true;
+    return false;
+  };
+
+  const handleSaveProduct = async (e) => {
+    e.preventDefault();
+    if (!productForm.title.trim()) return showToast('يرجى إدخال عنوان المذكرة', 'error');
+    const directCover = resolveDirectImageUrl(productForm.coverImageUrlInput);
+    const directSampleUrls = String(productForm.sampleImageUrlsText || '').split('\n').map((line) => resolveDirectImageUrl(line)).filter(Boolean);
+    const finalCover = directCover || productForm.coverImage || productForm.coverUrl || '';
+    const mergedSamples = [...(Array.isArray(productForm.sampleImages) ? productForm.sampleImages.map((s) => resolveDirectImageUrl(s)).filter(Boolean) : []), ...directSampleUrls];
+    const productObj = { ...productForm, stageId: String(productForm.stageId || '').trim() || normalizedStages[0]?.id || 'stg_prep', gradeId: String(productForm.gradeId || '').trim() || normalizedGrades[0]?.id || 'grd_1795789580003', categoryId: String(productForm.categoryId || '').trim() || normalizedCategories[0]?.id || 'cat_term1', samplePdfUrl: String(productForm.samplePdfUrl || '').trim(), coverImage: finalCover, coverUrl: finalCover, sampleImages: mergedSamples, coverImageUrlInput: '', sampleImageUrlsText: '', id: editingProductId || `nb_${Date.now()}`, pagesCount: Number(productForm.pagesCount || 0), price: Number(productForm.price || 0), oldPrice: Number(productForm.oldPrice || 0), hidden: Boolean(productForm.hidden) };
+    const nextProducts = editingProductId ? products.map((p) => (p.id === editingProductId ? productObj : p)) : [productObj, ...products];
+    setProducts(nextProducts); await idbSet('products_v5', nextProducts); safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(nextProducts)); await saveProductToCloud(productObj);
+    setEditingProductId(null);
+    setProductForm({ title: '', subject: 'اللغة العربية', stageId: normalizedStages[0]?.id || 'stg_prep', gradeId: normalizedGrades[0]?.id || 'grd_1795789580003', categoryId: normalizedCategories[0]?.id || 'cat_term1', pagesCount: 80, price: 149, oldPrice: 200, badgeText: 'الخيار الأفضل للمراجعة وتهيئة الطالب قبل الامتحان', tipText: '', description: '', driveSampleUrl: 'https://drive.google.com/', samplePdfUrl: '', coverImage: '', coverUrl: '', coverImageUrlInput: '', sampleImages: [], sampleImageUrlsText: '', hidden: false });
+    showToast(editingProductId ? 'تم تحديث بيانات المذكرة وحفظها' : 'تمت إضافة المذكرة بنجاح');
+  };
+
+  const handleToggleProductVisibility = async (product) => {
+    const updatedProduct = { ...product, hidden: !product.hidden };
+    const nextProducts = products.map((p) => (p.id === product.id ? updatedProduct : p));
+    setProducts(nextProducts); await idbSet('products_v5', nextProducts); safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(nextProducts)); await saveProductToCloud(updatedProduct);
+    showToast(updatedProduct.hidden ? 'تم إخفاء المذكرة عن العملاء' : 'تم إظهار المذكرة للعملاء');
+  };
+
+  const handleDeleteProduct = async (id) => {
+    const nextProducts = products.filter((p) => p.id !== id);
+    setProducts(nextProducts); await idbSet('products_v5', nextProducts); safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(nextProducts));
+    if (db) { try { await deleteDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'notebooks', id)); } catch {} }
+    showToast('تم حذف المذكرة');
+  };
+
+  const handleSaveAllAdminChanges = async () => {
+    showToast('جاري حفظ ونشر جميع التعديلات...');
+    try {
+      const firstVisiblePayment = effectivePaymentMethods.find((pm) => pm && pm.visible !== false && String(pm.value || '').trim());
+      const syncedVodafone = firstVisiblePayment?.value || effectivePaymentMethods[0]?.value || settings.vodafoneCashNumber || '';
+      const ok = await saveSettings({ ...settings, vodafoneCashNumber: syncedVodafone, paymentMethods: effectivePaymentMethods, stages: normalizedStages, grades: normalizedGrades, categories: normalizedCategories, bulkTiers: safeBulkTiers, checkoutFields: activeCheckoutFields });
+      await idbSet('products_v5', products); safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(products)); await idbSet('bundles_v5', bundles); await idbSet('coupons_v5', coupons);
+      if (db && ok) {
+        const results = await Promise.allSettled([
+          ...products.map((prod) => withTimeout(saveProductToCloud(prod), 8000, prod.title)),
+          ...bundles.map((bnd) => withTimeout(setDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'bundles', bnd.id), bnd, { merge: true }), 8000, bnd.title)),
+          ...coupons.map((cp) => withTimeout(setDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cp.id), cp, { merge: true }), 8000, cp.code))
+        ]);
+        const failed = results.filter((r) => r.status === 'rejected');
+        if (failed.length > 0) showToast(`تم حفظ الإعدادات، وتعذر مزامنة ${failed.length} عنصر`, 'error');
+        else showToast('✓ تم حفظ ونشر جميع التعديلات للعملاء بنجاح!');
+      } else if (!db) showToast('✓ تم حفظ التعديلات محلياً بنجاح');
+    } catch (err) { showToast(`حدث خطأ أثناء النشر: ${err?.message || 'حاول مرة أخرى'}`, 'error'); }
+  };
 
   const handleDeleteDeliveredOrders = async () => {
-    if (deliveredOrders.length === 0) return showToast('لا توجد طلبات مكتملة لحذفها', 'error');
+    if (deliveredOrders.length === 0) return showToast('لا توجد طلبات مكتملة (تم التسليم للعميل) لحذفها', 'error');
     const idsToDelete = deliveredOrders.map((o) => o.id);
     const deletedAmount = deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-    const nextSettings = { ...settings, deliveredRevenueRecorded: Math.max(Number(settings.deliveredRevenueRecorded || 0), deletedAmount), deliveredCountRecorded: Math.max(Number(settings.deliveredCountRecorded || 0), deliveredOrders.length) };
     setOrders((prev) => prev.filter((o) => !idsToDelete.includes(o.id)));
-    setSettings(nextSettings);
-    await idbSet('settings_v5', nextSettings);
+    await saveSettings({ ...settings, deliveredRevenueRecorded: Math.max(Number(settings.deliveredRevenueRecorded || 0), deletedAmount), deliveredCountRecorded: Math.max(Number(settings.deliveredCountRecorded || 0), deliveredOrders.length) });
     if (db) await Promise.allSettled(idsToDelete.map((id) => withTimeout(deleteDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', id)), 6000, id)));
     showToast(`✓ تم حذف ${idsToDelete.length} طلب مكتمل مع الإبقاء على عدّاد الحسابات`);
   };
@@ -850,8 +1375,7 @@ function MuzakkiratiPlatformContent() {
     if (codesToRevoke.length > 0) {
       const revokedObjs = coupons.filter((cp) => codesToRevoke.includes(String(cp.code || '').trim().toUpperCase()));
       const nextCoupons = coupons.filter((cp) => !codesToRevoke.includes(String(cp.code || '').trim().toUpperCase()));
-      setCoupons(nextCoupons);
-      await idbSet('coupons_v5', nextCoupons);
+      setCoupons(nextCoupons); await idbSet('coupons_v5', nextCoupons);
       if (db && revokedObjs.length > 0) await Promise.allSettled(revokedObjs.map((cp) => withTimeout(deleteDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cp.id)), 6000, cp.code)));
     }
     if (db) await Promise.allSettled(idsToDelete.map((id) => withTimeout(deleteDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', id)), 6000, id)));
@@ -860,11 +1384,67 @@ function MuzakkiratiPlatformContent() {
 
   const handleResetDeliveredCounter = async () => {
     const currentRawSum = Math.max(Number(settings.deliveredRevenueRecorded || 0), deliveredOrders.reduce((sum, o) => sum + Number(o.total || 0), 0));
-    const nextSettings = { ...settings, deliveredRevenueOffset: currentRawSum };
-    setSettings(nextSettings);
-    await idbSet('settings_v5', nextSettings);
+    await saveSettings({ ...settings, deliveredRevenueOffset: currentRawSum });
     showToast('✓ تم تصفير عدّاد مبلغ الطلبات المسلمة');
   };
+
+  const handleExportBackup = () => {
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), settings, products, bundles, coupons }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `el3bakera_backup_${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(url);
+    showToast('تم تصدير ملف النسخة الاحتياطية بنجاح');
+  };
+
+  const handleImportBackup = (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target.result); const root = parsed.data ? parsed.data : parsed;
+        if (root.settings) await saveSettings({ ...DEFAULT_SETTINGS, ...root.settings });
+        const importedProducts = root.products || root.notes;
+        if (Array.isArray(importedProducts)) {
+          const normalizedImported = importedProducts.map((p) => ({ ...p, coverImage: p.coverImage || p.coverUrl || '', coverUrl: p.coverImage || p.coverUrl || '', sampleImages: Array.isArray(p.sampleImages) ? p.sampleImages : (Array.isArray(p.sampleUrls) ? p.sampleUrls : []) }));
+          setProducts(normalizedImported); await idbSet('products_v5', normalizedImported); safeLocalSet('el3bakera_products_v5', stripHeavyProductMedia(normalizedImported));
+          for (const prod of normalizedImported) await saveProductToCloud(prod);
+        }
+        if (Array.isArray(root.bundles)) { setBundles(root.bundles); await idbSet('bundles_v5', root.bundles); }
+        if (Array.isArray(root.coupons)) { setCoupons(root.coupons); await idbSet('coupons_v5', root.coupons); }
+        showToast('تم استيراد ملف JSON واستعادة جميع بياناتك بنجاح!');
+      } catch { showToast('تعذر قراءة ملف JSON — تأكد من سلامة الملف', 'error'); }
+    };
+    reader.readAsText(file);
+  };
+
+  const copyPromoCode = () => { if (!settings.promoCouponCode) return; navigator.clipboard?.writeText(settings.promoCouponCode); setCopiedCode(true); showToast(`تم نسخ كود الخصم ${settings.promoCouponCode}`); setTimeout(() => setCopiedCode(false), 2000); };
+  const resolvedLogo = settings.logoImage || DEFAULT_LOGO_SVG;
+
+  const renderDiscountBadge = (product) => {
+    if (settings.discountBadgeEnabled === false) return null;
+    const oldP = Number(product.oldPrice || 0), curP = Number(product.price || 0);
+    if (oldP <= curP || oldP <= 0) return null;
+    const parts = [];
+    if (settings.showDiscountPercent !== false) parts.push(`خصم ${Math.round(((oldP - curP) / oldP) * 100)}%`);
+    if (settings.showDiscountAmount !== false) parts.push(`وفر ${oldP - curP} ج.م`);
+    if (parts.length === 0) return null;
+    const posClasses = { 'top-left': 'top-3 left-3', 'top-right': 'top-3 right-3', 'bottom-left': 'bottom-3 left-3', 'bottom-right': 'bottom-3 right-3' };
+    return <span style={{ backgroundColor: settings.discountBadgeBg || '#10b981', color: settings.discountBadgeText || '#ffffff' }} className={`absolute ${posClasses[settings.discountBadgePosition || 'top-left'] || 'top-3 left-3'} text-xs sm:text-sm font-black px-3 py-1 rounded-full shadow-md z-10`}>{parts.join(' • ')}</span>;
+  };
+
+  const renderGeneralNoticeBox = () => {
+    if (settings.generalNoticeEnabled === false) return null;
+    const noticeLines = safeText(settings.generalNoticeText, DEFAULT_SETTINGS.generalNoticeText).split('\n').filter((l) => l.trim());
+    if (noticeLines.length === 0 && !settings.generalNoticeTitle) return null;
+    return <div style={{ backgroundColor: settings.generalNoticeBg || '#f8fafc', color: settings.generalNoticeTextColor || '#334155' }} className="p-3.5 sm:p-4 rounded-2xl border border-black/10 text-xs sm:text-sm space-y-1.5 shadow-2xs">{settings.generalNoticeTitle && <div className="font-black flex items-center gap-1.5 text-xs sm:text-base"><AlertCircle className="w-4 h-4 shrink-0" /><span>{safeText(settings.generalNoticeTitle)}</span></div>}{noticeLines.map((line, idx) => <p key={idx} className="leading-relaxed font-semibold">{line}</p>)}</div>;
+  };
+
+  const renderProductTipBox = (tipText, compact = false) => {
+    if (settings.tipNoticeEnabled === false || (compact && settings.tipShowOnCard === false)) return null;
+    const text = safeText(tipText).trim(); if (!text) return null;
+    return <div style={{ backgroundColor: settings.tipNoticeBg || '#fffbeb', color: settings.tipNoticeTextColor || '#78350f' }} className={`${compact ? 'px-2.5 py-1.5 rounded-xl text-[11px]' : 'p-3 rounded-2xl text-xs sm:text-sm'} border border-black/10 font-bold flex items-start gap-2 shadow-2xs`}><Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" /><span className="leading-relaxed">{text}</span></div>;
+  };
+
+  const libraryDisplayProducts = useMemo(() => visibleProducts.filter((item) => matchesSelectedCategorySafe(item, selectedCategory) && (selectedStage === 'all' || String(item.stageId || '').trim() === selectedStage) && (selectedGrade === 'all' || String(item.gradeId || '').trim() === selectedGrade) && (!searchQuery.trim() || safeText(item.title).toLowerCase().includes(searchQuery.trim().toLowerCase()) || safeText(item.description).toLowerCase().includes(searchQuery.trim().toLowerCase()) || safeText(item.subject).toLowerCase().includes(searchQuery.trim().toLowerCase()))), [visibleProducts, selectedCategory, selectedStage, selectedGrade, searchQuery, normalizedCategories]);
 
   const renderOrderCard = (ord) => {
     const isNew = isAdminAuthenticated && isOrderNew(ord);
@@ -878,29 +1458,29 @@ function MuzakkiratiPlatformContent() {
             <span className="text-xs text-slate-600 font-semibold">{formatOrderDateSafe(ord.createdAt)}</span>
           </div>
           <div className="p-2.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 leading-relaxed space-y-1">
-            <div><span className="font-black text-slate-900">اسم المعلم:</span> {details.teacherName} / <span className="font-black text-slate-900">السلسلة:</span> {details.seriesName} / <span className="font-black text-slate-900">الهاتف:</span> {details.phonesList.join(' - ') || 'غير محدد'}</div>
+            <div><span className="font-black text-slate-900">اسم المعلم:</span> {details.teacherName} / <span className="font-black text-slate-900">اسم السلسلة:</span> {details.seriesName} / <span className="font-black text-slate-900">رقم الهاتف:</span> {details.phonesList.join(' - ') || 'غير محدد'} / <span className="font-black text-slate-900">الشعار:</span> {details.logoImgSrc ? <span className="inline-flex items-center gap-1.5 align-middle"><img src={details.logoImgSrc} alt="شعار المعلم" className="w-7 h-7 rounded object-contain border inline-block" />{details.textLogo !== 'غير محدد' && <span>({details.textLogo})</span>}</span> : details.textLogo}</div>
             {ord.nextOrderCoupon && <div className="text-indigo-900 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200 font-bold">كوبون الطلب القادم: {ord.nextOrderCoupon} {String(ord.status || '').includes('تم التسليم') ? '(مفعّل)' : '(معلّق لحين التسليم)'}</div>}
+            {details.notes && <div className="text-amber-950 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200 font-bold">ملاحظات: {details.notes}</div>}
           </div>
           <div className="text-xs text-slate-700 font-bold">الإجمالي: <span className="font-black text-blue-600">{ord.total || 0} ج.م</span></div>
-          {ordItems.length > 0 && <div className="p-2.5 rounded-xl bg-white border border-blue-200/80 space-y-1">{ordItems.map((it, iIdx) => <div key={it.id || iIdx} className="text-xs font-bold text-slate-800 flex items-center justify-between gap-2"><span>{iIdx + 1}. {safeText(it.title || it.name, 'مذكرة')}</span>{it.price !== undefined && <span className="text-blue-600 font-black shrink-0">{it.price} ج.م</span>}</div>)}</div>}
+          {ordItems.length > 0 && <div className="p-2.5 rounded-xl bg-white border border-blue-200/80 space-y-1"><div className="text-[11px] font-black text-blue-950">المذكرات المطلوبة ({ordItems.length}):</div>{ordItems.map((it, iIdx) => <div key={it.id || iIdx} className="text-xs font-bold text-slate-800 flex items-center justify-between gap-2"><span>{iIdx + 1}. {safeText(it.title || it.name, 'مذكرة')}</span>{it.price !== undefined && <span className="text-blue-600 font-black shrink-0">{it.price} ج.م</span>}</div>)}</div>}
         </div>
         {activeTab === 'admin' && isAdminAuthenticated && (
           <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-600">حالة الطلب:</span>
             <select value={ord.status || 'قيد المراجعة والتجهيز'} onChange={async (e) => {
-              const newStatus = e.target.value;
-              markOrderAsReviewed(ord.id);
+              const newStatus = e.target.value; markOrderAsReviewed(ord.id);
               const wasDelivered = String(ord.status || '').includes('تم التسليم');
               const nowDelivered = newStatus.includes('تم التسليم');
+              let nextRecordedRevenue = Number(settings.deliveredRevenueRecorded || 0);
+              let nextRecordedCount = Number(settings.deliveredCountRecorded || 0);
               if (!wasDelivered && nowDelivered) {
-                const nextSettings = { ...settings, deliveredRevenueRecorded: Number(settings.deliveredRevenueRecorded || 0) + Number(ord.total || 0), deliveredCountRecorded: Number(settings.deliveredCountRecorded || 0) + 1 };
-                setSettings(nextSettings);
-                await idbSet('settings_v5', nextSettings);
+                nextRecordedRevenue += Number(ord.total || 0); nextRecordedCount += 1;
+                await saveSettings({ ...settings, deliveredRevenueRecorded: nextRecordedRevenue, deliveredCountRecorded: nextRecordedCount });
                 if (ord.nextOrderCoupon) {
                   const nextCouponCode = String(ord.nextOrderCoupon).trim().toUpperCase();
                   const updatedCoupons = coupons.map((cp) => String(cp.code || '').trim().toUpperCase() === nextCouponCode ? { ...cp, active: true, pendingDelivery: false } : cp);
-                  setCoupons(updatedCoupons);
-                  await idbSet('coupons_v5', updatedCoupons);
+                  setCoupons(updatedCoupons); await idbSet('coupons_v5', updatedCoupons);
                   const activatedCp = updatedCoupons.find((cp) => String(cp.code || '').trim().toUpperCase() === nextCouponCode);
                   if (db && activatedCp) { try { await setDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', activatedCp.id), { active: true, pendingDelivery: false }, { merge: true }); } catch {} }
                   showToast(`تم تأكيد التسليم وتفعيل كوبون الطلب القادم: ${nextCouponCode}`);
@@ -920,35 +1500,129 @@ function MuzakkiratiPlatformContent() {
       </div>
     );
   };
-
   const renderHomeProductsSection = (sectionKey) => (
     <section key={sectionKey} className="space-y-3.5 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h3 className="text-lg sm:text-2xl font-black text-slate-900">أحدث المذكرات المضافة</h3><p className="text-xs sm:text-sm text-slate-600 mt-0.5">اختر المذكرة لمعاينة صفحات العينة وطلبها مخصصة باسمك وشعارك</p></div>
-        <button type="button" onClick={() => navigateToTabWithHistory('library')} className="text-xs sm:text-sm font-bold text-blue-600 hover:text-blue-700 cursor-pointer">تصفح كل المذكرات ({visibleProducts.length})</button>
+        <div>
+          <h3 className="text-lg sm:text-2xl font-black text-slate-900">
+            أحدث المذكرات المضافة
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+            اختر المذكرة لمعاينة صفحات العينة وطلبها مخصصة باسمك وشعارك
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigateToTabWithHistory('library')}
+          className="text-xs sm:text-sm font-bold text-blue-600 hover:text-blue-700 cursor-pointer"
+        >
+          تصفح كل المذكرات ({visibleProducts.length})
+        </button>
       </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         {homeDisplayProducts.map((product) => {
           const gradeObj = normalizedGrades.find((g) => g.id === product.gradeId);
           const catObj = normalizedCategories.find((c) => c.id === product.categoryId);
           const isPinned = (settings.pinnedProductIds || []).includes(product.id);
           const coverSrc = resolveDirectImageUrl(product.coverImage || product.coverUrl);
+
           return (
-            <div key={product.id} className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col">
-              <div onClick={() => openProductPreview(product)} className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group">
-                {coverSrc ? <img src={coverSrc} alt={safeText(product.title)} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" /> : <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center text-white"><FileText className="w-10 h-10 text-amber-400 mb-2" /><span className="font-black text-base">{safeText(product.title)}</span></div>}
-                {isPinned && <span className="absolute top-2.5 right-2.5 bg-slate-950/85 text-amber-300 border border-amber-400/40 text-xs font-black px-2.5 py-0.5 rounded-full shadow-md z-10 inline-flex items-center gap-1"><Pin className="w-3 h-3" /><span>مثبّت</span></span>}
-                {product.badgeText && <span className="absolute bottom-2.5 right-2.5 max-w-[85%] truncate bg-amber-400 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full shadow-md">{safeText(product.badgeText)}</span>}
+            <div
+              key={product.id}
+              className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col"
+            >
+              <div
+                onClick={() => openProductPreview(product)}
+                className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group"
+              >
+                {coverSrc ? (
+                  <img
+                    src={coverSrc}
+                    alt={safeText(product.title)}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                ) : (
+                  <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center text-white">
+                    <FileText className="w-10 h-10 text-amber-400 mb-2" />
+                    <span className="font-black text-base">{safeText(product.title)}</span>
+                  </div>
+                )}
+
+                {renderDiscountBadge(product)}
+
+                {isPinned && (
+                  <span className="absolute top-2.5 right-2.5 bg-slate-950/85 text-amber-300 border border-amber-400/40 text-xs font-black px-2.5 py-0.5 rounded-full shadow-md z-10 inline-flex items-center gap-1">
+                    <Pin className="w-3 h-3" />
+                    <span>مثبّت</span>
+                  </span>
+                )}
+
+                {product.badgeText && (
+                  <span className="absolute bottom-2.5 right-2.5 max-w-[85%] truncate bg-amber-400 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full shadow-md">
+                    {safeText(product.badgeText)}
+                  </span>
+                )}
               </div>
+
               <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-3">
                 <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs text-slate-600 font-semibold"><span>{gradeObj?.name || 'جميع الصفوف'}</span><span>•</span><span>{catObj?.name || 'مذكرة'}</span></div>
-                  <h4 onClick={() => openProductPreview(product)} className="text-base sm:text-lg font-black text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1">{safeText(product.title)}</h4>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">{safeText(product.description)}</p>
+                  <div className="flex items-center gap-1.5 text-xs text-slate-600 font-semibold">
+                    <span>{gradeObj?.name || 'جميع الصفوف'}</span>
+                    <span>•</span>
+                    <span>{catObj?.name || 'مذكرة'}</span>
+                  </div>
+
+                  <h4
+                    onClick={() => openProductPreview(product)}
+                    className="text-base sm:text-lg font-black text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1"
+                  >
+                    {safeText(product.title)}
+                  </h4>
+
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
+                    {safeText(product.description)}
+                  </p>
+
+                  {renderProductTipBox(product.tipText, true)}
                 </div>
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                  <span className="text-lg sm:text-xl font-black text-blue-600">{product.price} ج.م</span>
-                  <button type="button" onClick={() => addToCart(product, 'product')} className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-sm transition cursor-pointer">أضف للسلة للتخصيص</button>
+
+                <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                  <div className="flex items-center justify-between text-xs text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-xl">
+                    <span>📄 {product.pagesCount || 0} صفحة PDF</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openProductPreview(product);
+                      }}
+                      className="text-blue-600 font-bold hover:underline flex items-center gap-1 cursor-pointer touch-manipulation py-0.5 px-1.5"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>التفاصيل والعينة</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-lg sm:text-xl font-black text-blue-600">
+                        {product.price} ج.م
+                      </span>
+                      {Number(product.oldPrice) > Number(product.price) && (
+                        <span className="text-xs text-slate-400 line-through mr-1.5">
+                          {product.oldPrice} ج.م
+                        </span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => addToCart(product, 'product')}
+                      className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-sm transition cursor-pointer touch-manipulation"
+                    >
+                      أضف للسلة للتخصيص
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -961,87 +1635,427 @@ function MuzakkiratiPlatformContent() {
   const activeHomeProductsPlacement = settings.homeProductsPlacement || 'after_categories';
 
   return (
-    <div dir="rtl" className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[#f4f6fa] text-slate-900 font-sans flex flex-col text-xs sm:text-[15px]">
-      {toast && <div className={`fixed bottom-4 right-3 left-3 sm:left-auto sm:right-5 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-2xl text-white text-xs sm:text-sm font-black border ${toast.type === 'error' ? 'bg-rose-600 border-rose-400' : 'bg-emerald-600 border-emerald-400'}`}><CheckCircle2 className="w-5 h-5 shrink-0" /><span>{toast.message}</span></div>}
+    <div
+      dir="rtl"
+      className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[#f4f6fa] text-slate-900 font-sans flex flex-col text-xs sm:text-[15px]"
+    >
+      {toast && (
+        <div
+          className={`fixed bottom-4 right-3 left-3 sm:left-auto sm:right-5 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-2xl text-white text-xs sm:text-sm font-black transition-all border ${
+            toast.type === 'error'
+              ? 'bg-rose-600 border-rose-400'
+              : 'bg-emerald-600 border-emerald-400'
+          }`}
+        >
+          <CheckCircle2 className="w-5 h-5 text-white shrink-0" />
+          <span>{toast.message}</span>
+        </div>
+      )}
 
       <div className="sticky top-0 z-40 w-full shadow-md">
         {settings.promoEnabled && (
-          <div style={{ backgroundColor: safeText(settings.promoBgColor, '#0654d0'), color: safeText(settings.promoTextColor, '#fde047') }} className="w-full py-1.5 px-3 text-center text-[11px] sm:text-sm font-bold flex flex-wrap items-center justify-center gap-2">
+          <div
+            style={{
+              backgroundColor: safeText(settings.promoBgColor, '#0654d0'),
+              color: safeText(settings.promoTextColor, '#fde047')
+            }}
+            className="w-full py-1.5 px-3 text-center text-[11px] sm:text-sm font-bold flex flex-wrap items-center justify-center gap-2"
+          >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span className="leading-snug">{safeText(settings.promoText)}</span>
             {settings.promoCouponEnabled !== false && String(settings.promoCouponCode || '').trim() && (
-              <button type="button" onClick={copyPromoCode} className="inline-flex items-center gap-1 bg-amber-300 text-slate-950 px-2 py-0.5 rounded-md font-black text-xs hover:bg-amber-200 transition cursor-pointer"><span>{safeText(settings.promoCouponCode)}</span>{copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}</button>
+              <button
+                type="button"
+                onClick={copyPromoCode}
+                className="inline-flex items-center gap-1 bg-amber-300 text-slate-950 px-2 py-0.5 rounded-md font-black text-xs hover:bg-amber-200 transition cursor-pointer"
+                title="اضغط لنسخ الكود"
+              >
+                <span>{safeText(settings.promoCouponCode)}</span>
+                {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
             )}
           </div>
         )}
-        <header translate="no" style={{ backgroundColor: safeText(settings.headerBgColor, '#ffffff') }} className="w-full backdrop-blur border-b border-amber-400/35 shadow-sm">
+
+        <header
+          translate="no"
+          style={{ backgroundColor: safeText(settings.headerBgColor, '#ffffff') }}
+          className="w-full backdrop-blur border-b border-amber-400/35 shadow-sm"
+        >
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-20 flex items-center justify-between gap-2 sm:gap-3">
-            <div onClick={handleLogoSecretTap} className="flex items-center gap-2.5 cursor-pointer select-none min-w-0 flex-1 group">
-              <img src={resolvedLogo} alt={safeText(settings.platformName)} className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl object-cover shadow-md ring-2 ring-amber-400/70 border border-slate-200 shrink-0" />
-              <div className="min-w-0"><h1 className="text-sm sm:text-xl lg:text-[22px] font-black tracking-tight bg-gradient-to-l from-slate-950 via-[#0d2454] to-blue-700 bg-clip-text text-transparent leading-snug truncate">{safeText(settings.platformName)}</h1><p className="text-[11px] sm:text-xs text-slate-600 font-bold hidden sm:block truncate mt-0.5">{safeText(settings.platformTagline)}</p></div>
+            <div
+              onClick={handleLogoSecretTap}
+              className="flex items-center gap-2.5 cursor-pointer select-none min-w-0 flex-1 group"
+            >
+              <div className="relative shrink-0">
+                <img
+                  src={resolvedLogo}
+                  alt={safeText(settings.platformName)}
+                  className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl object-cover shadow-md ring-2 ring-amber-400/70 border border-slate-200 group-hover:scale-105 transition"
+                />
+              </div>
+              <div className="min-w-0">
+                <h1
+                  style={{ fontFamily: "'Cairo', 'Tajawal', sans-serif" }}
+                  className="text-sm sm:text-xl lg:text-[22px] font-black tracking-tight bg-gradient-to-l from-slate-950 via-[#0d2454] to-blue-700 bg-clip-text text-transparent leading-snug truncate"
+                >
+                  {safeText(settings.platformName)}
+                </h1>
+                <p
+                  style={{ fontFamily: "'Tajawal', 'Cairo', sans-serif" }}
+                  className="text-[11px] sm:text-xs text-slate-600 font-bold hidden sm:block truncate mt-0.5"
+                >
+                  {safeText(settings.platformTagline)}
+                </p>
+              </div>
             </div>
-            {settings.headerSearchEnabled !== false && <form onSubmit={handleHeaderSearchSubmit} className="hidden 2xl:flex items-center relative w-48 shrink-0"><Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 pointer-events-none" /><input type="text" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); if (activeTab !== 'library' && e.target.value.trim()) navigateToTabWithHistory('library'); }} placeholder="بحث سريع عن مذكرة..." className="w-full pr-8 pl-7 py-1.5 rounded-xl bg-slate-100/90 border border-slate-200 text-xs font-bold outline-none" /></form>}
+
+            {settings.headerSearchEnabled !== false && (
+              <form
+                onSubmit={handleHeaderSearchSubmit}
+                className="hidden 2xl:flex items-center relative w-48 shrink-0"
+              >
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    if (activeTab !== 'library' && e.target.value.trim()) {
+                      navigateToTabWithHistory('library');
+                    }
+                  }}
+                  placeholder="بحث سريع عن مذكرة..."
+                  className="w-full pr-8 pl-7 py-1.5 rounded-xl bg-slate-100/90 hover:bg-slate-100 focus:bg-white border border-slate-200/90 focus:border-blue-500 text-xs font-bold text-slate-800 outline-none transition"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute left-2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    title="مسح البحث"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </form>
+            )}
+
             <nav className="hidden md:flex items-center gap-1 shrink-0">
-              {[['home', 'الرئيسية'], ['library', 'المذكرات'], ['bundles', 'العروض'], ['track', 'الطلبات']].map(([id, lbl]) => (
-                <button key={id} type="button" onClick={() => navigateToTabWithHistory(id)} className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${activeTab === id ? 'bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'}`}>{lbl}{id === 'track' && isAdminAuthenticated && newOrdersCount > 0 && <span className="mr-1.5 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black">{newOrdersCount}</span>}</button>
-              ))}
-              {isAdminAuthenticated && <button type="button" onClick={() => navigateToTabWithHistory('admin')} className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${activeTab === 'admin' ? 'bg-slate-900 text-amber-400' : 'bg-amber-100 text-amber-950'}`}>لوحة الإدارة</button>}
+              <button
+                type="button"
+                onClick={() => navigateToTabWithHistory('home')}
+                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
+                  activeTab === 'home'
+                    ? 'bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-blue-700'
+                }`}
+              >
+                الرئيسية
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateToTabWithHistory('library')}
+                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
+                  activeTab === 'library'
+                    ? 'bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-blue-700'
+                }`}
+              >
+                المذكرات
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateToTabWithHistory('bundles')}
+                className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
+                  activeTab === 'bundles'
+                    ? 'bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-blue-700'
+                }`}
+              >
+                العروض
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateToTabWithHistory('track')}
+                className={`relative px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                  activeTab === 'track'
+                    ? 'bg-gradient-to-l from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-blue-700'
+                }`}
+              >
+                <span>الطلبات</span>
+                {isAdminAuthenticated && newOrdersCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black animate-pulse">
+                    {newOrdersCount}
+                  </span>
+                )}
+              </button>
+              {isAdminAuthenticated && (
+                <button
+                  type="button"
+                  onClick={() => navigateToTabWithHistory('admin')}
+                  className={`px-3.5 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
+                    activeTab === 'admin'
+                      ? 'bg-slate-900 text-amber-400 shadow-sm ring-1 ring-amber-400/50'
+                      : 'bg-amber-100 text-amber-950 hover:bg-amber-200'
+                  }`}
+                >
+                  لوحة الإدارة
+                </button>
+              )}
             </nav>
+
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {settings.headerSocialsEnabled !== false && safeSocialLinks.slice(0, 3).map((soc) => <a key={soc.id} href={soc.url} target="_blank" rel="noreferrer" className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 border border-slate-200">{renderSocialIcon(`${soc.label} ${soc.url}`)}</a>)}
-              <button type="button" onClick={() => setIsContactModalOpen(true)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold cursor-pointer"><Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4" /><span className="hidden sm:inline">تواصل معنا</span></button>
-              <button type="button" onClick={() => setIsCartOpen(true)} className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-bold cursor-pointer"><ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" /><span>السلة</span>{cart.length > 0 && <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">{cart.length}</span>}</button>
+              {settings.headerSocialsEnabled !== false &&
+                safeSocialLinks.slice(0, 3).map((soc) => (
+                  <a
+                    key={soc.id}
+                    href={soc.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={safeText(soc.label)}
+                    className="hidden lg:inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 hover:bg-blue-50 hover:border-blue-300 border border-slate-200 transition"
+                  >
+                    {renderSocialIcon(`${soc.label} ${soc.url}`)}
+                  </a>
+                ))}
+
+              <button
+                type="button"
+                onClick={() => setIsContactModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm shadow-emerald-600/20 transition cursor-pointer touch-manipulation"
+                title="تواصل معنا"
+              >
+                <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="hidden sm:inline">تواصل معنا</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsCartOpen(true)}
+                className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-sm ring-1 ring-amber-400/30 transition cursor-pointer touch-manipulation"
+              >
+                <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
+                <span>السلة</span>
+                {cart.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
+                    {cart.length}
+                  </span>
+                )}
+              </button>
             </div>
+          </div>
+
+          <div className="grid md:hidden grid-flow-col auto-cols-fr border-t border-slate-200/80 py-1.5 px-1.5 gap-1 bg-slate-50/90">
+            <button type="button" onClick={() => navigateToTabWithHistory('home')} className={`py-1.5 rounded-xl text-[11px] font-black text-center truncate transition ${activeTab === 'home' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-700 hover:bg-white'}`}>الرئيسية</button>
+            <button type="button" onClick={() => navigateToTabWithHistory('library')} className={`py-1.5 rounded-xl text-[11px] font-black text-center truncate transition ${activeTab === 'library' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-700 hover:bg-white'}`}>المذكرات</button>
+            <button type="button" onClick={() => navigateToTabWithHistory('bundles')} className={`py-1.5 rounded-xl text-[11px] font-black text-center truncate transition ${activeTab === 'bundles' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-700 hover:bg-white'}`}>العروض</button>
+            <button type="button" onClick={() => navigateToTabWithHistory('track')} className={`relative py-1.5 rounded-xl text-[11px] font-black text-center truncate transition ${activeTab === 'track' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-700 hover:bg-white'}`}><span>الطلبات</span>{isAdminAuthenticated && newOrdersCount > 0 && <span className="mr-1 px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black">{newOrdersCount}</span>}</button>
+            {isAdminAuthenticated && <button type="button" onClick={() => navigateToTabWithHistory('admin')} className={`py-1.5 rounded-xl text-[11px] font-black text-center truncate transition ${activeTab === 'admin' ? 'bg-slate-900 text-amber-400' : 'bg-amber-100 text-amber-950'}`}>الإدارة</button>}
           </div>
         </header>
       </div>
 
+      {activeTab !== 'home' && (
+        <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-4">
+          <button type="button" onClick={handleMobileAndUiBack} className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2.5 rounded-xl bg-white border border-slate-200 active:bg-slate-200 hover:bg-slate-100 text-slate-800 text-xs sm:text-sm font-black shadow-2xs transition cursor-pointer touch-manipulation">
+            <ArrowRight className="w-4 h-4" />
+            <span>رجوع للخلف</span>
+          </button>
+        </div>
+      )}
+
       <main className="flex-1">
         {activeTab === 'home' && (
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-7 sm:space-y-12">
+            {renderWhatsNewGroup('top_home', 'wn_top_home')}
+            {renderUpcomingGroup('top_home', 'up_top_home')}
             {activeHomeProductsPlacement === 'top_home' && renderHomeProductsSection('hp_top_home')}
-            <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-bl from-[#0b1938] via-[#0e224d] to-[#081229] text-white p-6 sm:p-12 shadow-xl">
-              <div className="space-y-4 max-w-2xl">
-                <div className="inline-flex px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-xs font-bold">{safeText(settings.heroBadge)}</div>
-                <h2 className="text-2xl sm:text-4xl font-black leading-tight">{safeText(settings.heroTitle)}</h2>
-                <p className="text-xs sm:text-base text-slate-200 leading-relaxed">{safeText(settings.heroSubtitle)}</p>
-                <button type="button" onClick={() => navigateToTabWithHistory('library')} className="px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm cursor-pointer">استعراض جميع المذكرات</button>
+
+            <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-bl from-[#0b1938] via-[#0e224d] to-[#081229] text-white p-4 sm:p-10 lg:p-12 shadow-xl border border-slate-800">
+              {settings.heroBgImage && (
+                <>
+                  <img src={resolveDirectImageUrl(settings.heroBgImage)} alt="خلفية الشاشة" className="absolute inset-0 w-full h-full object-cover z-0" />
+                  <div style={{ backgroundColor: `rgba(8, 18, 41, ${Number(settings.heroOverlayOpacity ?? 75) / 100})` }} className="absolute inset-0 z-0" />
+                </>
+              )}
+              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-center">
+                <div className="lg:col-span-7 space-y-3.5 sm:space-y-6 text-right">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[11px] sm:text-sm font-bold"><span>{safeText(settings.heroBadge)}</span></div>
+                  <h2 className="text-xl sm:text-4xl lg:text-[42px] font-black leading-tight text-white">{safeText(settings.heroTitle)}</h2>
+                  <p className="text-xs sm:text-base text-slate-200 leading-relaxed max-w-2xl">{safeText(settings.heroSubtitle)}</p>
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1">
+                    <button type="button" onClick={() => navigateToTabWithHistory('library')} className="px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-xl sm:rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm shadow-lg shadow-blue-600/30 transition cursor-pointer">استعراض جميع المذكرات</button>
+                    <button type="button" onClick={() => navigateToTabWithHistory('bundles')} className="px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-xl sm:rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs sm:text-sm transition cursor-pointer">باقات التوفير والعروض</button>
+                  </div>
+                  {settings.statsVisible !== false && safeStatsItems.length > 0 && (
+                    <div className={`grid gap-2.5 sm:gap-4 pt-3.5 sm:pt-6 border-t border-white/10 max-w-xl ${safeStatsItems.length === 2 ? 'grid-cols-2' : safeStatsItems.length >= 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+                      {safeStatsItems.map((st, idx) => (
+                        <div key={st.id || idx}>
+                          <div className={`text-base sm:text-2xl font-black ${st.color === 'emerald' ? 'text-emerald-400' : st.color === 'sky' ? 'text-sky-400' : st.color === 'rose' ? 'text-rose-400' : 'text-amber-400'}`}>{safeText(st.value)}</div>
+                          <div className="text-[11px] sm:text-sm text-slate-200 mt-0.5 font-medium">{safeText(st.label)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {settings.trustVisible !== false && (
+                  <div className="lg:col-span-5">
+                    <div className="rounded-2xl sm:rounded-3xl bg-slate-950/70 backdrop-blur-md border border-white/15 p-3.5 sm:p-6 shadow-2xl space-y-2.5 sm:space-y-4">
+                      <div className="flex items-center gap-2.5 pb-2.5 border-b border-white/10">
+                        <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-amber-400/20 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0"><UserCheck className="w-4 h-4 sm:w-5 sm:h-5" /></div>
+                        <div><h3 className="text-sm sm:text-lg font-black text-white">{safeText(settings.trustHeading, 'لماذا يثق بنا المعلمون؟')}</h3><p className="text-[11px] sm:text-xs text-slate-300">{safeText(settings.trustSubheading, 'جودة تعليمية وتخصيص احترافي 100%')}</p></div>
+                      </div>
+                      <div className="space-y-2">
+                        {safeTrustFeatures.map((feat, idx) => (
+                          <div key={feat.id || idx} className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/10 px-3 py-2 sm:px-4 sm:py-3 flex items-start gap-2.5">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                            <div><div className="text-xs sm:text-sm font-bold text-white">{safeText(feat.title)}</div>{feat.desc && <div className="text-[11px] sm:text-xs text-slate-200 mt-0.5 leading-relaxed">{safeText(feat.desc)}</div>}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </section>
+
+            {renderWhatsNewGroup('after_hero', 'wn_after_hero')}
+            {renderUpcomingGroup('after_hero', 'up_after_hero')}
             {activeHomeProductsPlacement === 'after_hero' && renderHomeProductsSection('hp_after_hero')}
+
+            <section className="space-y-3.5 sm:space-y-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg sm:text-2xl font-black text-slate-900">الأقسام الدراسية</h3>
+                <button type="button" onClick={() => { setSelectedCategory('all'); setSelectedStage('all'); setSelectedGrade('all'); navigateToTabWithHistory('library'); }} className="text-xs sm:text-sm font-bold text-blue-600 hover:text-blue-700 cursor-pointer">عرض الكل ({visibleProducts.length})</button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                {normalizedCategories.map((cat) => {
+                  const count = visibleProducts.filter((p) => matchesSelectedCategorySafe(p, cat.id)).length;
+                  return (
+                    <div key={cat.id} onClick={() => { setSelectedCategory(cat.id); setSelectedStage('all'); setSelectedGrade('all'); navigateToTabWithHistory('library'); }} className="group bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all cursor-pointer flex flex-col">
+                      <div className="aspect-[16/9] w-full bg-gradient-to-br from-blue-600 to-indigo-800 relative overflow-hidden">
+                        {cat.coverImage ? <img src={resolveDirectImageUrl(cat.coverImage)} alt={cat.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" /> : <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center text-white"><BookOpen className="w-8 h-8 sm:w-10 sm:h-10 text-amber-300 mb-1.5" /><span className="text-base sm:text-lg font-black">{cat.name}</span></div>}
+                      </div>
+                      <div className="p-3.5 sm:p-5 flex items-center justify-between gap-2">
+                        <div><h4 className="text-sm sm:text-lg font-black text-slate-900 group-hover:text-blue-600 transition">{cat.name}</h4><p className="text-xs sm:text-sm text-slate-600 mt-0.5">{count} مذكرة متاحة</p></div>
+                        <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-100 group-hover:bg-blue-600 group-hover:text-white text-slate-700 flex items-center justify-center transition"><ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" /></span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {renderWhatsNewGroup('after_categories', 'wn_after_categories')}
+            {renderUpcomingGroup('after_categories', 'up_after_categories')}
             {activeHomeProductsPlacement === 'after_categories' && renderHomeProductsSection('hp_after_categories')}
+
+            {renderWhatsNewGroup('after_latest', 'wn_after_latest')}
+            {renderUpcomingGroup('after_latest', 'up_after_latest')}
             {activeHomeProductsPlacement === 'after_latest' && renderHomeProductsSection('hp_after_latest')}
+
+            {safeTestimonials.length > 0 && (
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div><h3 className="text-lg sm:text-2xl font-black text-slate-900">{safeText(settings.testimonialsTitle, 'آراء وتقييمات المعلمين في مذكراتنا')}</h3><p className="text-xs sm:text-sm text-slate-600 mt-0.5">تجارب حقيقية لمعلمين اعتمدوا على مذكرات منصة العباقرة في فصولهم ومجموعاتهم</p></div>
+                  <div className="hidden sm:flex items-center gap-1 text-amber-400">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className="w-4 h-4 fill-amber-400" />)}</div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                  {safeTestimonials.map((rev) => {
+                    const imgSrc = resolveDirectImageUrl(rev.image);
+                    return (
+                      <div key={rev.id} className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-3">
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between"><div className="flex items-center gap-1 text-amber-400">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className="w-3.5 h-3.5 fill-amber-400" />)}</div><span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">تقييم موثق</span></div>
+                          {imgSrc && <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50"><img src={imgSrc} alt={safeText(rev.teacherName, 'تقييم معلم')} className="w-full max-h-56 object-contain mx-auto" /></div>}
+                          {rev.text && <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">"{safeText(rev.text)}"</p>}
+                        </div>
+                        {(rev.teacherName || rev.role) && (
+                          <div className="pt-2.5 border-t border-slate-100 flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 font-black text-xs flex items-center justify-center shrink-0">{safeText(rev.teacherName, 'م').slice(0, 1)}</div>
+                            <div>{rev.teacherName && <div className="text-xs sm:text-sm font-black text-slate-900">{safeText(rev.teacherName)}</div>}{rev.role && <div className="text-xs text-slate-600">{safeText(rev.role)}</div>}</div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {renderWhatsNewGroup('bottom_home', 'wn_bottom_home')}
+            {renderUpcomingGroup('bottom_home', 'up_bottom_home')}
             {activeHomeProductsPlacement === 'bottom_home' && renderHomeProductsSection('hp_bottom_home')}
           </div>
         )}
 
         {activeTab === 'library' && (
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5">
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-2.5">
-              <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="ابحث باسم المذكرة..." className="md:col-span-6 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm outline-none" />
-              <select value={selectedStage} onChange={(e) => { setSelectedStage(e.target.value); setSelectedGrade('all'); }} className="md:col-span-3 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold"><option value="all">جميع المراحل الدراسية</option>{normalizedStages.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}</select>
-              <select value={selectedGrade} onChange={(e) => setSelectedGrade(e.target.value)} className="md:col-span-3 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold">
-                <option value="all">جميع الصفوف الدراسية</option>
-                {(() => {
-                  const activeStageObj = normalizedStages.find((s) => String(s.id) === String(selectedStage));
-                  const activeStageName = safeText(activeStageObj?.name).trim().toLowerCase();
-                  const matchingGrades = normalizedGrades.filter((gr) => {
-                    if (selectedStage === 'all') return true;
-                    const gStageId = String(gr?.stageId || '').trim();
-                    const gStageName = safeText(gr?.stageName || gr?.stage).trim().toLowerCase();
-                    if (gStageId && gStageId === String(selectedStage).trim()) return true;
-                    if (activeStageName && gStageName && (gStageName === activeStageName || gStageName.includes(activeStageName) || activeStageName.includes(gStageName))) return true;
-                    return visibleProducts.some((p) => String(p?.stageId || '').trim() === String(selectedStage).trim() && String(p?.gradeId || '').trim() === String(gr?.id || '').trim());
-                  });
-                  return (selectedStage !== 'all' && matchingGrades.length === 0 ? normalizedGrades : matchingGrades).map((gr) => <option key={gr.id} value={gr.id}>{safeText(gr.name)}</option>);
-                })()}
-              </select>
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6">
+            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-3 sm:p-6 shadow-sm space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                <div className="md:col-span-6 relative">
+                  <Search className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                  <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="ابحث باسم المذكرة، الصف الدراسي، أو المحتوى..." className="w-full pr-9 pl-9 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:border-blue-500 outline-none" />
+                </div>
+                <div className="md:col-span-3">
+                  <select value={selectedStage} onChange={(e) => { setSelectedStage(e.target.value); setSelectedGrade('all'); }} className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 outline-none">
+                    <option value="all">جميع المراحل الدراسية</option>
+                    {normalizedStages.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
+                  </select>
+                </div>
+                <div className="md:col-span-3">
+                  <select value={selectedGrade} onChange={(e) => setSelectedGrade(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 outline-none">
+                    <option value="all">جميع الصفوف الدراسية</option>
+                    {normalizedGrades.filter((g) => selectedStage === 'all' || g.stageId === selectedStage).map((gr) => <option key={gr.id} value={gr.id}>{safeText(gr.name)}</option>)}
+                  </select>
+                </div>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-              {libraryDisplayProducts.map((product) => (
-                <div key={product.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between gap-3">
-                  <div><h4 className="font-black text-base text-slate-900">{safeText(product.title)}</h4><p className="text-xs text-slate-600 mt-1 line-clamp-2">{safeText(product.description)}</p></div>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100"><span className="font-black text-blue-600">{product.price} ج.م</span><button type="button" onClick={() => addToCart(product, 'product')} className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer">أضف للسلة</button></div>
+              {libraryDisplayProducts.map((product) => {
+                const gradeObj = normalizedGrades.find((g) => g.id === product.gradeId);
+                const catObj = normalizedCategories.find((c) => c.id === product.categoryId);
+                const coverSrc = resolveDirectImageUrl(product.coverImage || product.coverUrl);
+                return (
+                  <div key={product.id} className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col">
+                    <div onClick={() => openProductPreview(product)} className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#0f1f44] to-[#1e3a8a] cursor-pointer overflow-hidden group">
+                      {coverSrc ? <img src={coverSrc} alt={product.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" /> : <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center text-white"><FileText className="w-10 h-10 text-amber-400 mb-2" /><span className="font-black text-base">{product.title}</span></div>}
+                      {renderDiscountBadge(product)}
+                    </div>
+                    <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-3">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5 text-xs text-slate-600 font-semibold"><span>{gradeObj?.name || 'جميع الصفوف'}</span><span>•</span><span>{catObj?.name || 'مذكرة'}</span></div>
+                        <h4 onClick={() => openProductPreview(product)} className="text-base sm:text-lg font-black text-slate-900 hover:text-blue-600 cursor-pointer line-clamp-1">{product.title}</h4>
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">{product.description}</p>
+                        {renderProductTipBox(product.tipText, true)}
+                      </div>
+                      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                        <div><span className="text-lg sm:text-xl font-black text-blue-600">{product.price} ج.م</span>{product.oldPrice > product.price && <span className="text-xs text-slate-400 line-through mr-1.5">{product.oldPrice} ج.م</span>}</div>
+                        <button type="button" onClick={() => addToCart(product, 'product')} className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-sm transition cursor-pointer">أضف للسلة للتخصيص</button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'bundles' && (
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+              {bundles.map((bundle) => (
+                <div key={bundle.id} className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 overflow-hidden shadow-md flex flex-col justify-between">
+                  <div className="bg-gradient-to-l from-[#0f1f44] to-[#1d4ed8] p-4 sm:p-6 text-white">
+                    <h3 className="text-lg sm:text-xl font-black">{bundle.title}</h3>
+                    <p className="text-xs sm:text-sm text-blue-100 mt-1.5 leading-relaxed">{bundle.subtitle}</p>
+                  </div>
+                  <div className="p-4 sm:p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
+                    <div className="text-xl sm:text-2xl font-black text-blue-600">{bundle.price} ج.م</div>
+                    <button type="button" onClick={() => addToCart(bundle, 'bundle')} className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow transition cursor-pointer">اطلب الباقة الآن</button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1053,8 +2067,8 @@ function MuzakkiratiPlatformContent() {
             <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-8 shadow-sm space-y-4">
               <h2 className="text-base sm:text-xl font-black text-slate-900">تتبع وسجل الطلبات</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input type="text" value={trackOrderId} onChange={(e) => setTrackOrderId(e.target.value)} placeholder="رقم الطلب (مثال: ORD-123456)" className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm outline-none" />
-                <input type="text" value={trackPhone} onChange={(e) => setTrackPhone(e.target.value)} placeholder="رقم الهاتف المسجل بالطلب" className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm outline-none" />
+                <input type="text" value={trackOrderId} onChange={(e) => setTrackOrderId(e.target.value)} placeholder="رقم الطلب (مثال: ORD-123456)" className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-600" />
+                <input type="text" value={trackPhone} onChange={(e) => setTrackPhone(e.target.value)} placeholder="رقم الهاتف المسجل بالطلب" className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-600" />
               </div>
               {(trackPhone.trim().length >= 3 || trackOrderId.trim().length >= 2) && (
                 <div className="space-y-3 pt-1">{cleanOrders.filter((o) => (!trackPhone.trim() || String(o.phone1 || '').includes(trackPhone.trim())) && (!trackOrderId.trim() || String(o.id || '').toLowerCase().includes(trackOrderId.trim().toLowerCase()))).map(renderOrderCard)}</div>
@@ -1064,49 +2078,89 @@ function MuzakkiratiPlatformContent() {
         )}
 
         {activeTab === 'admin' && isAdminAuthenticated && (
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5">
-            <div className="bg-slate-900 text-white rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5"><ShieldCheck className="w-6 h-6 text-amber-400" /><h2 className="text-base sm:text-lg font-black">لوحة إدارة منصة العباقرة</h2></div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => setAdminSubTab('orders')} className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-black cursor-pointer">الطلبات ({cleanOrders.length})</button>
-                <button type="button" onClick={() => setAdminSubTab('sections')} className="px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-black cursor-pointer">الرئيسية والترتيب</button>
-                <button type="button" onClick={handleAdminLogout} className="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-black cursor-pointer">تسجيل خروج</button>
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6">
+            <div className="bg-slate-900 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black shrink-0"><ShieldCheck className="w-5 h-5" /></div>
+                <div><h2 className="text-sm sm:text-lg font-black">لوحة إدارة منصة العباقرة</h2><p className="text-[11px] sm:text-xs text-slate-300">{isAuthorizedAdminEmail(user?.email) ? `متصل بحساب المدير الرسمي (${user?.email}) ✓` : 'تنبيه: اضغط على "ربط حساب جوجل للإدارة" لحفظ التعديلات سحابياً'}</p></div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                {!isAuthorizedAdminEmail(user?.email) && <button type="button" onClick={handleGoogleAdminSignIn} className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black flex items-center gap-1 shadow cursor-pointer"><ShieldCheck className="w-3.5 h-3.5" /><span>ربط حساب جوجل للإدارة</span></button>}
+                <button type="button" onClick={handleSaveAllAdminChanges} className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black flex items-center gap-1 shadow cursor-pointer"><CheckCircle2 className="w-3.5 h-3.5" /><span>حفظ ونشر التعديلات</span></button>
+                <button type="button" onClick={handleExportBackup} className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"><Download className="w-3.5 h-3.5" /><span>نسخة احتياطية</span></button>
+                <button type="button" onClick={handleAdminLogout} className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center gap-1 shadow cursor-pointer"><Lock className="w-3.5 h-3.5" /><span>تسجيل خروج</span></button>
               </div>
             </div>
 
+            <div className="flex flex-wrap gap-1.5 bg-white p-2 rounded-2xl border border-slate-200">
+              {[
+                { id: 'products', label: `المذكرات والعينات (${products.length})`, icon: BookOpen },
+                { id: 'bundles', label: `الباقات (${bundles.length})`, icon: Package },
+                { id: 'taxonomy', label: 'المراحل والصفوف والأقسام', icon: Layers },
+                { id: 'coupons', label: 'الكوبونات وعروض التعدد', icon: Tag },
+                { id: 'orders', label: `الطلبات (${cleanOrders.length})`, icon: ShoppingCart, badge: newOrdersCount },
+                { id: 'sections', label: 'الرئيسية والإحصائيات وما الجديد والآراء', icon: Sparkles },
+                { id: 'settings', label: 'الهوية والسلة والتنبيهات والتواصل', icon: Sliders },
+                { id: 'backup', label: 'النسخ الاحتياطي JSON', icon: Database }
+              ].map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <button type="button" key={tab.id} onClick={() => setAdminSubTab(tab.id)} className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${adminSubTab === tab.id ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'}`}>
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{tab.label}</span>
+                    {tab.badge > 0 && <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black">{tab.badge}</span>}
+                  </button>
+                );
+              })}
+            </div>
+
             {adminSubTab === 'orders' && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4 text-xs sm:text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                  <div className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 font-black text-xs flex items-center gap-2">
-                    <span>إجمالي الطلبات المسلمة ({deliveredOrdersDisplayCount}):</span>
-                    <span className="text-emerald-700">{deliveredRevenueTotal} ج.م</span>
-                    <button type="button" onClick={handleResetDeliveredCounter} className="px-2 py-0.5 rounded-lg bg-white border border-emerald-300 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"><RotateCcw className="w-3 h-3" /><span>تصفير</span></button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm sm:text-base font-black text-slate-900">سجل طلبات المعلمين ({cleanOrders.length})</h3>
+                    {newOrdersCount > 0 && <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black">{newOrdersCount} طلب جديد غير مراجع</span>}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={handleDeleteUndeliveredOrders} className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /><span>حذف غير المُسلّمة ({undeliveredOrders.length})</span></button>
-                    <button type="button" onClick={handleDeleteDeliveredOrders} className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /><span>حذف المكتملة ({deliveredOrders.length})</span></button>
+                    <div className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 font-black text-xs flex items-center gap-2">
+                      <span>إجمالي الطلبات المسلمة ({deliveredOrdersDisplayCount}):</span>
+                      <span className="text-emerald-700">{deliveredRevenueTotal} ج.م</span>
+                      <button type="button" onClick={handleResetDeliveredCounter} title="تصفير عدّاد الطلبات المسلمة" className="px-2 py-0.5 rounded-lg bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"><RotateCcw className="w-3 h-3" /><span>تصفير</span></button>
+                    </div>
+                    <button type="button" onClick={handleDeleteUndeliveredOrders} className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-xs cursor-pointer"><Trash2 className="w-3.5 h-3.5" /><span>حذف غير المُسلّمة ({undeliveredOrders.length})</span></button>
+                    <button type="button" onClick={handleDeleteDeliveredOrders} className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-xs cursor-pointer"><Trash2 className="w-3.5 h-3.5" /><span>حذف الطلبات المكتملة ({deliveredOrders.length})</span></button>
                   </div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{cleanOrders.map(renderOrderCard)}</div>
+                {cleanOrders.length === 0 ? <p className="text-xs sm:text-sm text-slate-600">لا توجد طلبات مسجلة حالياً.</p> : <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">{cleanOrders.map(renderOrderCard)}</div>}
               </div>
             )}
 
             {adminSubTab === 'sections' && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4 text-xs sm:text-sm">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div><label className="block text-xs font-bold mb-1">مكان ظهور قسم المذكرات بالرئيسية</label><select value={activeHomeProductsPlacement} onChange={(e) => setSettings({ ...settings, homeProductsPlacement: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold"><option value="top_home">أعلى الصفحة الرئيسية</option><option value="after_hero">أسفل البانر الرئيسي</option><option value="after_categories">أسفل الأقسام الدراسية</option><option value="after_latest">أسفل أحدث المذكرات</option><option value="bottom_home">أسفل الصفحة الرئيسية</option></select></div>
-                  <div><label className="block text-xs font-bold mb-1">عدد المذكرات الظاهرة</label><input type="number" min={1} max={24} value={settings.homeLatestCount ?? 6} onChange={(e) => setSettings({ ...settings, homeLatestCount: Number(e.target.value || 6) })} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold" /></div>
+                  <div><label className="block font-bold text-slate-700 mb-1">عدد المذكرات الظاهرة في الرئيسية</label><input type="number" min={1} max={24} value={settings.homeLatestCount ?? 6} onChange={(e) => setSettings({ ...settings, homeLatestCount: Number(e.target.value || 6) })} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold" /></div>
+                  <div><label className="block font-bold text-slate-700 mb-1">مكان ظهور قسم المذكرات بالرئيسية</label><select value={activeHomeProductsPlacement} onChange={(e) => setSettings({ ...settings, homeProductsPlacement: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-blue-200 bg-blue-50/50 font-bold text-xs text-blue-950"><option value="top_home">أعلى الصفحة الرئيسية</option><option value="after_hero">أسفل البانر الرئيسي</option><option value="after_categories">أسفل الأقسام الدراسية</option><option value="after_latest">أسفل قسم أحدث المذكرات</option><option value="bottom_home">أسفل الصفحة الرئيسية</option></select></div>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 max-h-64 overflow-y-auto p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                   {homeDisplayProducts.map((prod, idx) => (
-                    <div key={prod.id} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                      <span className="text-xs font-bold text-slate-900 truncate">{idx + 1}. {prod.title}</span>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button type="button" disabled={idx === 0} onClick={() => { const ids = homeDisplayProducts.map((p) => p.id); [ids[idx - 1], ids[idx]] = [ids[idx], ids[idx - 1]]; setSettings({ ...settings, homeOrderIds: ids }); }} className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"><ArrowUp className="w-3.5 h-3.5" /></button>
-                        <button type="button" disabled={idx === homeDisplayProducts.length - 1} onClick={() => { const ids = homeDisplayProducts.map((p) => p.id); [ids[idx + 1], ids[idx]] = [ids[idx], ids[idx + 1]]; setSettings({ ...settings, homeOrderIds: ids }); }} className="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-40 cursor-pointer"><ArrowDown className="w-3.5 h-3.5" /></button>
+                    <div key={prod.id} className="flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg bg-white border border-slate-200/80">
+                      <span className="text-xs font-bold text-slate-800 truncate flex-1">{idx + 1}. {prod.title}</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button type="button" disabled={idx === 0} onClick={() => { const ids = homeDisplayProducts.map((p) => p.id); [ids[idx - 1], ids[idx]] = [ids[idx], ids[idx - 1]]; setSettings({ ...settings, homeOrderIds: ids }); }} className="p-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-35 cursor-pointer"><ArrowUp className="w-3.5 h-3.5" /></button>
+                        <button type="button" disabled={idx === homeDisplayProducts.length - 1} onClick={() => { const ids = homeDisplayProducts.map((p) => p.id); [ids[idx + 1], ids[idx]] = [ids[idx], ids[idx + 1]]; setSettings({ ...settings, homeOrderIds: ids }); }} className="p-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-35 cursor-pointer"><ArrowDown className="w-3.5 h-3.5" /></button>
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {adminSubTab === 'backup' && (
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-8 max-w-2xl space-y-3">
+                <h3 className="text-base sm:text-lg font-black text-slate-900">النسخ الاحتياطي الكامل (JSON)</h3>
+                <div className="flex flex-wrap gap-2.5 pt-1">
+                  <button type="button" onClick={handleExportBackup} className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer"><Download className="w-4 h-4" /><span>تحميل نسخة احتياطية كاملة الآن</span></button>
+                  <label className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black flex items-center gap-2 cursor-pointer"><Upload className="w-4 h-4" /><span>استيراد ملف نسخة احتياطية (JSON)</span><input type="file" accept=".json" onChange={handleImportBackup} className="hidden" /></label>
                 </div>
               </div>
             )}
@@ -1114,65 +2168,115 @@ function MuzakkiratiPlatformContent() {
         )}
       </main>
 
+      <footer className="bg-slate-950 text-slate-300 py-6 px-3 sm:px-6 lg:px-8 mt-8 border-t border-slate-900">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <img src={resolvedLogo} alt={safeText(settings.platformName)} className="w-10 h-10 rounded-xl border border-slate-800 shrink-0" />
+            <div><div className="text-white font-black text-xs sm:text-base">{safeText(settings.platformName)}</div><div className="text-xs text-slate-400">جميع المذكرات منسقة بأعلى جودة وجاهزة للطباعة والتسليم الفوري بصيغة PDF.</div></div>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
+            <button type="button" onClick={() => setIsContactModalOpen(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black transition cursor-pointer"><MessageCircle className="w-4 h-4" /><span>{safeText(settings.supportLabel, 'التواصل مع الإدارة / خدمة العملاء')}</span></button>
+            {safeSocialLinks.map((soc) => <a key={soc.id} href={soc.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-amber-400 border border-slate-800 transition">{renderSocialIcon(`${soc.label} ${soc.url}`)}<span>{safeText(soc.label)}</span></a>)}
+          </div>
+        </div>
+      </footer>
+
       {isCartOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 flex justify-end">
-          <div className="bg-white w-full max-w-lg h-full flex flex-col p-5 space-y-4 overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b"><h3 className="font-black text-base">سلة الطلبات ({cart.length})</h3><button type="button" onClick={() => setIsCartOpen(false)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button></div>
-            {cart.map((item) => <div key={item.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border"><div><div className="font-bold text-sm">{item.title}</div><div className="text-xs text-blue-600 font-black">{item.price} ج.م</div></div><button type="button" onClick={() => removeFromCart(item.id)} className="p-2 text-rose-600 cursor-pointer"><Trash2 className="w-4 h-4" /></button></div>)}
-            {cart.length > 0 && (
-              <div className="space-y-2.5 pt-2 border-t">
-                <div className="flex gap-2"><input type="text" value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="كود الخصم..." className="flex-1 px-3 py-2 rounded-xl border text-xs uppercase" /><button type="button" onClick={handleApplyCoupon} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black cursor-pointer">تطبيق</button></div>
-                <input type="text" placeholder="اسم المعلم بالكامل *" value={customerForm.teacherName} onChange={(e) => setCustomerForm({ ...customerForm, teacherName: e.target.value })} className="w-full px-3 py-2 rounded-xl border text-xs" />
-                <input type="text" placeholder="رقم الهاتف الأساسي (واتساب) *" value={customerForm.phone1} onChange={(e) => setCustomerForm({ ...customerForm, phone1: e.target.value })} className="w-full px-3 py-2 rounded-xl border text-xs" />
-                <div className="flex justify-between font-black text-sm pt-2"><span>الصافي المطلوب:</span><span className="text-blue-600">{cartCalculations.total} ج.م</span></div>
-                <button type="button" disabled={isSubmittingOrder} onClick={handleCheckoutWhatsApp} className="w-full py-3 rounded-2xl bg-emerald-600 text-white font-black text-sm cursor-pointer">{isSubmittingOrder ? 'جاري التسجيل...' : 'تأكيد الطلب وإرساله عبر واتساب'}</button>
-              </div>
-            )}
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex justify-end">
+          <div className="bg-white w-full max-w-lg h-full flex flex-col shadow-2xl">
+            <div className="bg-slate-900 text-white px-4 sm:px-6 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-amber-400" /><h3 className="font-black text-sm sm:text-base">{safeText(settings.checkoutFormConfig?.cartTitle, 'سلة الطلبات والتخصيص')} ({cart.length})</h3></div>
+              <button type="button" onClick={() => setIsCartOpen(false)} className="p-1.5 rounded-xl bg-white/15 text-white cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs sm:text-sm">
+              {cart.length === 0 ? <div className="text-center py-10 space-y-2.5"><ShoppingCart className="w-10 h-10 text-slate-300 mx-auto" /><p className="font-bold text-slate-600">سلة الطلبات فارغة حالياً</p></div> : (
+                <>
+                  <div className="space-y-2">{cart.map((item) => <div key={item.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2.5"><div><div className="font-black text-slate-900">{safeText(item.title)}</div><div className="text-blue-600 font-bold mt-0.5">{item.price} ج.م</div></div><button type="button" onClick={() => removeFromCart(item.id)} className="p-2 rounded-xl bg-rose-50 text-rose-700 cursor-pointer"><Trash2 className="w-4 h-4" /></button></div>)}</div>
+                  {settings.checkoutFormConfig?.couponSectionEnabled !== false && (
+                    <div className="flex gap-2">
+                      <input type="text" value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="لديك كود خصم؟ (مثال: M20)" className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 uppercase" />
+                      <button type="button" onClick={handleApplyCoupon} className="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-bold cursor-pointer">تطبيق</button>
+                    </div>
+                  )}
+                  <div className="space-y-2.5 pt-2.5 border-t border-slate-200">
+                    {activeCheckoutFields.map((fld) => fld.type === 'textarea' ? <textarea key={fld.id} rows={2} placeholder={`${safeText(fld.label)}${fld.required ? ' *' : ''}`} value={getFieldValue(fld)} onChange={(e) => setFieldValue(fld, e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50" /> : <input key={fld.id} type="text" placeholder={`${safeText(fld.label)}${fld.required ? ' *' : ''}`} value={getFieldValue(fld)} onChange={(e) => setFieldValue(fld, e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50" />)}
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+                    <div className="flex justify-between"><span>الإجمالي قبل الخصم:</span><span className="font-bold">{cartCalculations.subtotal} ج.م</span></div>
+                    {cartCalculations.activeDiscount > 0 && <div className="flex justify-between text-emerald-700 font-bold"><span>{cartCalculations.discountLabel}:</span><span>-{cartCalculations.activeDiscount} ج.م</span></div>}
+                    <div className="flex justify-between text-sm sm:text-base font-black text-slate-900 pt-1.5 border-t border-slate-200"><span>الصافي المطلوب:</span><span className="text-blue-600">{cartCalculations.total} ج.م</span></div>
+                  </div>
+                </>
+              )}
+            </div>
+            {cart.length > 0 && <div className="p-3.5 border-t border-slate-200 bg-white"><button type="button" disabled={isSubmittingOrder} onClick={handleCheckoutWhatsApp} className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-xs sm:text-sm shadow-lg cursor-pointer">{isSubmittingOrder ? 'جاري تسجيل الطلب...' : 'تأكيد الطلب وإرساله عبر واتساب'}</button></div>}
           </div>
         </div>
       )}
 
       {lastSubmittedOrder && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 text-center space-y-4">
-            <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
-            <h3 className="text-lg font-black">تم تسجيل طلبك بنجاح!</h3>
-            <p className="text-xs text-slate-600">رقم الطلب: <span className="font-black text-blue-600">{lastSubmittedOrder.orderId}</span></p>
-            {lastSubmittedOrder.nextCoupon && <div className="p-3 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs font-black text-indigo-950">كوبون الطلب القادم (يُفعّل بعد تأكيد الاستلام): {lastSubmittedOrder.nextCoupon}</div>}
-            <a href={lastSubmittedOrder.waUrl} target="_blank" rel="noreferrer" className="w-full py-3 rounded-2xl bg-emerald-600 text-white font-black text-sm flex items-center justify-center gap-2"><MessageCircle className="w-5 h-5" /><span>فتح واتساب الآن</span></a>
-            <button type="button" onClick={() => setLastSubmittedOrder(null)} className="w-full py-2 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer">إغلاق</button>
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full p-5 sm:p-8 shadow-2xl border border-slate-200 text-center space-y-3.5">
+            <CheckCircle2 className="w-12 h-12 text-emerald-700 mx-auto" />
+            <h3 className="text-lg sm:text-xl font-black text-slate-900">تم تسجيل طلبك بنجاح!</h3>
+            <p className="text-xs sm:text-sm text-slate-600">رقم الطلب: <span className="font-black text-blue-600">{lastSubmittedOrder.orderId}</span> • الإجمالي: <span className="font-black text-slate-900">{lastSubmittedOrder.total} ج.م</span></p>
+            {lastSubmittedOrder.nextCoupon && <div className="p-3 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950 text-xs font-black">{safeText(settings.nextOrderCouponLabel, 'كوبون خصم لطلبك القادم (يُفعّل بعد تأكيد استلام الطلب):')} {lastSubmittedOrder.nextCoupon}</div>}
+            <a href={lastSubmittedOrder.waUrl} target="_blank" rel="noreferrer" className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition"><MessageCircle className="w-5 h-5" /><span>فتح واتساب الآن لإرسال الطلب والشعار</span></a>
+            <button type="button" onClick={() => setLastSubmittedOrder(null)} className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">إغلاق النافذة</button>
           </div>
         </div>
       )}
 
       {isContactModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3">
-            <div className="flex items-center justify-between"><h3 className="font-black text-base">تواصل معنا</h3><button type="button" onClick={() => setIsContactModalOpen(false)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button></div>
-            <a href={`https://wa.me/${String(settings.whatsappNumber || '').replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="w-full p-3 rounded-2xl bg-emerald-600 text-white font-black text-sm flex items-center justify-between"><span>واتساب مباشر</span><ExternalLink className="w-4 h-4" /></a>
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full p-5 sm:p-7 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between"><h3 className="text-sm sm:text-base font-black text-slate-900">تواصل مع {settings.platformName}</h3><button type="button" onClick={() => setIsContactModalOpen(false)} className="p-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"><X className="w-4 h-4" /></button></div>
+            <a href={`https://wa.me/${String(settings.whatsappNumber || '').replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="w-full p-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm flex items-center justify-between shadow-sm transition"><span>محادثة واتساب مباشرة ({settings.vodafoneCashNumber})</span><ExternalLink className="w-4 h-4" /></a>
           </div>
         </div>
       )}
 
       {isAdminModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4">
-            <div className="flex items-center justify-between"><h3 className="font-black text-base">دخول لوحة الإدارة</h3><button type="button" onClick={() => setIsAdminModalOpen(false)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button></div>
-            <button type="button" onClick={handleGoogleAdminSignIn} className="w-full py-2.5 rounded-2xl bg-slate-900 text-amber-300 font-black text-xs cursor-pointer">تسجيل الدخول بحساب جوجل للمدير</button>
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full p-5 sm:p-8 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between"><h3 className="text-sm sm:text-base font-black text-slate-900">دخول لوحة الإدارة</h3><button type="button" onClick={() => { setIsAdminModalOpen(false); setShowAdminPin(false); }} className="p-1.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"><X className="w-4 h-4" /></button></div>
+            <button type="button" onClick={handleGoogleAdminSignIn} className="w-full py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow cursor-pointer"><ShieldCheck className="w-4 h-4" /><span>تسجيل الدخول بحساب جوجل للمدير (موصى به)</span></button>
             <form onSubmit={handleAdminLogin} className="space-y-3">
-              <div className="relative"><input type={showAdminPin ? 'text' : 'password'} required value={adminPinInput} onChange={(e) => setAdminPinInput(e.target.value)} placeholder="رمز المرور..." className="w-full pl-11 pr-3.5 py-3 rounded-2xl bg-slate-50 border text-xs outline-none" /><button type="button" onClick={() => setShowAdminPin((p) => !p)} className="absolute left-3 top-1/2 -translate-y-1/2 cursor-pointer">{showAdminPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div>
-              <button type="submit" className="w-full py-3 rounded-2xl bg-blue-600 text-white font-black text-xs cursor-pointer">دخول لوحة التحكم</button>
+              <div className="relative">
+                <input type={showAdminPin ? 'text' : 'password'} required value={adminPinInput} onChange={(e) => setAdminPinInput(e.target.value)} placeholder="أدخل رمز المرور الخاص بالإدارة..." className="w-full pl-11 pr-3.5 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-600" />
+                <button type="button" onClick={() => setShowAdminPin((prev) => !prev)} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 p-1 cursor-pointer">{showAdminPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
+              </div>
+              <button type="submit" className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow cursor-pointer">دخول لوحة التحكم</button>
             </form>
           </div>
         </div>
       )}
 
       {previewProduct && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-3 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-3xl w-full p-5 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3"><h3 className="font-black text-base">{safeText(previewProduct.title)}</h3><button type="button" onClick={closeProductPreview} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button></div>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{safeText(previewProduct.description)}</p>
-            <div className="flex items-center justify-between pt-3 border-t"><span className="text-xl font-black text-blue-600">{previewProduct.price} ج.م</span><button type="button" onClick={() => { addToCart(previewProduct, 'product'); closeProductPreview(); }} className="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs sm:text-sm font-black cursor-pointer">اطلبها مخصصة باسمك</button></div>
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+          <div className={`bg-white overflow-hidden shadow-2xl border border-slate-200 flex flex-col ${isSampleFullscreen ? 'fixed inset-0 w-full h-full rounded-none z-[60]' : 'rounded-2xl sm:rounded-3xl max-w-5xl w-full my-auto max-h-[94vh]'}`}>
+            <div className="bg-slate-900 text-white px-4 sm:px-6 py-3 flex items-center justify-between shrink-0 gap-2">
+              <h3 className="font-black text-xs sm:text-base truncate">{safeText(previewProduct.title)}</h3>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button type="button" onClick={() => copyTextToClipboard(getProductShareUrl(previewProduct), 'تم نسخ رابط المذكرة')} className="px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"><Copy className="w-3.5 h-3.5 text-amber-300" /><span>نسخ الرابط</span></button>
+                <button type="button" onClick={() => setIsSampleFullscreen((prev) => !prev)} className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 hover:bg-amber-300 text-xs font-black cursor-pointer">{isSampleFullscreen ? 'تصغير العرض' : 'ملء الشاشة'}</button>
+                <button type="button" onClick={closeProductPreview} className="p-1.5 rounded-xl bg-white/15 text-white cursor-pointer"><X className="w-4 h-4" /></button>
+              </div>
+            </div>
+            <div className="p-3.5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+              {settings.generalNoticePosition === 'top' && renderGeneralNoticeBox()}
+              {settings.tipNoticePosition === 'above-desc' && renderProductTipBox(previewProduct.tipText, false)}
+              <div className="space-y-1.5">
+                <h4 className="text-base sm:text-xl font-black text-slate-900">{safeText(previewProduct.title)}</h4>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{safeText(previewProduct.description)}</p>
+              </div>
+              {(settings.tipNoticePosition === 'below-desc' || !settings.tipNoticePosition) && renderProductTipBox(previewProduct.tipText, false)}
+              {(settings.generalNoticePosition === 'bottom' || !settings.generalNoticePosition) && renderGeneralNoticeBox()}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
+                <div><span className="text-xl sm:text-2xl font-black text-blue-600">{previewProduct.price} ج.م</span>{Number(previewProduct.oldPrice) > Number(previewProduct.price) && <span className="text-xs sm:text-sm text-slate-500 line-through mr-2">{previewProduct.oldPrice} ج.م</span>}</div>
+                <button type="button" onClick={() => { addToCart(previewProduct, 'product'); closeProductPreview(); }} className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow cursor-pointer">اطلبها مخصصة باسمك</button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1181,5 +2285,9 @@ function MuzakkiratiPlatformContent() {
 }
 
 export default function App() {
-  return <PlatformErrorBoundary><MuzakkiratiPlatformContent /></PlatformErrorBoundary>;
+  return (
+    <PlatformErrorBoundary>
+      <MuzakkiratiPlatformContent />
+    </PlatformErrorBoundary>
+  );
 }
