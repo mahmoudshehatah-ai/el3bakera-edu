@@ -3334,7 +3334,8 @@ await saveSettings({
                   await saveSettings({
                     ...settings,
                     deliveredRevenueRecorded: nextRecordedRevenue,
-                    deliveredCountRecorded: nextRecordedCount
+                    deliveredCountRecorded: nextRecordedCount,
+                    deliveredCounterReset: false
                   });
                 }
 
