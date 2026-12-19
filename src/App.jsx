@@ -2532,9 +2532,10 @@ function MuzakkiratiPlatformContent() {
         const randSuffix = Math.floor(1000 + Math.random() * 9000);
         const phoneDigits = String(phone1Val || '').replace(/\D/g, '').slice(-3) || 'EDU';
         generatedNextCouponCode = `NEXT-${phoneDigits}${randSuffix}`;
-        const nextOrderCouponObj = {
+const nextOrderCouponObj = {
           id: `cp_next_${Date.now()}`,
           code: generatedNextCouponCode,
+          sourceOrderId: orderId,
           discountType: settings.nextOrderCouponDiscountType || 'percent',
           discountPercent:
             (settings.nextOrderCouponDiscountType || 'percent') === 'percent'
@@ -2550,7 +2551,8 @@ function MuzakkiratiPlatformContent() {
           singleUse: true,
           used: false,
           usageCount: 0,
-          active: true
+          pendingDelivery: true,
+          active: false
         };
         nextCouponsList = [nextOrderCouponObj, ...nextCouponsList];
         setCoupons(nextCouponsList);
