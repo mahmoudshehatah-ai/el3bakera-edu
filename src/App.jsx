@@ -2535,7 +2535,6 @@ function MuzakkiratiPlatformContent() {
 const nextOrderCouponObj = {
           id: `cp_next_${Date.now()}`,
           code: generatedNextCouponCode,
-          sourceOrderId: orderId,
           discountType: settings.nextOrderCouponDiscountType || 'percent',
           discountPercent:
             (settings.nextOrderCouponDiscountType || 'percent') === 'percent'
