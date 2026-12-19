@@ -2220,7 +2220,7 @@ function MuzakkiratiPlatformContent() {
     };
   }, [cart, appliedCoupon, settings, safeBulkTiers]);
 
-  const handleApplyCoupon = () => {
+const handleApplyCoupon = () => {
     const code = couponInput.trim().toUpperCase();
     if (!code) {
       showToast('أدخل كود الخصم أولاً', 'error');
@@ -2252,12 +2252,13 @@ function MuzakkiratiPlatformContent() {
       showToast(`الكوبون ${found.code} لا يسري على الباقات المجمعة`, 'error');
       return;
     }
-    setAppliedCoupon(found);
+
     const baseAmount = found.allowWithBundles
       ? cart.reduce((s, i) => s + Number(i.price || 0), 0)
       : cart
           .filter((i) => i.itemType !== 'bundle')
           .reduce((s, i) => s + Number(i.price || 0), 0);
+
     const estDiscount =
       found.discountType === 'fixed'
         ? Math.min(Number(found.fixedAmount || 0), baseAmount)
@@ -2267,7 +2268,13 @@ function MuzakkiratiPlatformContent() {
             Number(found.maxDiscount)
           )
         : Math.round((baseAmount * Number(found.discountPercent || 0)) / 100);
-    showToast(`تم تطبيق الكوبون ${found.code} (خصم ${estDiscount} ج.م)`);
+
+    setAppliedCoupon(found);
+    showToast(
+      estDiscount > 0
+        ? `تم تطبيق الكوبون ${found.code} (خصم ${estDiscount} ج.م)`
+        : `تم تطبيق الكوبون ${found.code}`
+    );
   };
 
   const getFieldValue = (fld) => {
