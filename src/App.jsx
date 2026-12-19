@@ -2954,6 +2954,69 @@ const nextOrderCouponObj = {
     }
     showToast(`✓ تم حذف ${idsToDelete.length} طلب مكتمل مع الإبقاء على عدّاد الحسابات`);
   };
+  const handleDeleteUndeliveredOrders = async () => {
+  const undeliveredOrders = orders.filter((o) => o.status !== 'تم التسليم للعميل');
+  if (undeliveredOrders.length === 0) {
+    showToast('لا توجد طلبات غير مُسلّمة لحذفها', 'error');
+    return;
+  }
+
+  const idsToDelete = new Set(undeliveredOrders.map((o) => o.id));
+  const codesToRevoke = new Set(
+    undeliveredOrders
+      .map((o) => String(o.nextOrderCoupon || '').trim().toUpperCase())
+      .filter(Boolean)
+  );
+
+  const remainingOrders = orders.filter((o) => !idsToDelete.has(o.id));
+  setOrders(remainingOrders);
+
+  const revokedCouponIds = [];
+  const nextCoupons = coupons.map((cp) => {
+    const matchByOrder = cp.sourceOrderId && idsToDelete.has(cp.sourceOrderId);
+    const matchByCode =
+      codesToRevoke.size > 0 &&
+      codesToRevoke.has(String(cp.code || '').trim().toUpperCase());
+
+    if ((matchByOrder || matchByCode) && cp.pendingDelivery) {
+      revokedCouponIds.push(cp.id);
+      return { ...cp, active: false, pendingDelivery: false, revoked: true };
+    }
+    return cp;
+  });
+
+  if (revokedCouponIds.length > 0) {
+    setCoupons(nextCoupons);
+    await idbSet('coupons_v5', nextCoupons);
+  }
+
+  if (db) {
+    await Promise.allSettled([
+      ...Array.from(idsToDelete).map((id) =>
+        withTimeout(
+          deleteDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', id)),
+          6000,
+          id
+        )
+      ),
+      ...revokedCouponIds.map((cpId) =>
+        withTimeout(
+          setDoc(
+            doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'coupons', cpId),
+            { active: false, pendingDelivery: false, revoked: true },
+            { merge: true }
+          ),
+          6000,
+          cpId
+        )
+      ),
+    ]);
+  }
+
+  showToast(
+    `تم حذف ${idsToDelete.size} طلب غير مُسلّم وإلغاء ${revokedCouponIds.length} كوبون معلّق`
+  );
+};
 
   const handleResetDeliveredCounter = async () => {
     const currentRawSum = Math.max(
@@ -6631,6 +6694,14 @@ const nextOrderCouponObj = {
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>حذف الطلبات المكتملة ({deliveredOrders.length})</span>
                     </button>
+                    <button
+  type="button"
+  onClick={handleDeleteUndeliveredOrders}
+  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+>
+  <Trash2 className="w-3.5 h-3.5" />
+  <span>حذف غير المُسلّمة ({orders.filter((o) => o.status !== 'تم التسليم للعميل').length})</span>
+</button>
                   </div>
                 </div>
 
