@@ -3026,7 +3026,30 @@ const undeliveredOrders = orders.filter((o) => {
     `تم حذف ${idsToDelete.size} طلب غير مُسلّم وإلغاء ${revokedCouponIds.length} كوبون معلّق`
   );
 };
+const handleDeleteSingleOrder = async (orderId) => {
+  if (!orderId) return;
+  const ok = window.confirm('هل أنت متأكد من حذف هذا الطلب نهائيًا؟');
+  if (!ok) return;
 
+  const remainingOrders = orders.filter((o) => o.id !== orderId);
+  setOrders(remainingOrders);
+
+  if (db) {
+    try {
+      await withTimeout(
+        deleteDoc(doc(db, 'artifacts', PRIMARY_APP_ID, 'public', 'data', 'orders', orderId)),
+        6000,
+        orderId
+      );
+      showToast('تم حذف الطلب بنجاح ✓');
+    } catch (err) {
+      console.error('Delete single order error:', err);
+      showToast('تعذّر حذف الطلب من السحابة', 'error');
+    }
+  } else {
+    showToast('تم حذف الطلب محليًا ✓');
+  }
+};
   const handleResetDeliveredCounter = async () => {
     const currentRawSum = Math.max(
       Number(settings.deliveredRevenueRecorded || 0),
@@ -3398,6 +3421,14 @@ await saveSettings({
               </option>
               <option value="تم التسليم للعميل">تم التسليم للعميل</option>
             </select>
+      <button
+        type="button"
+        onClick={() => handleDeleteSingleOrder(ord.id)}
+        className="px-2.5 py-1 rounded bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 shrink-0"
+      >
+        حذف
+      </button>
+    </div>
           </div>
         )}
       </div>
