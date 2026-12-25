@@ -2961,8 +2961,11 @@ const nextOrderCouponObj = {
     showToast(`✓ تم حذف ${idsToDelete.length} طلب مكتمل مع الإبقاء على عدّاد الحسابات`);
   };
   const handleDeleteUndeliveredOrders = async () => {
-  const undeliveredOrders = orders.filter((o) => o.status !== 'تم التسليم للعميل');
-  if (undeliveredOrders.length === 0) {
+const undeliveredOrders = orders.filter((o) => {
+  const st = String(o.status || '');
+  return st.includes('ملغ') || st.includes('مرفوض');
+});
+    if (undeliveredOrders.length === 0) {
     showToast('لا توجد طلبات غير مُسلّمة لحذفها', 'error');
     return;
   }
