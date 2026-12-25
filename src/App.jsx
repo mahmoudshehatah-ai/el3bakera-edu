@@ -3428,7 +3428,6 @@ await saveSettings({
       >
         حذف
       </button>
-    </div>
           </div>
         )}
       </div>
